@@ -2,7 +2,7 @@
 # project_proxy2d —— 以 joy 的 examples/csharp（example_csharp）为模版的 2D 游戏工程
 #
 # native 侧只有瘦宿主（main.cpp / clr_host.cpp）：窗口、r2d 渲染、玩法与场景
-# 全部在 CSharp/JoyGame.csproj 产出的 JoyGame.dll 里。
+# 全部在 csharp/JoyGame.csproj 产出的 JoyGame.dll 里。
 # 引擎以 submodule 形式位于 third_party/joy（内含 joy/ SDL/ msgpack/ spine/）。
 # ============================================================
 cmake_minimum_required(VERSION 3.16)
@@ -292,20 +292,20 @@ set_target_properties(${EXECUTABLE_NAME} PROPERTIES
 if(JOY_MODULE_CS AND TARGET joy_module_cs AND NOT EMSCRIPTEN)
     joy_ide_source_groups()
 
-    set(_cs_proj "${CMAKE_CURRENT_SOURCE_DIR}/CSharp/JoyGame.csproj")
-    set(_cs_out  "${CMAKE_BINARY_DIR}/CSharp")
+    set(_cs_proj "${CMAKE_CURRENT_SOURCE_DIR}/csharp/JoyGame.csproj")
+    set(_cs_out  "${CMAKE_BINARY_DIR}/csharp")
 
     # 干净 checkout 没有 obj/：命令行 MSBuild 不隐式 restore，显式还原并串进依赖链。
     add_custom_target(project_proxy2d_cs_restore
         COMMAND dotnet restore "${_cs_proj}"
-        COMMENT "dotnet restore CSharp (+ Joy.Bindings)"
+        COMMENT "dotnet restore csharp (+ Joy.Bindings)"
         VERBATIM)
     add_custom_target(project_proxy2d_cs_managed
         COMMAND dotnet build "${_cs_proj}" -c $<IF:$<CONFIG:Debug>,Debug,Release> -o "${_cs_out}"
         BYPRODUCTS
             "${_cs_out}/JoyGame.dll"
             "${_cs_out}/Joy.Bindings.dll"
-        COMMENT "dotnet build CSharp -> JoyGame.dll"
+        COMMENT "dotnet build csharp -> JoyGame.dll"
         VERBATIM)
     add_dependencies(project_proxy2d_cs_managed project_proxy2d_cs_restore)
 
@@ -392,7 +392,7 @@ if(JOY_MODULE_CS AND TARGET joy_module_cs AND NOT EMSCRIPTEN)
         # 自包含 runtimeconfig.json（无 framework 节点）与 exe 同目录。
         add_custom_command(TARGET ${EXECUTABLE_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${CMAKE_CURRENT_SOURCE_DIR}/CSharp/JoyGame.runtimeconfig.json"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/csharp/JoyGame.runtimeconfig.json"
                     "${_runtime_dir}/JoyGame.runtimeconfig.json"
             COMMENT "Deploying self-contained JoyGame.runtimeconfig.json")
     endif()

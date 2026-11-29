@@ -2,7 +2,7 @@
 
 # 照搬 joy examples 的 .github/workflows/desktop.yml：一个 workflow 用 matrix
 # 覆盖 Win/Linux/macOS，每个 job 构建本项目单一 target project_proxy2d
-# （游戏逻辑/渲染全在 CSharp/，C++ 只是加载 CLR 的瘦宿主）。
+# （游戏逻辑/渲染全在 csharp/，C++ 只是加载 CLR 的瘦宿主）。
 # 模板仓按平台拆文件；这里用 matrix 收敛成 1 个文件、3 个 job。
 #
 # 与 joy 原版的差异（本项目特有，非偷懒）：
@@ -88,7 +88,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          dotnet restore CSharp/JoyGame.csproj 2>&1 | tee restore.log
+          dotnet restore csharp/JoyGame.csproj 2>&1 | tee restore.log
 
       - name: Build
         shell: bash

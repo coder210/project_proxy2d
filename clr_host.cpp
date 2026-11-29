@@ -22,19 +22,43 @@ static csx_method_p s_on_frame = NULL;
 static csx_method_p s_on_shutdown = NULL;
 
 static int    s_smoke_frames = 0;
+static int    s_net_smoke_frames = 0;
 static int    s_frame = 0;
 static Uint64 s_last_tick_ns = 0;
 static bool   s_ready = false;
 static const char* s_assembly = "JoyGame.dll";
 
-static const int APP_W = 480;
-static const int APP_H = 320;
+static const int APP_W = 960;
+static const int APP_H = 640;
 
 static int find_arg(int argc, char* argv[], const char* name)
 {
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], name) == 0) return i;
     return -1;
+}
+
+/* 支持 "--mode=host" 与 "--mode host" 两种写法；返回参数值，缺省返回 NULL。 */
+static const char* arg_value(int argc, char* argv[], const char* name)
+{
+    size_t n = std::strlen(name);
+    for (int i = 1; i < argc; ++i)
+    {
+        if (std::strncmp(argv[i], name, n) == 0 && argv[i][n] == '=')
+            return argv[i] + n + 1;
+        if (std::strcmp(argv[i], name) == 0 && i + 1 < argc)
+            return argv[i + 1];
+    }
+    return NULL;
+}
+
+static void set_env(const char* name, const char* value)
+{
+#if defined(JOY_WIN)
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
 }
 
 /* 把 CWD 对齐到 exe 目录：JoyGame.dll / lib/ / fonts/ / sprites/ 都是相对路径，
@@ -177,12 +201,25 @@ bool clr_host_init(int argc, char* argv[])
 
     int i = find_arg(argc, argv, "--smoke");
     if (i >= 0 && i + 1 < argc) s_smoke_frames = std::atoi(argv[i + 1]);
+    i = find_arg(argc, argv, "--net-smoke");
+    if (i >= 0 && i + 1 < argc) s_net_smoke_frames = std::atoi(argv[i + 1]);
     i = find_arg(argc, argv, "--assembly");
     if (i >= 0 && i + 1 < argc) s_assembly = argv[i + 1];
 
+    /* 网络运行模式与服务器地址：C# 侧环境变量读取（OnInit 的入参契约保持不变）。 */
+    {
+        const char* mode = arg_value(argc, argv, "--mode");
+        const char* ip = arg_value(argc, argv, "--server-ip");
+        const char* port = arg_value(argc, argv, "--server-port");
+        if (mode) set_env("PROXY2D_MODE", mode);
+        if (ip) set_env("PROXY2D_SERVER_IP", ip);
+        if (port) set_env("PROXY2D_SERVER_PORT", port);
+        if (s_net_smoke_frames > 0) set_env("PROXY2D_NET_SMOKE", "1");
+    }
+
     /* 不覆盖平台/驱动默认：视频与渲染后端由 SDL 默认或环境变量决定。
      * 无头环境（CI）由调用方设 SDL_VIDEODRIVER。 */
-    if (s_smoke_frames <= 0) {
+    if (s_smoke_frames <= 0 && s_net_smoke_frames <= 0) {
         SDL_SetHint(SDL_HINT_MAIN_CALLBACK_RATE, "60");
     }
 
@@ -284,7 +321,7 @@ SDL_AppResult clr_host_iterate()
     if (!s_ready) return SDL_APP_FAILURE;
 
     float dt;
-    if (s_smoke_frames > 0) {
+    if (s_smoke_frames > 0 || s_net_smoke_frames > 0) {
         dt = 1.0f / 60.0f;
     } else {
         Uint64 now = SDL_GetTicksNS();
@@ -301,7 +338,8 @@ SDL_AppResult clr_host_iterate()
     csx_input_end_frame();
 
     s_frame++;
-    if (s_smoke_frames > 0 && s_frame >= s_smoke_frames) {
+    int budget = s_smoke_frames > 0 ? s_smoke_frames : s_net_smoke_frames;
+    if (budget > 0 && s_frame >= budget) {
         std::printf("[cs] smoke finished: frames=%d exit=%d\n", s_frame, csx_host_exit_code());
         std::fflush(stdout);
         return csx_host_exit_code() == 0 ? SDL_APP_SUCCESS : SDL_APP_FAILURE;
