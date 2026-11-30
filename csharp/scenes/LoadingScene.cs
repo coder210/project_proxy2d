@@ -8,8 +8,7 @@ namespace JoyGame.Scenes
     /// 模板 scenes/loading_scene.cpp 的 C# 移植：
     /// - 每 0.4s 切换一个点
     /// - 0.5s 设置运行模式并创建目标场景
-    /// - 1.5s 后 requestTransition 切到目标场景
-    /// 目标 GameScene（PlayScene）尚未移植，暂用一个标注清楚的占位场景承接过渡。
+    /// - 1.5s 后 requestTransition 切到目标场景（PlayScene）
     /// </summary>
     internal sealed class LoadingScene : Scene
     {
@@ -45,8 +44,8 @@ namespace JoyGame.Scenes
             {
                 // 模板 reset_context_for_mode(ctx, target_mode) 中的 ctx->mode = mode
                 App.SetMode(_targetMode);
-                // 模板 new GameScene(ctx)；PlayScene 未移植，用占位场景承接
-                _targetScene = new PlayScenePlaceholder(App);
+                // 模板 new GameScene(ctx)
+                _targetScene = new PlayScene(App);
                 _loaded = true;
             }
 
@@ -82,27 +81,6 @@ namespace JoyGame.Scenes
         public override void Destroy()
         {
             _targetScene = null;
-        }
-    }
-
-    /// <summary>
-    /// 明确标注的占位场景：只承接 Loading 的 1.5s 过渡，不实现任何玩法。
-    /// 等 PlayScene 按模板 game_scene.cpp 移植后替换。
-    /// </summary>
-    internal sealed class PlayScenePlaceholder : Scene
-    {
-        public PlayScenePlaceholder(GameHost app) : base(app, "game") { }
-
-        public override void Load()
-        {
-            Joy.Host.log("[play scene] placeholder: GameScene not ported yet, mode=" + App.Mode);
-        }
-
-        public override void Render()
-        {
-            Painter.Fill(App, 0f, 0f, App.Width, App.Height, 255, 255, 255);
-            Painter.TextCenter(App, "PlayScene not ported yet", App.Width * 0.5f,
-                               App.Height * 0.5f, big: true, r: 90, g: 90, b: 100);
         }
     }
 }

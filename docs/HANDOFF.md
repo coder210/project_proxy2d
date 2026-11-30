@@ -3,13 +3,14 @@
 > 更新时间：2026-11-30
 > 读者：接手的 AI / 开发者
 > 参考模板：`E:\c++\joy_topdown_template`（**只读对照，不要修改**）
-> 当前目标：完成 `PlayScene`（玩法 + 帧同步网络）与 `VictoryScene`，然后收尾。
+> 当前目标：完成 `VictoryScene`、`PlayScene` 玩法系统与帧同步网络，然后收尾。
+> 阶段 A（PlayScene 骨架）已于 2026-11-30 完成并通过冒烟。
 
 ---
 
 ## 0. 一句话现状
 
-除 `PlayScene`（模板 `game_scene`）和 `VictoryScene` 外，所有场景都已按模板移植；网络底层（msgpack / 协议 / 传输 / 状态指纹）已完成并跑通 WebSocket 回环自检。下一步从 **PlayScene 骨架** 开始。
+`PlayScene` 骨架（阶段 A）已完成：固定步长循环、静态地图/相机、HUD、暂停菜单，Phase A 冒烟通过；实体玩法、帧同步网络接入与 `VictoryScene` 仍未完成。网络底层（msgpack / 协议 / 传输 / 状态指纹）已完成并跑通 WebSocket 回环自检。下一步从 **VictoryScene（阶段 B）** 开始。
 
 ---
 
@@ -87,12 +88,14 @@ cd build/Debug
 | `settings_scene` | `csharp/scenes/SettingsScene.cs` | 完成 |
 | `character_select_scene` | `csharp/scenes/CharacterSelectScene.cs` | 完成，定义 `GameModeKind`（Single=0/Host=1/Client=2/Server=3） |
 | `level_select_scene` | `csharp/scenes/LevelSelectScene.cs` | 完成（保留了模板 `selected >= 6` 的拦截） |
-| `loading_scene` | `csharp/scenes/LoadingScene.cs` | 完成，但目标仍是 `PlayScenePlaceholder` |
+| `loading_scene` | `csharp/scenes/LoadingScene.cs` | 完成，目标已改为 `PlayScene`（占位类已删除） |
 | `online_scene` | `csharp/scenes/OnlineScene.cs` | 完成（LAN 房间列表 + 直连弹窗） |
-| `game_scene` | **无** | **待做（下一阶段）** |
+| `game_scene` | `csharp/scenes/PlayScene.cs` | 阶段 A 骨架完成（地图/HUD/固定步长），暂停与操作层已分层；玩法与网络待做 |
 | `victory_scene` | **无** | **待做** |
 
 场景基类与调度：`csharp/scenes/Scene.cs`、`SceneManager.cs`（`Push`/`Change`/`RequestTransition`/`SetPending`/`PostUserEvent`/`ProcessPending`）。
+
+UI 层：`csharp/layers/MenuLayer.cs`、`PauseMenuLayer.cs`、`GameplayControlsLayer.cs`、`GameplayInputState.cs`。`PlayScene` 按模板顺序路由：事件 = 暂停层（模态优先）→ 键盘玩法 → 操作层；渲染 = HUD → 操作层 → 暂停层；销毁 = 暂停层 → 操作层。`GameplayControlsLayer` 用 `Painter`/`InputSnapshot` 自绘命中与布局，贴图复用模板 `assets/sprites/ui/joystick_circle_pad_c.png` / `joystick_circle_nub_b.png` / `button_circle(_highlight).png`（8 向摇杆 + 右下攻击键），与键盘共用 `GameplayInputState.Mask` / `AimStickYawQ`。两层只在 `cfg.LocalPlayer` 时创建。
 
 ### 2.2 可直接复用的运行时设施
 
@@ -131,9 +134,9 @@ cd build/Debug
 
 ## 3. 未完成项与已知问题
 
-### 3.1 PlayScene 仍是占位
+### 3.1 PlayScene 骨架已完成，玩法与网络未接
 
-`csharp/scenes/LoadingScene.cs` 里定义了 `PlayScenePlaceholder`；`LoadingScene.Update()` 在 0.5s 时 `App.SetMode(_targetMode)`，随后 `new PlayScenePlaceholder(App)`，1.5s 切换。做 PlayScene 时把这两处替换为 `new PlayScene(App)`，并删除占位类。
+`csharp/scenes/PlayScene.cs` 已实现阶段 A（固定步长、静态地图/相机、HUD）；暂停菜单已从场景内联代码抽到 `csharp/layers/PauseMenuLayer.cs`，并新增 `GameplayControlsLayer`（自绘八向摇杆 + 攻击键）与 `GameplayInputState`。`LoadingScene` 已指向 `PlayScene`，占位类已删除。实体玩法系统与帧同步网络仍未接入（阶段 C/D）。
 
 ### 3.2 VictoryScene 缺失
 
@@ -176,9 +179,11 @@ cd build/Debug
 
 ## 4. 下一步工作（按顺序执行）
 
-### 阶段 A：PlayScene 骨架（优先）
+### 阶段 A：PlayScene 骨架（已完成 2026-11-30）
 
 目标：把占位换成真实场景，能进关、看到地图、能暂停返回。**本阶段不接实体玩法**。
+
+完成情况：上述 1~8 项均已实现；临时调试入口验证 `[play scene] start level=1 mode=Single`、渲染与 ESC 暂停分支无异常后已撤除；`--smoke 60`、`--net-smoke 20` 通过。
 
 1. 新建 `csharp/scenes/PlayScene.cs`（`internal sealed class PlayScene : Scene`，`Name = "game"`）。
 2. 固定步长循环：`Fixed`/`GameConfig.FixedTimestep = 1/20`，`accumulator += dt`，按固定步消费；另存 `renderDt` 给渲染。
@@ -282,5 +287,5 @@ cd build/Debug
 - [ ] 读本文件 §2、§3，确认工作区改动不要回滚
 - [ ] 跑 `--smoke 60` 与 `--net-smoke 20`，确认基线 PASS
 - [ ] 读模板 `scenes/game_scene.cpp`、`game_scene_common.h`、`network/network_manager.cpp`
-- [ ] 从阶段 A 开始；每阶段结束编译 + 冒烟 + 更新本文件
+- [x] 阶段 A 完成（PlayScene 骨架）；每阶段结束编译 + 冒烟 + 更新本文件
 - [ ] 最后一次提交前做两仓 `git diff --check`

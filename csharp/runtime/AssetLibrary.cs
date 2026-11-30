@@ -24,6 +24,10 @@ namespace JoyGame.Runtime
 
         public Image PlayerImage { get; private set; }
         public Image EnemyImage { get; private set; }
+        public Image JoystickPadImage { get; private set; }
+        public Image JoystickNubImage { get; private set; }
+        public Image AttackButtonImage { get; private set; }
+        public Image AttackButtonHighlightImage { get; private set; }
 
         // ImageCreate 在底层返回 NULL 时抛 InvalidOperationException（与 FontCreate 同约定），
         // 贴图缺失时返回 null，让 Painter.Sprite 走色块而不是中断游戏。
@@ -71,7 +75,19 @@ namespace JoyGame.Runtime
             PlayerImage = TryImage(r2d, "sprites/player.png");
             EnemyImage = TryImage(r2d, "sprites/enemy.png");
 
+            // 模板 gameplay_controls_layer 的 8 向摇杆 + 攻击键纹理，
+            // 由 GameplayControlsLayer 通过 Painter.Sprite 自绘命中区域。
+            JoystickPadImage = TryImage(r2d, "sprites/ui/joystick_circle_pad_c.png");
+            JoystickNubImage = TryImage(r2d, "sprites/ui/joystick_circle_nub_b.png");
+            AttackButtonImage = TryImage(r2d, "sprites/ui/button_circle.png");
+            AttackButtonHighlightImage = TryImage(r2d, "sprites/ui/button_circle_highlight.png");
+
             if (FontSmall == null) Joy.Host.log("[warn] no usable font, HUD text disabled");
+            if (JoystickPadImage == null || JoystickNubImage == null ||
+                AttackButtonImage == null || AttackButtonHighlightImage == null)
+            {
+                Joy.Host.log("[warn] gameplay control textures missing; falling back to primitives");
+            }
         }
     }
 }

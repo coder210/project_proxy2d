@@ -134,6 +134,11 @@ namespace JoyGame.Runtime
                             break;
                     }
                 }
+                else if (type == PlayScene.VictoryEvent)
+                {
+                    // 阶段 A 先接通路由；阶段 B 的 VictoryScene 接入后在此切换。
+                    Joy.Host.log("[play scene] victory event code=" + code + " (placeholder)");
+                }
             }
         }
 

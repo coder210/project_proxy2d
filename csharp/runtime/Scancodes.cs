@@ -29,5 +29,6 @@ namespace JoyGame.Runtime
         public const int Left = 80;
         public const int Down = 81;
         public const int Up = 82;
+        public const int AcBack = 282;   // SDL_SCANCODE_AC_BACK（安卓返回键）
     }
 }
