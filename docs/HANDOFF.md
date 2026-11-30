@@ -1,0 +1,286 @@
+# project_proxy2d 交接任务书
+
+> 更新时间：2026-11-30
+> 读者：接手的 AI / 开发者
+> 参考模板：`E:\c++\joy_topdown_template`（**只读对照，不要修改**）
+> 当前目标：完成 `PlayScene`（玩法 + 帧同步网络）与 `VictoryScene`，然后收尾。
+
+---
+
+## 0. 一句话现状
+
+除 `PlayScene`（模板 `game_scene`）和 `VictoryScene` 外，所有场景都已按模板移植；网络底层（msgpack / 协议 / 传输 / 状态指纹）已完成并跑通 WebSocket 回环自检。下一步从 **PlayScene 骨架** 开始。
+
+---
+
+## 1. 仓库、构建与验证
+
+### 1.1 目录
+
+| 路径 | 说明 |
+| --- | --- |
+| `e:\c++\project_proxy2d` | 主仓（C++ 宿主 + C# 游戏） |
+| `csharp/` | 全部 C# 代码，工程 `csharp/JoyGame.csproj` |
+| `third_party/joy` | joy 引擎子模块（**有未提交改动，见 §3.5**） |
+| `levels/levelN.tmj` | Tiled 地图，目前只有 1、6、7、8 |
+| `assets/data/*.json` | 角色/武器/资源数据 |
+| `build/Debug/project_proxy2d.exe` | 本地构建产物 |
+
+### 1.2 构建
+
+本机带代理环境变量会让离线 NuGet/网络检查变慢或失败，以下命令沿用之前的写法（`env -u` 可省，但省了可能报网络错误）：
+
+```bash
+cd /e/c++/project_proxy2d
+
+# 1) C#（0 错误；仅 SplashScene 两条 CS0414 警告）
+env -u http_proxy -u HTTP_PROXY -u https_proxy -u HTTPS_PROXY \
+  dotnet build csharp/JoyGame.csproj -c Debug
+
+# 2) 原生宿主（会把 C# 发布产物部署到 assets）
+env -u http_proxy -u HTTP_PROXY -u https_proxy -u HTTPS_PROXY \
+  cmake --build build --config Debug --target project_proxy2d
+```
+
+### 1.3 运行与基线输出
+
+```bash
+cd build/Debug
+
+./project_proxy2d.exe                  # 正常启动：splash → main
+./project_proxy2d.exe --smoke 60       # 无头自检（到主菜单为止）
+./project_proxy2d.exe --net-smoke 20   # 网络底层自检（真实 WebSocket 回环）
+```
+
+当前基线（必须保持通过）：
+
+```
+[cs] [api.cs] PASS ticks=464 cache=0 live=2->3->2 destroyed=1 real=True opaque=True vec2=4,6 dot=11 r3d=... 
+[cs] smoke finished: frames=60 exit=0
+```
+
+```
+[cs] [net-smoke] PASS msgpack=ok proto=loading=True command=True c2s=True
+     sum=22f16b98ad50f7500ed405e024ba013d
+     loopback=port=32123 connected=True join=True command=True
+[cs] smoke finished: frames=20 exit=0
+```
+
+> `--smoke` 固定 60 帧、`--net-smoke` 固定帧数，由 `clr_host.cpp` 控制；两者都走 `SDL_VIDEODRIVER` 默认/无头。`--net-smoke` 会设置环境变量 `PROXY2D_NET_SMOKE=1`，`JoyEntry.OnInitMono` 见到它只跑网络自检、不进入游戏。
+
+### 1.4 宿主可用参数（`clr_host.cpp`）
+
+`--smoke N`、`--net-smoke N`、`--assembly <dll>`、`--mode <single|host|client|server>`、`--server-ip <ip>`、`--server-port <port>`。
+
+后三个会转成环境变量 `PROXY2D_MODE` / `PROXY2D_SERVER_IP` / `PROXY2D_SERVER_PORT`。**注意：C# 侧目前还没有读取这三个变量**（见 §3.4）。
+
+---
+
+## 2. 当前完成度
+
+### 2.1 场景
+
+| 模板 | C# 文件 | 状态 |
+| --- | --- | --- |
+| `splash_scene` | `csharp/scenes/SplashScene.cs` | 完成 |
+| `main_scene` | `csharp/scenes/MainScene.cs` | 完成（含 MenuLayer） |
+| `settings_scene` | `csharp/scenes/SettingsScene.cs` | 完成 |
+| `character_select_scene` | `csharp/scenes/CharacterSelectScene.cs` | 完成，定义 `GameModeKind`（Single=0/Host=1/Client=2/Server=3） |
+| `level_select_scene` | `csharp/scenes/LevelSelectScene.cs` | 完成（保留了模板 `selected >= 6` 的拦截） |
+| `loading_scene` | `csharp/scenes/LoadingScene.cs` | 完成，但目标仍是 `PlayScenePlaceholder` |
+| `online_scene` | `csharp/scenes/OnlineScene.cs` | 完成（LAN 房间列表 + 直连弹窗） |
+| `game_scene` | **无** | **待做（下一阶段）** |
+| `victory_scene` | **无** | **待做** |
+
+场景基类与调度：`csharp/scenes/Scene.cs`、`SceneManager.cs`（`Push`/`Change`/`RequestTransition`/`SetPending`/`PostUserEvent`/`ProcessPending`）。
+
+### 2.2 可直接复用的运行时设施
+
+- `GameHost`（`csharp/runtime/GameHost.cs`，`internal sealed`）：`Window`、`R2d`、`Width`、`Height`、`SmokeFrames`、`Assets`、`Input`、`Settings`、`Scenes`、`SelectedCharId`、`SelectedLevel`、`SelectedNickname`、`Mode`、`SetMode()`、`Frame`、`Fps`。`Tick()` 里每帧 `Input.BeginFrame → Scenes.HandleEvent → ProcessUserEvents → Update → ProcessPending → Render`。
+- `InputSnapshot`：`WindowX/Y`、`MouseX/Y`、`MouseLeft`、`MouseLeftDown`、`AnyKeyDown`、`GetKey(scancode)`、`GetKeyDown(scancode)`、`SetSimulatedKey/ClearSimulatedKeys`（冒烟用）。
+- `Painter`：`Fill`、`Stroke`、`Line`、`Text`、`TextCenter`、`TextWidth`、`Sprite`。
+- `AssetLibrary`：`Load(r2d)`、`PlayerImage`、`EnemyImage`、`FontSmall/FontBig/FontTitle`、`PlayerW/H`、`EnemyW/H`、`HasCjkFont`。
+- `Fixed`：Q32.32 定点（`One`、`FromFloat`、`ToFloat`、`Mul/Div/Sqrt`）。
+- `Lcg`、`Xorshift32`、`SettingsStore`（`ServerIp` 默认 `192.168.2.28`、`ServerPort` 默认 `30000`）。
+- `LanDiscovery`（`csharp/runtime/LanDiscovery.cs`）：UDP 30001 广播，`StartBeacon/SetBeaconPlayers/StopBeacon/Update`，协议与模板 `lan_discovery.h` 一致。
+
+图片绘制可用：`Bindings.ImageCreate` + `Bindings.ImageDrawRect` / `JoyR2dImageDrawExScalar`（全标量版，绕开 `jrect_t*` 未开放的问题）。中文文本用 `Bindings.JtextPrintx` 时 **len 必须是 UTF-8 字节数**（`Encoding.UTF8.GetByteCount`），传 `string.Length` 会截断中文。
+
+### 2.3 网络底层（已完成，已编译）
+
+新增目录 `csharp/net/`，已在 `JoyGame.csproj` 中通过 `net\**\*.cs` 纳入编译：
+
+| 文件 | 内容 |
+| --- | --- |
+| `MsgPack.cs` | msgpack 编解码（joy IDL 未开放 msgpack，自实现；失败返回 null） |
+| `Protocol.cs` | `protocol.h` 逐条移植：常量、`Entity/PlayerJoin/PlayerLeave/PlayerInput`、`PackC2S/PackWorld/PackS2CLoading/PackS2CCommand`、`UnpackC2S/UnpackWorld/UnpackLoading/UnpackCommand`、`HasDir/InputToDir/AimYawQuantize` |
+| `NetPeer.cs` | `NetServer/NetClient`（`Update/Poll/Send/Broadcast/Offline/Dispose`）、`NetFactory.CreateServer/CreateClient`、`NetEvent/NetEventType/NetServerType/NetClientType` |
+| `StateChecksum.cs` | `ChecksumEntry`、`ChecksumRecord`、`Compute`、`EntriesString`、`ServerInputFingerprint`、`ClientInputFingerprint` |
+| `NetMode.cs` | `NetTransport`、`NetConfig`、`NetModeConfig.ForMode(int)`（照抄模板 `kModeConfigs`，索引与 `GameModeKind` 一致） |
+
+自检：`csharp/smoke/NetSmokeCheck.cs`，覆盖 msgpack 往返、协议三类消息往返、指纹已知向量、真实 WebSocket 回环。
+
+**销毁语义坑（重要）**：joy 的 `joy_net_netserver_create/netclient_create` 返回的句柄由 `joy_obj_register(..., dtor)` 注册，GC 终结时会自动析构。`NetServer/NetClient.Dispose()` 里先 `Bindings.*Destroy` 再 `GC.SuppressFinalize(handle)`，避免 double free。改这块时务必保留这个顺序，并用 `--net-smoke` 验证（自检里会强制 GC）。
+
+### 2.4 玩法数据
+
+- `csharp/systems/GameWorld.cs`（**当前唯一纳入编译的 systems 文件**）：模板 `map_def.h + spawn_def.h` 的移植。提供 `Width/Height/Grid/PlayerCell/EnemyCells/EnemyCount`、`At(x,y)`、`Collidable(x,y)`、`EnemyTotal(level)`、`EnemyDefs()`（含 `PatrolRadius/DetectRadius/AttackRadius`）、`PlayerSpawn(out x,out y)`、按关卡缓存。
+- `csharp/config/`：`CharacterCatalog`、`WeaponCatalog`、`GameConfig`（模板常量集合）、`LevelCatalog`。
+
+---
+
+## 3. 未完成项与已知问题
+
+### 3.1 PlayScene 仍是占位
+
+`csharp/scenes/LoadingScene.cs` 里定义了 `PlayScenePlaceholder`；`LoadingScene.Update()` 在 0.5s 时 `App.SetMode(_targetMode)`，随后 `new PlayScenePlaceholder(App)`，1.5s 切换。做 PlayScene 时把这两处替换为 `new PlayScene(App)`，并删除占位类。
+
+### 3.2 VictoryScene 缺失
+
+模板 `scenes/victory_scene.cpp`（128 行）：白底、墨绿标题「通  关」、副标题「第 N 关的所有敌人已被肃清」、「恭喜通关！」、两个按钮（`再战一局` → LevelSelect（沿用当前模式）、`回主菜单` → MainScene）。PlayScene 全清后延时 1.2s 触发（模板用 `VICTORY_EVENT`，主循环里 `setPending(new VictoryScene(ctx))`；C# 侧可沿用 `Scenes.PostUserEvent` + `GameHost.ProcessUserEvents` 路由，或直接 `RequestTransition`）。
+
+### 3.3 `csharp/systems/*` 与 `csharp/components/*` 是**未编译的半成品**
+
+除 `GameWorld.cs` 外，这些文件都不在 csproj 里，且字段与当前组件不一致，**不要直接把 `systems\**` 加进工程**。实测编译错误（节选）：
+
+- `GameHost` 缺 `ModeConfig`、`Net`、`Rng`
+- `CharacterDef` 缺 `MaxHealth`、`Speed`、`FireInterval`
+- `Player` 缺 `FireIntervalTicks`、`FireCooldownTicks`、`FacingX/FacingY`、`WeaponKind`（枚举不存在）
+- `Enemy` 缺 `Speed`；`Bullet` 缺 `OwnerConv`
+- `GameConfig` 缺 `PlayerRadius`、`EnemyRadius`、`BulletRadius`、`BulletKillMargin`、`PlayerMuzzleOffset`、`EnemyContactDamage`
+- `SpawnSystem` 缺 `EnemySpeedFor`
+
+这些是早期一次未完成的玩法移植，只能当参考底稿，需按模板逐个校正后再启用。
+
+### 3.4 模式参数还没接通
+
+宿主会解析 `--mode/--server-ip/--server-port` 并写入 `PROXY2D_MODE/PROXY2D_SERVER_IP/PROXY2D_SERVER_PORT`，但 C# 没有任何地方读取。模板 `main.cpp` 的行为：
+
+- `--mode=server` 启动后直接 `push(new GameScene)`（不进菜单）；
+- 其它模式从主菜单 → Loading → GameScene。
+
+接 PlayScene 时应同时处理：读取上述环境变量、设置 `GameHost.Mode`，Server 模式跳过菜单。
+
+### 3.5 工作区未提交
+
+主仓与 joy 子模块都有未提交改动，都是此前工作的成果，**不要回滚**：
+
+- 主仓（未跟踪）：`csharp/net/`、`csharp/smoke/NetSmokeCheck.cs`、`csharp/scenes/{CharacterSelect,LevelSelect,Loading,Online}Scene.cs`、`csharp/runtime/LanDiscovery.cs`、`csharp/config/WeaponCatalog.cs`、`assets/sprites/characters/`
+- 主仓（已改）：`csharp/JoyGame.csproj`、`csharp/runtime/{GameHost,InputSnapshot,JoyEntry,SettingsStore}.cs`、`csharp/config/CharacterCatalog.cs`、`csharp/scenes/SettingsScene.cs`、`csharp/systems/GameWorld.cs`
+- joy 子模块（已改）：`src/jr2d.{c,h}`、`api/idl/joy.idl`、`api/generated/*`、`modules/cs/bindings/api/api_generated.c`、`modules/cs/scripts/Api.generated.cs`、`api/generated/coverage.md`
+- 未跟踪的 `--verbose/` 目录来源不明，不要提交，可忽略/询问后再删。
+
+建议接手第一步先提交或至少 `git stash` 备份，再开始新阶段。
+
+---
+
+## 4. 下一步工作（按顺序执行）
+
+### 阶段 A：PlayScene 骨架（优先）
+
+目标：把占位换成真实场景，能进关、看到地图、能暂停返回。**本阶段不接实体玩法**。
+
+1. 新建 `csharp/scenes/PlayScene.cs`（`internal sealed class PlayScene : Scene`，`Name = "game"`）。
+2. 固定步长循环：`Fixed`/`GameConfig.FixedTimestep = 1/20`，`accumulator += dt`，按固定步消费；另存 `renderDt` 给渲染。
+3. 模式配置：`_cfg = NetModeConfig.ForMode((int)App.Mode)`；本阶段只用于日志与后续分支占位。
+4. 地图与相机：用 `GameWorld.Load(App.SelectedLevel)` 画网格（16px/格），相机跟随玩家出生点（`PlayerSpawn`），先画静态地图。
+5. HUD：右上角「剩余敌人 / 总数」、左上角 FPS/Frame（用 `App.Fps`、`App.Frame`）。
+6. 暂停层：移植模板 `layers/pause_menu_layer`（继续/设置/返回主菜单/退出）；ESC 打开/关闭。模板为纯 button 层，可先在 PlayScene 内用 `Painter` + 命中检测实现，后续再抽 `layers/PauseMenuLayer.cs`。
+7. 改 `LoadingScene`：`new PlayScene(App)` 替换占位，删除 `PlayScenePlaceholder`。
+8. `GameHost.ProcessUserEvents` 增加 `VICTORY_EVENT` 路由（可先留空/日志）。
+
+验收：
+- `Loading → PlayScene` 打印 `[play scene] start level=N mode=...`；
+- 画面出现地图与 HUD；ESC/返回键能暂停并回主菜单；
+- `--smoke 60`、`--net-smoke 20` 仍通过。
+
+### 阶段 B：VictoryScene
+
+1. 新建 `csharp/scenes/VictoryScene.cs`，按模板布局（`150*s/LW, 275*s/LH, 160*s/LW, 50*s/LH`），白底、标题、副标题、两个按钮。
+2. 路由：`再战一局` → `LevelSelectScene(App, App.Mode)`；`回主菜单` → `MainScene`。
+3. PlayScene 全清判定：`level_cleared` 或本地敌人 hp<=0 兜底；`victory_delay >= 1.2s` 后切换（防重复）。
+4. 验收：临时入口直达 Victory，两个按钮分别到选关/主菜单。
+
+### 阶段 C：玩法系统移植
+
+按模板依赖顺序，**每完成一组就编译 + 冒烟**，不要一次性全接：
+
+1. 出生与刷怪：`map_spawn_system`、`spawn_enemy_system`、`enemy_maintain_system`
+   - 现有 `GameWorld.EnemyDefs()` / `EnemyTotal()` 已提供数据。
+2. 移动与碰撞：`movement_system`、`collision_system`、`separation_system`
+3. 战斗：`player_shoot_system`、`melee_attack_system`、`bullet_system`、`knockback_system`、`player_death_system`
+4. AI 与寻路：`ai_system`、`pathfinding_system`
+5. 输入消费：`input_consume_input_system`、`input_consume_join_system`、`input_consume_leave_system`
+6. 快照与清理：`snapshot_system`、`cleanup_system`
+
+需要的组件（模板 `components/`）：`id`、`logic_position/rect/velocity`、`player`、`player_event_input`、`player_state_input`、`enemy`、`ai`、`action_state`、`health`、`bullet`、`knockback`、`pathfinding`、`net`、`net_session`、`global_state`、`game_runtime`、`connection`、`spawn_point`。
+
+把 §3.3 列出的字段补齐后，再决定是复用还是删除 `csharp/systems/` 下的旧底稿。
+
+### 阶段 D：帧同步网络接入
+
+目标：Single / Host / Client / Server 四模式按模板跑通。
+
+1. 重写/校正 `csharp/systems/NetworkManager.cs`（现有 628 行是模板 1:1 底稿，但按旧组件写的；API 依赖已由 `csharp/net/` 全部备齐）。
+2. 接线点（照 `game_scene.cpp`）：
+   - 每渲染帧：`NetworkUpdate()`（服务端 `Update+Poll`，客户端 `Update+Poll`）；
+   - 每逻辑 tick：`tick()` → 分配帧号、采集本地输入、打包命令、`InputForwarding()`；
+   - 模拟前：`ConsumeCommandFrame()`（解包 → 写 NetComponent → 校验）；
+   - 客户端跳过 `frame_id <= server_frameid`；落后追赶用模板 `GetTargetFrameId`。
+3. 模式表用 `NetModeConfig.ForMode((int)App.Mode)`；Host/Server 调 `LanDiscovery.StartBeacon`。
+4. 读取 `PROXY2D_MODE/SERVER_IP/SERVER_PORT`（§3.4），Server 模式直达 PlayScene。
+5. 退出时按 `cfg.LogTag` 落盘 `checksum_log*.txt`（模板行为）。
+
+验收：
+- 双进程手测：`--mode host` + `--mode client --server-ip 127.0.0.1`，两端实体位置/数量一致，无 `[CHECKSUM] MISMATCH`；
+- 后加入的客户端能收到 loading 快照并继续演算；
+- `--net-smoke 20` 保持 PASS。
+
+### 阶段 E：收尾
+
+1. 删除 `csharp/systems/`、`csharp/components/` 中已被新实现取代的旧文件；保留的必须进编译。
+2. CI（`.github/workflows/desktop.yml`）增加 `--net-smoke 20` 断言（`[net-smoke] PASS`）。
+3. 更新本文件的状态。
+
+---
+
+## 5. 模板文件对照（PlayScene 相关）
+
+| 模板 | 行数 | 用途 |
+| --- | --- | --- |
+| `scenes/game_scene.cpp` | 540 | 场景主体：初始化、事件、固定步、胜负、渲染 pass |
+| `scenes/game_scene_common.cpp` | 253 | 权威初始化、玩家注入、输入/控制、校验记录 |
+| `scenes/game_scene.h` | 77 | 字段与模式步骤 |
+| `scenes/game_scene_common.h` | 77 | `GameModeKind`、`Transport`、`ModeConfig` 表 |
+| `layers/gameplay_controls_layer.*` | — | 触屏/键盘操作层 |
+| `layers/pause_menu_layer.*` | — | 暂停菜单 |
+| `layers/debug_layer.*` | — | F1 调试 HUD |
+| `network/network_manager.{h,cpp}` | 476 | 帧同步：建链、收包、输入收集、转发、校验 |
+| `systems/`（19 个系统头） | — | AI/子弹/碰撞/寻路/刷怪/输入消费等 |
+| `components/`（24 个） | — | 实体组件 |
+| `scenes/victory_scene.cpp` | 128 | 结算页 |
+
+---
+
+## 6. 约定与坑
+
+1. **临时调试入口**：过去调试新场景时会临时在 `GameHost.Start()` 里按环境变量直接 `Scenes.Push(new XxxScene(this))`，验证完**必须撤除**。
+2. **中文字宽**：`JtextPrintx` 的 `len` 是 UTF-8 字节数；居中用 `Bindings.JoyR2dTextMeasureW` 或 `Painter.TextWidth`，不要用字符数估算（模板有 `jtext_measurex`）。
+3. **图片**：用 `ImageDrawRect` / `JoyR2dImageDrawExScalar`（全标量），不要用 `jrect_t*` 版本。
+4. **场景切换**：场景内用 `App.Scenes.RequestTransition(...)`（延迟到本帧事件结束），不要在 `Render` 里直接 `Change`。
+5. **两仓检查**：提交前分别执行 `git diff --check`（主仓与 `third_party/joy`）。joy 的改动要先在子模块提交，再更新主仓 gitlink。
+6. **不要删 `.codebuddy`**（工程数据，不是缓存）。
+7. **新增 C++ 文件**需要重新 configure（CMake GLOB）；新增 `.cs` 只要在 csproj 的 glob 范围内即可。
+8. **定点数**：玩法逻辑统一用 `long`（Q32.32），不要引入 float 参与跨端逻辑；渲染才转 float。
+9. **确定性**：随机数用 `Lcg`/`Xorshift32` 并跟随服务端下发的 `random_state`（协议第 5 个字段）。
+10. **联机不暂停**：暂停只在 `cfg.LocalPlayer && Transport != Client` 时暂停本地模拟；联机暂停会让双端帧号发散。
+
+---
+
+## 7. 接手检查清单
+
+- [ ] 读本文件 §2、§3，确认工作区改动不要回滚
+- [ ] 跑 `--smoke 60` 与 `--net-smoke 20`，确认基线 PASS
+- [ ] 读模板 `scenes/game_scene.cpp`、`game_scene_common.h`、`network/network_manager.cpp`
+- [ ] 从阶段 A 开始；每阶段结束编译 + 冒烟 + 更新本文件
+- [ ] 最后一次提交前做两仓 `git diff --check`

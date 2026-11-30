@@ -116,8 +116,8 @@ namespace JoyGame.Scenes
         public override void Update(float dt)
         {
             InputSnapshot input = App.Input;
-            float mx = input.MouseX;
-            float my = input.MouseY;
+            float mx = input.WindowX;
+            float my = input.WindowY;
             bool click = input.MouseLeftDown;
             bool held = input.MouseLeft;
             bool released = !held && _prevMouseLeft;
@@ -153,7 +153,8 @@ namespace JoyGame.Scenes
 
         private void HandleIpInput(InputSnapshot input, float mx, float my, bool click)
         {
-            bool inRect = mx >= _ipX && mx <= _ipX + _ipW && my >= _ipY && my <= _ipY + _ipH;
+            bool inRect = input.MouseX >= _ipX && input.MouseX <= _ipX + _ipW &&
+                          input.MouseY >= _ipY && input.MouseY <= _ipY + _ipH;
             if (click && inRect)
             {
                 _ipFocused = true;
@@ -277,7 +278,7 @@ namespace JoyGame.Scenes
             {
                 s.Fullscreen = fs;
                 Bindings.WindowSetFullscreen(App.Window, fs);
-                changed = true;
+                // 全屏只影响当前进程，不触发 settings.cfg 写盘
             }
 
             bool showCol = Bindings.JoyR2dCheckboxGetStateInt(_collisionCb) == 1;

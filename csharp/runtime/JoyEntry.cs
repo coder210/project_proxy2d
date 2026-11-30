@@ -62,6 +62,14 @@ namespace JoyGame
                 Joy.Host.log("[host] SDL init failed, SDL_VIDEODRIVER=" +
                              (Environment.GetEnvironmentVariable("SDL_VIDEODRIVER") ?? "<unset>"));
             }
+
+            // 网络底层自检：只验 msgpack/协议/状态指纹/回环链路，不进入游戏流程。
+            if (Environment.GetEnvironmentVariable("PROXY2D_NET_SMOKE") == "1")
+            {
+                NetSmokeCheck.Run();
+                return;
+            }
+
             _app = new GameHost(width, height, smokeFrames);
             if (smokeFrames > 0) BindingSmokeCheck.Run();
             _app.Start();

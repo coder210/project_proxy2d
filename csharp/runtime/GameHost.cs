@@ -22,6 +22,13 @@ namespace JoyGame.Runtime
         public SettingsStore Settings { get; } = new SettingsStore();
         public JoyGame.Scenes.SceneManager Scenes { get; } = new JoyGame.Scenes.SceneManager();
 
+        /// <summary>模板 Context::selected_char_id / selected_nickname。</summary>
+        public int SelectedCharId { get; set; }
+        public int SelectedLevel { get; set; } = 1;
+        public string SelectedNickname { get; set; } = "玩家";
+        /// <summary>模板 Context::mode（Loading 在 0.5s 时设置）。</summary>
+        public GameModeKind Mode { get; private set; } = GameModeKind.Single;
+
         public int Frame { get; private set; }
         public float Fps { get; private set; }
 
@@ -37,7 +44,9 @@ namespace JoyGame.Runtime
             Settings.Load();
             Window = Bindings.CreateWindow("project_proxy2d", width, height);
             R2d = Bindings.R2dCreate(Window);
-            if (Settings.Fullscreen) Bindings.WindowSetFullscreen(Window, true);
+            // 模板 main.cpp:143：全局开启 BLEND，否则半透明阴影/HUD 会被画成不透明黑块
+            Bindings.R2dSetBlendMode(R2d, 1);   // JR2D_BLEND_BLEND
+            // 全屏不再持久化，启动时始终按窗口化模式创建
             ApplyAdaptivePresentation();
         }
 
@@ -65,6 +74,12 @@ namespace JoyGame.Runtime
             }
         }
 
+        /// <summary>模板 reset_context_for_mode 中的 ctx->mode = mode（本最小宿主暂无网络/ECS 可清）。</summary>
+        public void SetMode(GameModeKind mode)
+        {
+            Mode = mode;
+        }
+
         public void Start()
         {
             Assets.Load(R2d);
@@ -85,10 +100,10 @@ namespace JoyGame.Runtime
                     switch (code)
                     {
                         case Layers.MenuLayer.MenuStart:
-                            Joy.Host.log("[main] MENU_EVENT_START -> CharacterSelect (not ported yet)");
+                            Scenes.RequestTransition(new CharacterSelectScene(this, GameModeKind.Single));
                             break;
                         case Layers.MenuLayer.MenuOnline:
-                            Joy.Host.log("[main] MENU_EVENT_ONLINE -> Online (not ported yet)");
+                            Scenes.RequestTransition(new OnlineScene(this));
                             break;
                         case Layers.MenuLayer.MenuSettings:
                             Scenes.RequestTransition(new SettingsScene(this));
@@ -102,6 +117,22 @@ namespace JoyGame.Runtime
                          code == SettingsScene.SettingsBack)
                 {
                     Scenes.Change(new MainScene(this));
+                }
+                else if (type == OnlineScene.OnlineEvent)
+                {
+                    // 模板 main.cpp 的 ONLINE_EVENT 路由
+                    switch (code)
+                    {
+                        case OnlineScene.OnlineHost:
+                            Scenes.RequestTransition(new CharacterSelectScene(this, GameModeKind.Host));
+                            break;
+                        case OnlineScene.OnlineClient:
+                            Scenes.RequestTransition(new CharacterSelectScene(this, GameModeKind.Client));
+                            break;
+                        case OnlineScene.OnlineBack:
+                            Scenes.RequestTransition(new MainScene(this));
+                            break;
+                    }
                 }
             }
         }

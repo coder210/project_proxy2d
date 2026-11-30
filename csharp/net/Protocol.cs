@@ -1,0 +1,465 @@
+using System;
+using System.Collections.Generic;
+
+namespace JoyGame.Net
+{
+    /// <summary>
+    /// 冒险游戏帧同步协议（逐条移植模板 protocol.h，msgpack 载荷字节级兼容）。
+    /// [cmd, payload] / [S2C_CMD_*, payload]，字段顺序与模板 pack_* / unpack_* 完全一致。
+    /// </summary>
+    public static class Protocol
+    {
+        // ================================ 输入位掩码 ================================
+        public const int InputUp = 1 << 0;
+        public const int InputDown = 1 << 1;
+        public const int InputLeft = 1 << 2;
+        public const int InputRight = 1 << 3;
+        public const int InputAttack = 1 << 4;
+        public const int InputDirMask = InputUp | InputDown | InputLeft | InputRight;
+
+        // ================================ C2S 命令 ================================
+        public const int CmdUnknown = 0;
+        public const int CmdPlayerJoin = 1;
+        public const int CmdPlayerLeave = 2;
+        public const int CmdPlayerInput = 3;
+        public const int CmdPlayerHeart = 4;
+        public const int CmdLoading = 5;
+
+        // ================================ S2C 命令 ================================
+        public const int S2CCmdNone = 0;
+        public const int S2CCmdLoading = 1;
+        public const int S2CCmdCommand = 2;
+
+        // ============================== S2C 实体类型 ==============================
+        public const int S2CTypeNormal = 0;
+        public const int S2CTypePlayer = 1;
+        public const int S2CTypeEnemy = 2;
+
+        // ========================= 鼠标瞄准角量化（随输入同步）=========================
+        // 0..254 → 0°..360°（约 1.41°/档）；255 = 无瞄准数据（渲染回退到"朝向"）。
+        public const int AimYawMax = 254;
+        public const int AimYawInvalid = 255;
+
+        // ============================ 协议结构体 ============================
+
+        public sealed class PlayerJoin
+        {
+            public int Conv;
+            public long PositionX;
+            public long PositionY;
+            public int CharId;
+        }
+
+        public sealed class PlayerLeave
+        {
+            public int Conv;
+        }
+
+        public sealed class PlayerInput
+        {
+            public int ClientSeq;
+            public int Conv;
+            public int Dir;
+            public int Attack;
+            public int YawQ = AimYawInvalid;
+        }
+
+        public sealed class Entity
+        {
+            public int Id;
+            public int Type;
+            public long PositionX;
+            public long PositionY;
+            public long Width;
+            public long Height;
+            public long Hp;
+            public int PlayerConv;
+            public int PlayerCharId;
+            public long AiType;
+            public int AiTimer;
+            public int AiState;
+            public long AiTargetX;
+            public long AiTargetY;
+            public int AiShootCooldown;
+        }
+
+        // ======================== 辅助函数 ========================
+
+        /// <summary>从 keycode 提取方向索引 (0=下, 1=左, 2=右, 3=上)。</summary>
+        public static int InputToDir(int keycode)
+        {
+            if ((keycode & InputDown) != 0) return 0;
+            if ((keycode & InputLeft) != 0) return 1;
+            if ((keycode & InputRight) != 0) return 2;
+            if ((keycode & InputUp) != 0) return 3;
+            return 0;
+        }
+
+        public static bool HasDir(int keycode) => (keycode & InputDirMask) != 0;
+
+        public static int AimYawQuantize(float deg)
+        {
+            if (deg < 0.0f) deg += 360.0f;
+            int q = (int)(deg * 255.0f / 360.0f);
+            if (q < 0) q = 0;
+            else if (q > AimYawMax) q = AimYawMax;
+            return q;
+        }
+
+        public static float AimYawDegrees(int q) => q * 360.0f / 255.0f;
+
+        // ======================== msgpack 打包 ========================
+
+        private static void PackEntity(MsgPackWriter pk, Entity e)
+        {
+            pk.WriteArrayHeader(15);
+            pk.WriteInt(e.Id);
+            pk.WriteInt(e.Type);
+            pk.WriteInt(e.PositionX);
+            pk.WriteInt(e.PositionY);
+            pk.WriteInt(e.Width);
+            pk.WriteInt(e.Height);
+            pk.WriteInt(e.Hp);
+            pk.WriteInt(e.PlayerConv);
+            pk.WriteInt(e.PlayerCharId);
+            pk.WriteInt(e.AiType);
+            pk.WriteInt(e.AiTimer);
+            pk.WriteInt(e.AiState);
+            pk.WriteInt(e.AiTargetX);
+            pk.WriteInt(e.AiTargetY);
+            pk.WriteInt(e.AiShootCooldown);
+        }
+
+        private static void PackJoin(MsgPackWriter pk, PlayerJoin j)
+        {
+            pk.WriteArrayHeader(4);
+            pk.WriteInt(j.Conv);
+            pk.WriteInt(j.PositionX);
+            pk.WriteInt(j.PositionY);
+            pk.WriteInt(j.CharId);
+        }
+
+        private static void PackLeave(MsgPackWriter pk, PlayerLeave l)
+        {
+            pk.WriteArrayHeader(1);
+            pk.WriteInt(l.Conv);
+        }
+
+        private static void PackInput(MsgPackWriter pk, PlayerInput i)
+        {
+            pk.WriteArrayHeader(4);
+            pk.WriteInt(i.Conv);
+            pk.WriteInt(i.Dir);
+            pk.WriteInt(i.Attack);
+            pk.WriteInt(i.YawQ);
+        }
+
+        /// <summary>C2S 打包: [cmd, payload]。</summary>
+        public static byte[] PackC2S(int cmd, long joinX, long joinY, int inputDir, int inputAttack,
+                                     int charId = 0, int inputYaw = AimYawInvalid)
+        {
+            var pk = new MsgPackWriter();
+            pk.WriteArrayHeader(2);
+            pk.WriteInt(cmd);
+            if (cmd == CmdPlayerJoin)
+            {
+                pk.WriteArrayHeader(3);
+                pk.WriteInt(joinX);
+                pk.WriteInt(joinY);
+                pk.WriteInt(charId);
+            }
+            else if (cmd == CmdPlayerInput)
+            {
+                pk.WriteArrayHeader(3);
+                pk.WriteInt(inputDir);
+                pk.WriteInt(inputAttack);
+                pk.WriteInt(inputYaw);
+            }
+            else
+            {
+                pk.WriteNil();
+            }
+            return pk.ToArray();
+        }
+
+        /// <summary>S2C 世界快照打包: [world_eid, [entity...]]。</summary>
+        public static byte[] PackWorld(int entityId, IReadOnlyList<Entity> entities, int count)
+        {
+            var pk = new MsgPackWriter();
+            pk.WriteArrayHeader(2);
+            pk.WriteInt(entityId);
+            int n = entities == null ? 0 : Math.Min(count, entities.Count);
+            pk.WriteArrayHeader(n);
+            for (int i = 0; i < n; i++) PackEntity(pk, entities[i]);
+            return pk.ToArray();
+        }
+
+        /// <summary>
+        /// S2C loading 打包:
+        /// [S2C_CMD_LOADING, [conv, frame_id, [world_eid, [entity...]], seed, random_state]]
+        /// </summary>
+        public static byte[] PackS2CLoading(int conv, int frameId, int worldEid,
+                                            IReadOnlyList<Entity> entities, int seed, long randomState)
+        {
+            var pk = new MsgPackWriter();
+            pk.WriteArrayHeader(2);
+            pk.WriteInt(S2CCmdLoading);
+            pk.WriteArrayHeader(5);
+            pk.WriteInt(conv);
+            pk.WriteInt(frameId);
+            pk.WriteArrayHeader(2);
+            pk.WriteInt(worldEid);
+            int ec = entities == null ? 0 : entities.Count;
+            pk.WriteArrayHeader(ec);
+            for (int i = 0; i < ec; i++) PackEntity(pk, entities[i]);
+            pk.WriteInt(seed);
+            pk.WriteInt(randomState);
+            return pk.ToArray();
+        }
+
+        /// <summary>S2C command 打包: [S2C_CMD_COMMAND, [frame_id, joins, leaves, inputs, checksum]]。</summary>
+        public static byte[] PackS2CCommand(int frameId,
+                                            IReadOnlyList<PlayerJoin> joins,
+                                            IReadOnlyList<PlayerLeave> leaves,
+                                            IReadOnlyList<PlayerInput> inputs,
+                                            string checksum)
+        {
+            var pk = new MsgPackWriter();
+            pk.WriteArrayHeader(2);
+            pk.WriteInt(S2CCmdCommand);
+            pk.WriteArrayHeader(5);
+            pk.WriteInt(frameId);
+
+            int jn = joins == null ? 0 : joins.Count;
+            pk.WriteArrayHeader(jn);
+            for (int i = 0; i < jn; i++) PackJoin(pk, joins[i]);
+
+            int ln = leaves == null ? 0 : leaves.Count;
+            pk.WriteArrayHeader(ln);
+            for (int i = 0; i < ln; i++) PackLeave(pk, leaves[i]);
+
+            int inCount = inputs == null ? 0 : inputs.Count;
+            pk.WriteArrayHeader(inCount);
+            for (int i = 0; i < inCount; i++) PackInput(pk, inputs[i]);
+
+            pk.WriteString(checksum ?? string.Empty);
+            return pk.ToArray();
+        }
+
+        // ======================== msgpack 解包 ========================
+
+        private static long IntAt(MsgPackValue array, int index)
+        {
+            if (array == null || !array.IsArray || index >= array.Count) return 0;
+            MsgPackValue v = array.At(index);
+            return v == null ? 0 : v.AsInt();
+        }
+
+        private static void UnpackEntity(MsgPackValue o, Entity e)
+        {
+            if (e == null || o == null || !o.IsArray || o.Count < 10) return;
+            e.Id = (int)IntAt(o, 0);
+            e.Type = (int)IntAt(o, 1);
+            e.PositionX = IntAt(o, 2);
+            e.PositionY = IntAt(o, 3);
+            e.Width = IntAt(o, 4);
+            e.Height = IntAt(o, 5);
+            e.Hp = IntAt(o, 6);
+            e.PlayerConv = (int)IntAt(o, 7);
+            e.PlayerCharId = (int)IntAt(o, 8);
+            e.AiType = IntAt(o, 9);
+            e.AiTimer = (int)IntAt(o, 10);
+            e.AiState = (int)IntAt(o, 11);
+            e.AiTargetX = IntAt(o, 12);
+            e.AiTargetY = IntAt(o, 13);
+            e.AiShootCooldown = (int)IntAt(o, 14);
+        }
+
+        /// <summary>解包 S2C 世界快照: [eid, [entity...]]，返回实体数。</summary>
+        public static int UnpackWorld(byte[] data, out int eid, List<Entity> entities, int maxEntities)
+        {
+            eid = 0;
+            if (entities == null) return 0;
+            entities.Clear();
+
+            MsgPackValue root = MsgPack.Parse(data);
+            if (root == null || !root.IsArray || root.Count < 2) return 0;
+
+            eid = (int)IntAt(root, 0);
+            MsgPackValue arr = root.At(1);
+            if (arr == null || !arr.IsArray) return 0;
+
+            int n = Math.Min(arr.Count, maxEntities);
+            for (int i = 0; i < n; i++)
+            {
+                var e = new Entity();
+                UnpackEntity(arr.At(i), e);
+                entities.Add(e);
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// 解包 S2C loading 消息，返回实体数（失败 -1）。通过出参返回
+        /// conv/frame_id/eid/seed 以及 random 当前状态（LCG 单状态）。
+        /// </summary>
+        public static int UnpackLoading(byte[] data,
+                                        out int conv, out int frameId, out int eid,
+                                        out int seed, out long randomState,
+                                        List<Entity> entities, int maxEntities)
+        {
+            conv = 0;
+            frameId = 0;
+            eid = 0;
+            seed = 0;
+            randomState = 0;
+            if (entities == null) return -1;
+            entities.Clear();
+
+            MsgPackValue root = MsgPack.Parse(data);
+            if (root == null || !root.IsArray || root.Count < 2) return -1;
+            MsgPackValue pl = root.At(1);
+            if (pl == null || !pl.IsArray || pl.Count < 4) return -1;
+
+            conv = (int)IntAt(pl, 0);
+            frameId = (int)IntAt(pl, 1);
+
+            MsgPackValue w = pl.At(2);
+            if (w == null || !w.IsArray || w.Count < 2) return -1;
+
+            eid = (int)IntAt(w, 0);
+            MsgPackValue arr = w.At(1);
+            if (arr == null || !arr.IsArray) return -1;
+
+            int n = Math.Min(arr.Count, maxEntities);
+            for (int i = 0; i < n; i++)
+            {
+                var e = new Entity();
+                UnpackEntity(arr.At(i), e);
+                entities.Add(e);
+            }
+
+            seed = (int)IntAt(pl, 3);
+            if (pl.Count >= 5) randomState = IntAt(pl, 4);
+            return n;
+        }
+
+        private static void ReadCommandPayload(MsgPackValue pl, int index, int max,
+                                               List<PlayerJoin> joins, List<PlayerLeave> leaves,
+                                               List<PlayerInput> inputs)
+        {
+            if (pl == null || index >= pl.Count) return;
+            MsgPackValue a = pl.At(index);
+            if (a == null || !a.IsArray) return;
+
+            int n = Math.Min(a.Count, max);
+            for (int i = 0; i < n; i++)
+            {
+                MsgPackValue o = a.At(i);
+                if (o == null || !o.IsArray) continue;
+
+                if (joins != null)
+                {
+                    if (o.Count < 4) continue;
+                    joins.Add(new PlayerJoin
+                    {
+                        Conv = (int)IntAt(o, 0),
+                        PositionX = IntAt(o, 1),
+                        PositionY = IntAt(o, 2),
+                        CharId = (int)IntAt(o, 3),
+                    });
+                }
+                else if (leaves != null)
+                {
+                    if (o.Count < 1) continue;
+                    leaves.Add(new PlayerLeave { Conv = (int)IntAt(o, 0) });
+                }
+                else if (inputs != null)
+                {
+                    if (o.Count < 3) continue;
+                    inputs.Add(new PlayerInput
+                    {
+                        Conv = (int)IntAt(o, 0),
+                        Dir = (int)IntAt(o, 1),
+                        Attack = (int)IntAt(o, 2),
+                        YawQ = o.Count >= 4 ? (int)IntAt(o, 3) : AimYawInvalid,
+                    });
+                }
+            }
+        }
+
+        /// <summary>
+        /// 解包 S2C command 消息，返回 frameId（失败 -1）。
+        /// joins/leaves/inputs 会被清空后填充，各自最多 max 条。
+        /// </summary>
+        public static int UnpackCommand(byte[] data,
+                                        List<PlayerJoin> joins, int maxJoins,
+                                        List<PlayerLeave> leaves, int maxLeaves,
+                                        List<PlayerInput> inputs, int maxInputs,
+                                        out string checksum)
+        {
+            checksum = string.Empty;
+            joins?.Clear();
+            leaves?.Clear();
+            inputs?.Clear();
+
+            MsgPackValue root = MsgPack.Parse(data);
+            if (root == null || !root.IsArray || root.Count < 2) return -1;
+            MsgPackValue pl = root.At(1);
+            if (pl == null || !pl.IsArray || pl.Count < 5) return -1;
+
+            int frameId = (int)IntAt(pl, 0);
+            ReadCommandPayload(pl, 1, maxJoins, joins, null, null);
+            ReadCommandPayload(pl, 2, maxLeaves, null, leaves, null);
+            ReadCommandPayload(pl, 3, maxInputs, null, null, inputs);
+
+            MsgPackValue c = pl.At(4);
+            if (c != null) checksum = c.AsString();
+            return frameId;
+        }
+
+        /// <summary>解包 C2S 消息: [cmd, payload]，返回是否成功。</summary>
+        public static bool UnpackC2S(byte[] data,
+                                     out int cmd, out long joinX, out long joinY,
+                                     out int inputDir, out int inputAttack,
+                                     out int charId, out int inputYaw)
+        {
+            cmd = CmdUnknown;
+            joinX = 0;
+            joinY = 0;
+            inputDir = 0;
+            inputAttack = 0;
+            charId = 0;
+            inputYaw = AimYawInvalid;
+
+            MsgPackValue root = MsgPack.Parse(data);
+            if (root == null || !root.IsArray || root.Count < 2) return false;
+
+            cmd = (int)IntAt(root, 0);
+            MsgPackValue payload = root.At(1);
+            if (payload == null || !payload.IsArray) return true;
+
+            switch (cmd)
+            {
+                case CmdPlayerJoin:
+                    if (payload.Count >= 2)
+                    {
+                        joinX = IntAt(payload, 0);
+                        joinY = IntAt(payload, 1);
+                    }
+                    if (payload.Count >= 3) charId = (int)IntAt(payload, 2);
+                    break;
+
+                case CmdPlayerInput:
+                    if (payload.Count >= 2)
+                    {
+                        inputDir = (int)IntAt(payload, 0);
+                        inputAttack = (int)IntAt(payload, 1);
+                    }
+                    inputYaw = payload.Count >= 3 ? (int)IntAt(payload, 2) : AimYawInvalid;
+                    break;
+            }
+            return true;
+        }
+    }
+}

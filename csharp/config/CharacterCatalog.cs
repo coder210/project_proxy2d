@@ -1,83 +1,131 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text.Json;
+
 namespace JoyGame.Config
 {
-    internal enum WeaponKind
-    {
-        Ranged = 0,
-        Melee = 1,
-    }
-
-    /// <summary>一个可选角色的数值与展示信息。</summary>
+    /// <summary>模板 systems/character_catalog.h 的 C# 移植：唯一真源是 data/characters.json。</summary>
     internal sealed class CharacterDef
     {
-        public string Id;
-        public string NameZh;
-        public string NameEn;
-        public string DescZh;
-        public string DescEn;
-        public float MaxHealth;
-        public float Speed;
-        public float FireInterval;
-        public WeaponKind Weapon;
-        public int ColorR;
-        public int ColorG;
-        public int ColorB;
+        public int Id;
+        public string Key = "";
+        public string Name = "";
+        public int MaxHp = 100;
+        public float MoveSpeed = 2.4f;
+        public string SpriteDir = "";
+        public string Weapon = "";
+        public uint Color = 0xFF4394;
+        public readonly Dictionary<string, string> Anims = new Dictionary<string, string>();
 
-        public string Name(bool cjk) => cjk ? NameZh : NameEn;
-        public string Desc(bool cjk) => cjk ? DescZh : DescEn;
+        public string AnimPath(string anim)
+        {
+            string file;
+            if (!Anims.TryGetValue(anim, out file) || string.IsNullOrEmpty(file))
+                Anims.TryGetValue("idle", out file);
+            if (string.IsNullOrEmpty(file)) return "";
+            string dir = SpriteDir;
+            if (dir.Length > 0 && dir[dir.Length - 1] != '/') dir += "/";
+            return dir + file + ".png";
+        }
     }
 
-    /// <summary>选角数据源。默认角色必须与 GameConfig 的原数值一致，避免改变冒烟手感。</summary>
     internal static class CharacterCatalog
     {
-        public static readonly CharacterDef[] All =
-        {
-            new CharacterDef
-            {
-                Id = "ranger",
-                NameZh = "游侠", NameEn = "Ranger",
-                DescZh = "均衡型远程单位。",
-                DescEn = "Balanced ranged fighter.",
-                MaxHealth = 100f, Speed = 130f, FireInterval = 0.16f,
-                Weapon = WeaponKind.Ranged,
-                ColorR = 110, ColorG = 210, ColorB = 150,
-            },
-            new CharacterDef
-            {
-                Id = "mage",
-                NameZh = "法师", NameEn = "Mage",
-                DescZh = "高射速，血量偏低。",
-                DescEn = "Fast fire, lower health.",
-                MaxHealth = 80f, Speed = 120f, FireInterval = 0.12f,
-                Weapon = WeaponKind.Ranged,
-                ColorR = 120, ColorG = 170, ColorB = 255,
-            },
-            new CharacterDef
-            {
-                Id = "guardian",
-                NameZh = "守卫", NameEn = "Guardian",
-                DescZh = "高血量，移速较慢。",
-                DescEn = "High health, slow speed.",
-                MaxHealth = 140f, Speed = 105f, FireInterval = 0.20f,
-                Weapon = WeaponKind.Ranged,
-                ColorR = 255, ColorG = 170, ColorB = 110,
-            },
-        };
+        public const int MaxCharacters = 16;
+        private static readonly List<CharacterDef> _defs = new List<CharacterDef>();
+        private static bool _loaded;
 
-        public static CharacterDef Default => All[0];
-
-        /// <summary>按角色 id（协议里的 char_id 即数组下标）取定义；越界回落到默认角色。</summary>
-        public static CharacterDef Get(int index)
+        public static IReadOnlyList<CharacterDef> All
         {
-            return index >= 0 && index < All.Length ? All[index] : Default;
+            get { EnsureLoaded(); return _defs; }
         }
 
-        public static int IndexOf(CharacterDef def)
+        public static CharacterDef Default
         {
-            for (int i = 0; i < All.Length; i++)
+            get { EnsureLoaded(); return _defs[0]; }
+        }
+
+        public static CharacterDef Get(int index)
+        {
+            EnsureLoaded();
+            if (index < 0 || index >= _defs.Count) index = 0;
+            return _defs[index];
+        }
+
+        private static void EnsureLoaded()
+        {
+            if (_loaded) return;
+            _loaded = true;
+            AddBuiltinDefault();
+            try
             {
-                if (ReferenceEquals(All[i], def)) return i;
+                if (!File.Exists("data/characters.json")) return;
+                using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText("data/characters.json")))
+                {
+                    var parsed = new List<CharacterDef>();
+                    foreach (JsonProperty ch in doc.RootElement.EnumerateObject())
+                    {
+                        if (ch.Value.ValueKind != JsonValueKind.Object) continue;
+                        var d = new CharacterDef { Id = parsed.Count, Key = ch.Name, Name = ch.Name };
+                        JsonElement v;
+                        if (ch.Value.TryGetProperty("name", out v) && v.ValueKind == JsonValueKind.String)
+                            d.Name = v.GetString() ?? d.Key;
+                        if (ch.Value.TryGetProperty("sprite_dir", out v) && v.ValueKind == JsonValueKind.String)
+                            d.SpriteDir = v.GetString() ?? "";
+                        if (ch.Value.TryGetProperty("weapon", out v) && v.ValueKind == JsonValueKind.String)
+                            d.Weapon = v.GetString() ?? "";
+                        if (ch.Value.TryGetProperty("color", out v) && v.ValueKind == JsonValueKind.String)
+                        {
+                            string hex = (v.GetString() ?? "").Replace("0x", "");
+                            uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out d.Color);
+                        }
+                        if (ch.Value.TryGetProperty("stats", out v))
+                        {
+                            JsonElement hp, speed;
+                            if (v.TryGetProperty("hp", out hp) && hp.ValueKind == JsonValueKind.Number) d.MaxHp = hp.GetInt32();
+                            if (v.TryGetProperty("speed", out speed) && speed.ValueKind == JsonValueKind.Number) d.MoveSpeed = speed.GetSingle();
+                        }
+                        if (ch.Value.TryGetProperty("anims", out v))
+                        {
+                            foreach (JsonProperty av in v.EnumerateObject())
+                                if (av.Value.ValueKind == JsonValueKind.String) d.Anims[av.Name] = av.Value.GetString() ?? "";
+                        }
+                        parsed.Add(d);
+                        if (parsed.Count >= MaxCharacters) break;
+                    }
+                    if (parsed.Count > 0)
+                    {
+                        _defs.Clear();
+                        _defs.AddRange(parsed);
+                        Joy.Host.log("[character] loaded data/characters.json: " + _defs.Count + " character(s)");
+                    }
+                }
             }
-            return 0;
+            catch (Exception ex)
+            {
+                Joy.Host.log("[character] parse failed, using built-in defaults: " + ex.Message);
+                _defs.Clear();
+                AddBuiltinDefault();
+            }
+        }
+
+        private static void AddBuiltinDefault()
+        {
+            var d = new CharacterDef
+            {
+                Id = 0,
+                Key = "warrior",
+                Name = "战士",
+                MaxHp = 140,
+                MoveSpeed = 2.4f,
+                SpriteDir = "sprites/characters/green/",
+                Weapon = "sword",
+                Color = 0xFF4394,
+            };
+            d.Anims["idle"] = "idle";
+            _defs.Add(d);
         }
     }
 }

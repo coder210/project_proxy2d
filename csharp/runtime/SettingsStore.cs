@@ -6,8 +6,8 @@ namespace JoyGame.Runtime
 {
     /// <summary>
     /// 用户设置（照抄 joy_topdown_template/settings.h + settings.cpp）：
-    /// 六个字段 + key=value 文本持久化到 settings.cfg，默认值与模板一致。
-    /// 设置页每帧 sync，变化即写盘；启动时加载，全屏在窗口创建后应用。
+    /// server_ip / server_port / bgm_volume / sfx_volume / show_collision 持久化到 settings.cfg；
+    /// Fullscreen 只作为运行时临时开关，不落盘。
     /// </summary>
     internal sealed class SettingsStore
     {
@@ -17,6 +17,7 @@ namespace JoyGame.Runtime
         public int ServerPort = 30000;
         public float BgmVolume = 0.5f;
         public float SfxVolume = 1.0f;
+        /// <summary>全屏只作为当前进程内的临时状态，不写 settings.cfg。</summary>
         public bool Fullscreen = false;
         public bool ShowCollision = false;
 
@@ -30,7 +31,6 @@ namespace JoyGame.Runtime
                     w.Write("server_port=" + ServerPort.ToString(CultureInfo.InvariantCulture) + "\n");
                     w.Write("bgm_volume=" + BgmVolume.ToString("0.000000", CultureInfo.InvariantCulture) + "\n");
                     w.Write("sfx_volume=" + SfxVolume.ToString("0.000000", CultureInfo.InvariantCulture) + "\n");
-                    w.Write("fullscreen=" + (Fullscreen ? 1 : 0) + "\n");
                     w.Write("show_collision=" + (ShowCollision ? 1 : 0) + "\n");
                 }
             }
@@ -67,9 +67,6 @@ namespace JoyGame.Runtime
                         case "sfx_volume":
                             if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float sfx))
                                 SfxVolume = sfx;
-                            break;
-                        case "fullscreen":
-                            Fullscreen = value != "0";
                             break;
                         case "show_collision":
                             ShowCollision = value != "0";

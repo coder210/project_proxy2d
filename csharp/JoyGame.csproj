@@ -27,6 +27,11 @@
   <ItemGroup>
     <!-- 最小程序：运行时骨架 + 模板式场景类（当前只有 SplashScene） -->
     <Compile Include="runtime\**\*.cs" />
+    <Compile Include="config\**\*.cs" />
+    <!-- 网络底层：msgpack / 协议 / 传输封装 / 状态指纹（不依赖玩法场景） -->
+    <Compile Include="net\**\*.cs" />
+    <!-- 选关页只读地图网格，纳入 GameWorld 数据加载器 -->
+    <Compile Include="systems\GameWorld.cs" />
     <Compile Include="scenes\**\*.cs" />
     <!-- 场景所用的纯 UI 层（当前只有 MenuLayer） -->
     <Compile Include="layers\**\*.cs" />

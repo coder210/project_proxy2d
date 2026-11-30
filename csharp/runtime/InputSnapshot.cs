@@ -16,23 +16,35 @@ namespace JoyGame.Runtime
         private readonly bool[] _now = new bool[KeyCount];
         private readonly bool[] _simulated = new bool[KeyCount];
 
+        /// <summary>窗口坐标（引擎控件命中/拖拽接口需要原始窗口坐标）。</summary>
+        public float WindowX { get; private set; }
+        public float WindowY { get; private set; }
+        /// <summary>逻辑坐标（C# 自绘矩形命中使用）。</summary>
         public float MouseX { get; private set; }
         public float MouseY { get; private set; }
         public bool MouseLeft { get; private set; }
         public bool MouseLeftDown { get; private set; }
+
+        /// <summary>本帧任意键盘按下（模板 LevelSelect 的模态提示任意键关闭）。</summary>
+        public bool AnyKeyDown { get; private set; }
 
         private bool _prevMouseLeft;
 
         public void BeginFrame(Jr2d r2d)
         {
             Array.Copy(_now, _prev, KeyCount);
+            AnyKeyDown = false;
             for (int i = 0; i < KeyCount; i++)
             {
                 _now[i] = _simulated[i] || Joy.Input.key_down(i);
+                if (_now[i] && !_prev[i]) AnyKeyDown = true;
             }
-            // 模板按钮命中用 r2d_coordinates_from_window 把窗口坐标换成逻辑坐标
-            MouseX = Bindings.JoyR2dWindowToLogicalX(r2d, Joy.Input.mouse_x(), Joy.Input.mouse_y());
-            MouseY = Bindings.JoyR2dWindowToLogicalY(r2d, Joy.Input.mouse_x(), Joy.Input.mouse_y());
+            // 引擎控件内部会做 window→logical 换算，必须传原始窗口坐标
+            WindowX = Joy.Input.mouse_x();
+            WindowY = Joy.Input.mouse_y();
+            // C# 自绘矩形按逻辑坐标比较
+            MouseX = Bindings.JoyR2dWindowToLogicalX(r2d, WindowX, WindowY);
+            MouseY = Bindings.JoyR2dWindowToLogicalY(r2d, WindowX, WindowY);
             _prevMouseLeft = MouseLeft;
             MouseLeft = Joy.Input.mouse_button(1);
             MouseLeftDown = MouseLeft && !_prevMouseLeft;
