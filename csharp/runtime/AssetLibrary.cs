@@ -35,6 +35,7 @@ namespace JoyGame.Runtime
 
         public Font FontSmall { get; private set; }
         public Font FontBig { get; private set; }
+        public Font FontTitle { get; private set; }   // 模板 simhei_font28 = 56px
 
         /// <summary>是否成功加载到含中文字形的字体；界面文案据此选择中文或 ASCII 兜底。</summary>
         public bool HasCjkFont { get; private set; }
@@ -56,6 +57,7 @@ namespace JoyGame.Runtime
                     Font small = Bindings.FontCreate(path, 28);
                     FontSmall = small;
                     FontBig = Bindings.FontCreate(path, 48);
+                    FontTitle = Bindings.FontCreate(path, 56);
                     HasCjkFont = true;
                     break;
                 }

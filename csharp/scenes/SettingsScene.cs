@@ -1,0 +1,366 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using Joy.Api;
+using JoyGame.Runtime;
+
+namespace JoyGame.Scenes
+{
+    /// <summary>
+    /// 模板 scenes/settings_scene.cpp 的 C# 移植。
+    /// 六行两列栅格：服务器IP / 端口 / 音乐 / 音效 / 全屏 / 显示碰撞框 + 返回按钮。
+    /// 控件走引擎 r2d 控件绑定；sync_settings 每帧调用，变化即写 settings.cfg。
+    /// 模板的 BGM 试听未实现（本项目资源里没有 audio/bgm.wav）。
+    /// </summary>
+    internal sealed class SettingsScene : Scene
+    {
+        public const int SettingsEvent = 0x4;
+        public const int SettingsBack = 1;
+
+        private ComboboxInput _ipCombo;
+        private Inputbox _portInput;
+        private Slider _bgmSlider;
+        private Slider _sfxSlider;
+        private Checkbox _fullscreenCb;
+        private Checkbox _collisionCb;
+        private Button _backButton;
+
+        private readonly string[] _ipItems = new string[8];
+        private int _ipItemCount;
+
+        private bool _ipFocused;
+        private bool _portFocused;
+        private bool _prevMouseLeft;
+        private float _ipX, _ipY, _ipW, _ipH;
+
+        public SettingsScene(GameHost app) : base(app, "Settings") { }
+
+        private float Scale => App.Height / 320.0f;
+
+        private void Cell(int row, int col, out float x, out float y, out float w, out float h)
+        {
+            float s = Scale;
+            float ox = 24.0f * s;
+            float oy = 48.0f * s;
+            float width = App.Width - 48.0f * s;
+            float rowH = 36.0f * s;
+            float pad = 6.0f * s;
+            float[] cols = { 0.30f, 0.70f };
+
+            float colX = ox;
+            for (int i = 0; i < col; i++) colX += cols[i] * width;
+            x = colX + pad;
+            y = oy + row * rowH + pad;
+            w = cols[col] * width - 2.0f * pad;
+            h = rowH - 2.0f * pad;
+        }
+
+        public override void Load()
+        {
+            Joy.Host.log("[settings scene] start...");
+
+            Font font24 = App.Assets.FontBig;    // 模板 GetSimheiFont24() = 48px
+            Cell(0, 1, out _ipX, out _ipY, out _ipW, out _ipH);
+
+            _ipCombo = Bindings.ComboboxInputCreate(App.R2d,
+                _ipX / App.Width, _ipY / App.Height, _ipW / App.Width, _ipH / App.Height,
+                font24, 64);
+            Bindings.ComboboxInputSetText(_ipCombo, App.Settings.ServerIp);
+
+            _ipItemCount = LocalIps(_ipItems, _ipItems.Length);
+            for (int i = 0; i < _ipItemCount; i++)
+                Bindings.ComboboxInputAddItem(_ipCombo, _ipItems[i],
+                    Encoding.UTF8.GetByteCount(_ipItems[i]));
+
+            Cell(1, 1, out float px, out float py, out float pw, out float ph);
+            _portInput = Bindings.InputboxCreate(App.R2d,
+                px / App.Width, py / App.Height, pw / App.Width, ph / App.Height, font24);
+            Bindings.InputboxSetText(_portInput, App.Settings.ServerPort.ToString(CultureInfo.InvariantCulture));
+
+            Cell(2, 1, out float bx, out float by, out float bw, out float bh);
+            _bgmSlider = Bindings.SliderCreate(App.R2d,
+                bx / App.Width, by / App.Height, bw / App.Width, bh / App.Height,
+                0.0f, 1.0f, App.Settings.BgmVolume);
+
+            Cell(3, 1, out bx, out by, out bw, out bh);
+            _sfxSlider = Bindings.SliderCreate(App.R2d,
+                bx / App.Width, by / App.Height, bw / App.Width, bh / App.Height,
+                0.0f, 1.0f, App.Settings.SfxVolume);
+
+            Cell(4, 1, out float fx, out float fy, out float fw, out _);
+            _fullscreenCb = Bindings.CheckboxCreate(fx / App.Width, fy / App.Height,
+                (20.0f * Scale) / App.Width, "全屏");
+            Bindings.CheckboxSetR2d(_fullscreenCb, App.R2d);
+            Bindings.CheckboxSetColors(_fullscreenCb, 200, 200, 200, 255, 50, 50, 60, 255, 180, 180, 180, 255);
+            Bindings.JoyR2dCheckboxSetStateInt(_fullscreenCb, App.Settings.Fullscreen ? 1 : 0);
+
+            Cell(5, 1, out fx, out fy, out fw, out _);
+            _collisionCb = Bindings.CheckboxCreate(fx / App.Width, fy / App.Height,
+                (20.0f * Scale) / App.Width, "显示碰撞框");
+            Bindings.CheckboxSetR2d(_collisionCb, App.R2d);
+            Bindings.CheckboxSetColors(_collisionCb, 200, 200, 200, 255, 50, 50, 60, 255, 180, 180, 180, 255);
+            Bindings.JoyR2dCheckboxSetStateInt(_collisionCb, App.Settings.ShowCollision ? 1 : 0);
+
+            _backButton = Bindings.ButtonCreate(App.R2d,
+                (190.0f + 50.0f) / 480.0f, (270.0f + 18.0f) / 320.0f,
+                100.0f / 480.0f, 36.0f / 320.0f);
+            Bindings.ButtonSetTextOffset(_backButton, 0, 3.0f);
+            // 模板 strlen("返回") == 6（UTF-8 字节数），不是字符数 2
+            Bindings.ButtonSetTextx(_backButton, font24, "返回",
+                Encoding.UTF8.GetByteCount("返回"), 0, 0, 0, 255);
+        }
+
+        public override void Update(float dt)
+        {
+            InputSnapshot input = App.Input;
+            float mx = input.MouseX;
+            float my = input.MouseY;
+            bool click = input.MouseLeftDown;
+            bool held = input.MouseLeft;
+            bool released = !held && _prevMouseLeft;
+
+            HandleIpInput(input, mx, my, click);
+            HandlePortInput(input, mx, my, click);
+            HandleSlider(_bgmSlider, mx, my, click, held, released);
+            HandleSlider(_sfxSlider, mx, my, click, held, released);
+
+            if (click)
+            {
+                bool fs = Bindings.CheckboxIsPressed(_fullscreenCb, mx, my);
+                bool col = Bindings.CheckboxIsPressed(_collisionCb, mx, my);
+                if (fs || col) { /* sync_settings 在末尾写回 */ }
+
+                if (Bindings.ButtonIsPressed(_backButton, mx, my))
+                    App.Scenes.PostUserEvent(SettingsEvent, SettingsBack);
+            }
+            if (released)
+            {
+                Bindings.ButtonSetPressed(_backButton, false);
+                Bindings.SliderSetPressed(_bgmSlider, false);
+                Bindings.SliderSetPressed(_sfxSlider, false);
+            }
+            Bindings.ButtonIsHovered(_backButton, mx, my);
+
+            if (input.GetKeyDown(Scancodes.Escape))
+                App.Scenes.Change(new MainScene(App));
+
+            _prevMouseLeft = held;
+            SyncSettings();
+        }
+
+        private void HandleIpInput(InputSnapshot input, float mx, float my, bool click)
+        {
+            bool inRect = mx >= _ipX && mx <= _ipX + _ipW && my >= _ipY && my <= _ipY + _ipH;
+            if (click && inRect)
+            {
+                _ipFocused = true;
+                if (Bindings.ComboboxInputIsOpen(_ipCombo))
+                {
+                    int idx = Bindings.ComboboxInputHitItem(_ipCombo, mx, my);
+                    if (idx >= 0 && idx < _ipItemCount)
+                    {
+                        Bindings.ComboboxInputSetText(_ipCombo, _ipItems[idx]);
+                        Bindings.ComboboxInputSetOpen(_ipCombo, false);
+                    }
+                }
+                else Bindings.ComboboxInputSetOpen(_ipCombo, true);
+            }
+            else if (click && !inRect)
+            {
+                _ipFocused = false;
+                Bindings.ComboboxInputSetOpen(_ipCombo, false);
+            }
+            if (!_ipFocused) return;
+
+            string text = GetText(_ipCombo, true);
+            if (input.GetKeyDown(Scancodes.Backspace) && text.Length > 0)
+                text = text.Substring(0, text.Length - 1);
+            int digit = DigitOf(input);
+            if (digit >= 0 && text.Length < 15) text += (char)('0' + digit);
+            else if (input.GetKeyDown(Scancodes.Period) && text.Length < 15 && !text.Contains(".")) text += ".";
+            Bindings.ComboboxInputSetText(_ipCombo, text);
+        }
+
+        private void HandlePortInput(InputSnapshot input, float mx, float my, bool click)
+        {
+            if (click)
+            {
+                if (Bindings.InputboxIsPressed(_portInput, mx, my)) _portFocused = true;
+                else { Bindings.InputboxDefocus(_portInput); _portFocused = false; }
+            }
+            if (!_portFocused) return;
+
+            if (input.GetKeyDown(Scancodes.Backspace)) Bindings.InputboxBackspace(_portInput);
+            int digit = DigitOf(input);
+            if (digit >= 0)
+            {
+                string s = ((char)('0' + digit)).ToString();
+                Bindings.InputboxInsert(_portInput, s, s.Length);
+            }
+        }
+
+        private void HandleSlider(Slider slider, float mx, float my, bool click, bool held, bool released)
+        {
+            Bindings.SliderIsHovered(slider, mx, my);
+            if (click) Bindings.SliderIsPressed(slider, mx, my);
+            if (held) Bindings.SliderDragMove(slider, mx, my);
+            if (released) Bindings.SliderSetPressed(slider, false);
+        }
+
+        private static int DigitOf(InputSnapshot input)
+        {
+            int[] keys =
+            {
+                Scancodes.Num0, Scancodes.Num1, Scancodes.Num2, Scancodes.Num3, Scancodes.Num4,
+                Scancodes.Num5, Scancodes.Num6, Scancodes.Num7, Scancodes.Num8, Scancodes.Num9,
+            };
+            for (int d = 0; d < 10; d++) if (input.GetKeyDown(keys[d])) return d;
+            return -1;
+        }
+
+        private static string GetText(ComboboxInput ci, bool ip)
+        {
+            int n = Bindings.JoyR2dComboboxInputGetTextLen(ci);
+            var sb = new StringBuilder(n);
+            for (int i = 0; i < n; i++) sb.Append((char)Bindings.JoyR2dComboboxInputGetTextAt(ci, i));
+            return sb.ToString();
+        }
+
+        private static string GetText(Inputbox ti)
+        {
+            int n = Bindings.JoyR2dInputboxGetTextLen(ti);
+            var sb = new StringBuilder(n);
+            for (int i = 0; i < n; i++) sb.Append((char)Bindings.JoyR2dInputboxGetTextAt(ti, i));
+            return sb.ToString();
+        }
+
+        private static int LocalIps(string[] outItems, int max)
+        {
+            int n = 0;
+            try
+            {
+                foreach (IPAddress addr in Dns.GetHostAddresses(Dns.GetHostName()))
+                {
+                    if (addr.AddressFamily != AddressFamily.InterNetwork || n >= max) continue;
+                    outItems[n++] = addr.ToString();
+                }
+            }
+            catch (Exception) { }
+            if (n == 0) { outItems[0] = "127.0.0.1"; n = 1; }
+            return n;
+        }
+
+        /// <summary>模板 settings_scene.cpp::sync_settings：逐项比较，变化即写盘。</summary>
+        private void SyncSettings()
+        {
+            SettingsStore s = App.Settings;
+            bool changed = false;
+
+            string ip = GetText(_ipCombo, true);
+            if (ip != s.ServerIp) { s.ServerIp = ip; changed = true; }
+
+            string portText = GetText(_portInput);
+            if (int.TryParse(portText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int port) &&
+                port != s.ServerPort) { s.ServerPort = port; changed = true; }
+
+            float bgm = Bindings.SliderGetValue(_bgmSlider);
+            if (Math.Abs(bgm - s.BgmVolume) > 0.0001f) { s.BgmVolume = bgm; changed = true; }
+
+            float sfx = Bindings.SliderGetValue(_sfxSlider);
+            if (Math.Abs(sfx - s.SfxVolume) > 0.0001f) { s.SfxVolume = sfx; changed = true; }
+
+            bool fs = Bindings.JoyR2dCheckboxGetStateInt(_fullscreenCb) == 1;
+            if (fs != s.Fullscreen)
+            {
+                s.Fullscreen = fs;
+                Bindings.WindowSetFullscreen(App.Window, fs);
+                changed = true;
+            }
+
+            bool showCol = Bindings.JoyR2dCheckboxGetStateInt(_collisionCb) == 1;
+            if (showCol != s.ShowCollision) { s.ShowCollision = showCol; changed = true; }
+
+            if (changed) s.Save();
+        }
+
+        public override void Render()
+        {
+            float w = App.Width;
+            float h = App.Height;
+            float s = Scale;
+
+            Painter.Fill(App, 0f, 0f, w, h, 255, 255, 255);
+
+            // 标题：模板 font28 (56px)，位置 216/480, 12/320
+            DrawText(App.Assets.FontTitle, "设置", 216.0f * s, 12.0f * s, 30, 30, 40);
+
+            string[] labels = { "服务器IP", "端口", "音乐", "音效" };
+            for (int row = 0; row < 4; row++)
+            {
+                Cell(row, 0, out float lx, out float ly, out float lw, out float lh);
+                DrawText(App.Assets.FontBig, labels[row], lx,
+                         ly + (lh - Bindings.JoyR2dTextMeasureH(App.R2d, App.Assets.FontBig,
+                             labels[row], Encoding.UTF8.GetByteCount(labels[row]))) * 0.5f,
+                         50, 50, 60);
+            }
+
+            DrawPercent(App.Assets.FontBig, App.Settings.BgmVolume,
+                        CellRight(2, out float bgmRx, out float bgmCy) + bgmRx, bgmCy);
+            DrawPercent(App.Assets.FontBig, App.Settings.SfxVolume,
+                        CellRight(3, out float sfxRx, out float sfxCy) + sfxRx, sfxCy);
+
+            Bindings.ComboboxInputDraw(_ipCombo);
+            Bindings.InputboxDraw(_portInput);
+            Bindings.SliderDraw(_bgmSlider);
+            Bindings.SliderDraw(_sfxSlider);
+            Bindings.JoyR2dCheckboxDrawFont(_fullscreenCb, App.R2d, App.Assets.FontBig);
+            Bindings.JoyR2dCheckboxDrawFont(_collisionCb, App.R2d, App.Assets.FontBig);
+            Bindings.ButtonDraw(_backButton);
+
+            Bindings.ComboboxInputDrawDropdown(_ipCombo);
+        }
+
+        private float CellRight(int row, out float x, out float y)
+        {
+            Cell(row, 1, out x, out y, out float w, out float h);
+            return x + w - 4.0f * Scale;
+        }
+
+        private void DrawPercent(Font font, float value, float rightX, float cy)
+        {
+            string text = ((int)(value * 100.0f)).ToString(CultureInfo.InvariantCulture) + "%";
+            int textBytes = Encoding.UTF8.GetByteCount(text);
+            int tw = Bindings.JoyR2dTextMeasureW(App.R2d, font, text, textBytes);
+            int th = Bindings.JoyR2dTextMeasureH(App.R2d, font, text, textBytes);
+            DrawText(font, text, rightX - tw, cy - th * 0.5f, 50, 50, 60);
+        }
+
+        private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
+        {
+            if (font == null) return;
+            Bindings.JtextPrintx(App.R2d, font, text, Encoding.UTF8.GetByteCount(text),
+                                 (uint)r, (uint)g, (uint)b, 255u, x, y);
+        }
+
+        public override void Destroy()
+        {
+            Free(_ipCombo, Bindings.ComboboxInputDestroy);
+            Free(_portInput, Bindings.InputboxDestroy);
+            Free(_bgmSlider, Bindings.SliderDestroy);
+            Free(_sfxSlider, Bindings.SliderDestroy);
+            Free(_fullscreenCb, Bindings.CheckboxDestroy);
+            Free(_collisionCb, Bindings.CheckboxDestroy);
+            Free(_backButton, Bindings.ButtonDestroy);
+        }
+
+        private static void Free<T>(T obj, Action<T> destroy)
+        {
+            if (obj == null) return;
+            GC.SuppressFinalize(obj);
+            destroy(obj);
+        }
+    }
+}

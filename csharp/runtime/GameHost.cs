@@ -1,3 +1,4 @@
+using System;
 using Joy.Api;
 using JoyGame.Scenes;
 
@@ -90,12 +91,17 @@ namespace JoyGame.Runtime
                             Joy.Host.log("[main] MENU_EVENT_ONLINE -> Online (not ported yet)");
                             break;
                         case Layers.MenuLayer.MenuSettings:
-                            Joy.Host.log("[main] MENU_EVENT_SETTINGS -> Settings (not ported yet)");
+                            Scenes.RequestTransition(new SettingsScene(this));
                             break;
                         case Layers.MenuLayer.MenuExit:
                             Joy.Host.quit();
                             break;
                     }
+                }
+                else if (type == SettingsScene.SettingsEvent &&
+                         code == SettingsScene.SettingsBack)
+                {
+                    Scenes.Change(new MainScene(this));
                 }
             }
         }
