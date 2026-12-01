@@ -36,6 +36,34 @@ namespace JoyGame.Runtime
             Bindings.ShapeDrawLine(app.R2d, x1, y1, x2, y2);
         }
 
+        /// <summary>在指定矩形内画游戏场景同款网格线。</summary>
+        public static void DrawGridRect(GameHost app, float x, float y, float w, float h,
+                                        float cell, int alpha = 90)
+        {
+            if (cell < 4f || w <= 0f || h <= 0f) return;
+            for (float gx = x; gx <= x + w; gx += cell)
+                Line(app, gx, y, gx, y + h,
+                     UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, alpha);
+            for (float gy = y; gy <= y + h; gy += cell)
+                Line(app, x, gy, x + w, gy,
+                     UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, alpha);
+        }
+
+        /// <summary>整屏淡网格，供菜单页复用。</summary>
+        public static void DrawPaperGrid(GameHost app, float cell, int alpha = 90)
+        {
+            DrawGridRect(app, 0f, 0f, app.Width, app.Height, cell, alpha);
+        }
+
+        /// <summary>所有菜单按钮共用的纸白配色，避免引擎默认蓝色系。</summary>
+        public static void ApplyPaperButton(Button btn)
+        {
+            if (btn == null) return;
+            Bindings.ButtonSetNormalColor(btn, UiPalette.CardR, UiPalette.CardG, UiPalette.CardB, 255);
+            Bindings.ButtonSetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 255);
+            Bindings.ButtonSetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
+        }
+
         public static void Text(GameHost app, string text, float x, float y,
                                 int r = 232, int g = 236, int b = 245)
         {
@@ -51,7 +79,7 @@ namespace JoyGame.Runtime
             Font font = big ? app.Assets.FontBig : app.Assets.FontSmall;
             if (font == null) return;
 
-            int size = big ? 48 : 28;
+            int size = big ? 24 : 14;
             float w = EstimateTextWidth(text, size);
             Bindings.JtextPrintx(app.R2d, font, text,
                                  Encoding.UTF8.GetByteCount(text),
@@ -62,7 +90,7 @@ namespace JoyGame.Runtime
         public static int TextWidth(GameHost app, string text)
         {
             if (app.Assets.FontSmall == null) return 0;
-            return (int)EstimateTextWidth(text, 28);
+            return (int)EstimateTextWidth(text, 14);
         }
 
         private static float EstimateTextWidth(string text, int size)
@@ -89,5 +117,26 @@ namespace JoyGame.Runtime
             Fill(app, cx - size * 0.5f, cy - size * 0.5f, size, size,
                  fallbackR, fallbackG, fallbackB);
         }
+    }
+
+    /// <summary>
+    /// 与 PlayScene 地图/HUD 共用的调色板：暖白纸底、墨绿墙体、低饱和灰线、暗红点缀。
+    /// 菜单类场景统一取这里的值，避免各自漂移成纯白/亮绿/默认蓝。
+    /// </summary>
+    internal static class UiPalette
+    {
+        public const int PaperR = 248, PaperG = 246, PaperB = 240;
+        public const int CardR = 252, CardG = 250, CardB = 244;
+        public const int InkR = 38, InkG = 48, InkB = 42;
+        public const int SlateR = 40, SlateG = 40, SlateB = 48;
+        public const int LineR = 208, LineG = 206, LineB = 198;
+        public const int AccentR = 150, AccentG = 60, AccentB = 60;
+        public const int TextR = 60, TextG = 60, TextB = 70;
+        public const int MutedTextR = 110, MutedTextG = 110, MutedTextB = 118;
+        public const int ButtonHoverR = 232, ButtonHoverG = 234, ButtonHoverB = 240;
+        public const int ButtonPressedR = 214, ButtonPressedG = 217, ButtonPressedB = 227;
+        public const int OnDarkR = 245, OnDarkG = 243, OnDarkB = 237;
+        public const int HudTextR = 240, HudTextG = 240, HudTextB = 244;
+        public const int PlayerR = 60, PlayerG = 100, PlayerB = 150;
     }
 }

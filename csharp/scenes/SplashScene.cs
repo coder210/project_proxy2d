@@ -1,4 +1,5 @@
 using Joy.Api;
+using JoyGame.Config;
 using JoyGame.Runtime;
 
 namespace JoyGame.Scenes
@@ -65,24 +66,27 @@ namespace JoyGame.Scenes
             float h = App.Height;
             float s = h / 320.0f;
 
-            // 白底
-            Painter.Fill(App, 0f, 0f, w, h, 255, 255, 255);
+            // 纸底：与游戏场景地图底色一致
+            Painter.Fill(App, 0f, 0f, w, h,
+                         UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
+            Painter.DrawPaperGrid(App, GameConfig.PixelsPerCell * s, 90);
 
-            // Logo：设计稿边长 100、y=50（480x320），按高度基准缩放并保持正方形
+            // Logo：对齐 16px 格，设计稿边长 96、y=48（480x320）
             if (_logo != null)
             {
-                float side = 100.0f * s;
+                float side = 96.0f * s;
                 Bindings.ImageDrawRect(App.R2d, _logo,
-                    (w - side) * 0.5f, 50.0f * s, side, side);
+                    (w - side) * 0.5f, 48.0f * s, side, side);
             }
 
-            // 标题：Logo 下方，y=170/320，深色
-            Painter.TextCenter(App, "Joy Topdown", w * 0.5f, 170.0f * s,
-                               big: true, r: 30, g: 30, b: 40);
+            // 标题：Logo 下方，y=176/320，深色
+            Painter.TextCenter(App, "project proxy2d", w * 0.5f, 176.0f * s,
+                               big: true, r: UiPalette.SlateR, g: UiPalette.SlateG, b: UiPalette.SlateB);
 
-            // 版权行：底部，y = 1 - 24/320
+            // 版权行：底部，y = 1 - 32/320
             Painter.TextCenter(App, "Developed by 大懒虫工作室, 228407354@qq.com",
-                               w * 0.5f, h - 24.0f * s, r: 90, g: 90, b: 100);
+                               w * 0.5f, h - 32.0f * s,
+                               r: UiPalette.MutedTextR, g: UiPalette.MutedTextG, b: UiPalette.MutedTextB);
         }
 
         public override void Destroy()

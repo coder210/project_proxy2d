@@ -1,133 +1,241 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace JoyGame.Net
 {
     /// <summary>
-    /// 最小 msgpack 编码器（对照 joy_codec_msgpack_pack_* 的语义）。
-    /// joy 只把 msgpack 的 pack/unpack 留给 C 侧，IDL 未向 C# 开放，
-    /// 这里按 msgpack 规范自行编码，整数用最短表示，字符串/二进制按字节长度写前缀。
+    /// Joy msgpack native bridge. The IDL generator excludes the codec API
+    /// (void*, callback, opaque objects), so JoyEntry passes the internal-call
+    /// lookup pointer here and the protocol talks to the C++ implementation.
     /// </summary>
-    public sealed class MsgPackWriter
+    internal static unsafe class MsgPackNative
     {
-        private readonly List<byte> _buf = new List<byte>(256);
+        private static delegate* unmanaged[Cdecl]<byte*, void*> s_lookup;
+        private static delegate* unmanaged[Cdecl]<ulong> s_packer_create;
+        private static delegate* unmanaged[Cdecl]<ulong, void> s_packer_destroy;
+        private static delegate* unmanaged[Cdecl]<ulong, int> s_packer_size;
+        private static delegate* unmanaged[Cdecl]<ulong, byte*, int, int> s_copy_packed;
 
-        public byte[] ToArray() => _buf.ToArray();
+        private static delegate* unmanaged[Cdecl]<ulong, int> s_pack_nil;
+        private static delegate* unmanaged[Cdecl]<ulong, int, int> s_pack_bool;
+        private static delegate* unmanaged[Cdecl]<ulong, int, int> s_pack_int;
+        private static delegate* unmanaged[Cdecl]<ulong, long, int> s_pack_int64;
+        private static delegate* unmanaged[Cdecl]<ulong, ulong, int> s_pack_uint64;
+        private static delegate* unmanaged[Cdecl]<ulong, uint, int> s_pack_array;
+        private static delegate* unmanaged[Cdecl]<ulong, uint, int> s_pack_str_header;
+        private static delegate* unmanaged[Cdecl]<ulong, byte*, int, int> s_pack_str_body;
+        private static delegate* unmanaged[Cdecl]<ulong, uint, int> s_pack_bin_header;
+        private static delegate* unmanaged[Cdecl]<ulong, byte*, int, int> s_pack_bin_body;
+        private static delegate* unmanaged[Cdecl]<ulong, double, int> s_pack_f64;
 
-        public void WriteNil() => _buf.Add(0xc0);
+        private static delegate* unmanaged[Cdecl]<byte*, int, ulong> s_unpack_parse;
+        private static delegate* unmanaged[Cdecl]<ulong, void> s_unpack_destroy;
+        private static delegate* unmanaged[Cdecl]<ulong, ulong> s_unpack_root;
+        private static delegate* unmanaged[Cdecl]<ulong, ulong, int> s_object_type;
+        private static delegate* unmanaged[Cdecl]<ulong, ulong, uint> s_array_size;
+        private static delegate* unmanaged[Cdecl]<ulong, ulong, uint, ulong> s_array_at;
+        private static delegate* unmanaged[Cdecl]<ulong, ulong, uint> s_map_size;
+        private static delegate* unmanaged[Cdecl]<ulong, ulong, uint, ulong> s_map_key_at;
+        private static delegate* unmanaged[Cdecl]<ulong, ulong, uint, ulong> s_map_value_at;
+        private static delegate* unmanaged[Cdecl]<ulong, ulong, uint> s_value_bytes_size;
+        private static delegate* unmanaged[Cdecl]<ulong, ulong, byte*, int, int> s_copy_value_bytes;
+        private static delegate* unmanaged[Cdecl]<ulong, ulong, long> s_object_i64;
+        private static delegate* unmanaged[Cdecl]<ulong, ulong, ulong> s_object_u64;
+        private static delegate* unmanaged[Cdecl]<ulong, ulong, int> s_object_bool;
+        private static delegate* unmanaged[Cdecl]<ulong, ulong, double> s_object_f64;
+        private static delegate* unmanaged[Cdecl]<byte*, int, int> s_test_pack_vector;
 
-        public void WriteBool(bool value) => _buf.Add(value ? (byte)0xc3 : (byte)0xc2);
+        private static bool s_inited;
 
-        public void WriteArrayHeader(int count)
+        internal static void Init(IntPtr lookupFn)
         {
-            if (count < 0) count = 0;
-            if (count < 16)
+            if (s_inited) return;
+            if (lookupFn == IntPtr.Zero) throw new InvalidOperationException("Joy.MsgPack: null lookup fn");
+
+            s_lookup = (delegate* unmanaged[Cdecl]<byte*, void*>)lookupFn;
+            s_packer_create = (delegate* unmanaged[Cdecl]<ulong>)Lookup("Joy.MsgPack::packer_create");
+            s_packer_destroy = (delegate* unmanaged[Cdecl]<ulong, void>)Lookup("Joy.MsgPack::packer_destroy");
+            s_packer_size = (delegate* unmanaged[Cdecl]<ulong, int>)Lookup("Joy.MsgPack::packer_size");
+            s_copy_packed = (delegate* unmanaged[Cdecl]<ulong, byte*, int, int>)Lookup("Joy.MsgPack::copy_packed");
+
+            s_pack_nil = (delegate* unmanaged[Cdecl]<ulong, int>)Lookup("Joy.MsgPack::pack_nil");
+            s_pack_bool = (delegate* unmanaged[Cdecl]<ulong, int, int>)Lookup("Joy.MsgPack::pack_bool");
+            s_pack_int = (delegate* unmanaged[Cdecl]<ulong, int, int>)Lookup("Joy.MsgPack::pack_int");
+            s_pack_int64 = (delegate* unmanaged[Cdecl]<ulong, long, int>)Lookup("Joy.MsgPack::pack_int64");
+            s_pack_uint64 = (delegate* unmanaged[Cdecl]<ulong, ulong, int>)Lookup("Joy.MsgPack::pack_uint64");
+            s_pack_array = (delegate* unmanaged[Cdecl]<ulong, uint, int>)Lookup("Joy.MsgPack::pack_array");
+            s_pack_str_header = (delegate* unmanaged[Cdecl]<ulong, uint, int>)Lookup("Joy.MsgPack::pack_str_header");
+            s_pack_str_body = (delegate* unmanaged[Cdecl]<ulong, byte*, int, int>)Lookup("Joy.MsgPack::pack_str_body");
+            s_pack_bin_header = (delegate* unmanaged[Cdecl]<ulong, uint, int>)Lookup("Joy.MsgPack::pack_bin_header");
+            s_pack_bin_body = (delegate* unmanaged[Cdecl]<ulong, byte*, int, int>)Lookup("Joy.MsgPack::pack_bin_body");
+            s_pack_f64 = (delegate* unmanaged[Cdecl]<ulong, double, int>)Lookup("Joy.MsgPack::pack_f64");
+
+            s_unpack_parse = (delegate* unmanaged[Cdecl]<byte*, int, ulong>)Lookup("Joy.MsgPack::unpack_parse");
+            s_unpack_destroy = (delegate* unmanaged[Cdecl]<ulong, void>)Lookup("Joy.MsgPack::unpack_destroy");
+            s_unpack_root = (delegate* unmanaged[Cdecl]<ulong, ulong>)Lookup("Joy.MsgPack::unpack_root");
+            s_object_type = (delegate* unmanaged[Cdecl]<ulong, ulong, int>)Lookup("Joy.MsgPack::object_type");
+            s_array_size = (delegate* unmanaged[Cdecl]<ulong, ulong, uint>)Lookup("Joy.MsgPack::array_size");
+            s_array_at = (delegate* unmanaged[Cdecl]<ulong, ulong, uint, ulong>)Lookup("Joy.MsgPack::array_at");
+            s_map_size = (delegate* unmanaged[Cdecl]<ulong, ulong, uint>)Lookup("Joy.MsgPack::map_size");
+            s_map_key_at = (delegate* unmanaged[Cdecl]<ulong, ulong, uint, ulong>)Lookup("Joy.MsgPack::map_key_at");
+            s_map_value_at = (delegate* unmanaged[Cdecl]<ulong, ulong, uint, ulong>)Lookup("Joy.MsgPack::map_value_at");
+            s_value_bytes_size = (delegate* unmanaged[Cdecl]<ulong, ulong, uint>)Lookup("Joy.MsgPack::value_bytes_size");
+            s_copy_value_bytes = (delegate* unmanaged[Cdecl]<ulong, ulong, byte*, int, int>)Lookup("Joy.MsgPack::copy_value_bytes");
+            s_object_i64 = (delegate* unmanaged[Cdecl]<ulong, ulong, long>)Lookup("Joy.MsgPack::object_i64");
+            s_object_u64 = (delegate* unmanaged[Cdecl]<ulong, ulong, ulong>)Lookup("Joy.MsgPack::object_u64");
+            s_object_bool = (delegate* unmanaged[Cdecl]<ulong, ulong, int>)Lookup("Joy.MsgPack::object_bool");
+            s_object_f64 = (delegate* unmanaged[Cdecl]<ulong, ulong, double>)Lookup("Joy.MsgPack::object_f64");
+            s_test_pack_vector = (delegate* unmanaged[Cdecl]<byte*, int, int>)Lookup("Joy.MsgPack::test_pack_vector");
+
+            s_inited = true;
+        }
+
+        private static void* Lookup(string name)
+        {
+            byte* p = (byte*)Marshal.StringToCoTaskMemUTF8(name);
+            try
             {
-                _buf.Add((byte)(0x90 | count));
+                void* fn = s_lookup(p);
+                if (fn == null) throw new EntryPointNotFoundException("Joy msgpack call not registered: " + name);
+                return fn;
             }
-            else if (count <= 0xffff)
+            finally
             {
-                _buf.Add(0xdc);
-                WriteU16((ushort)count);
-            }
-            else
-            {
-                _buf.Add(0xdd);
-                WriteU32((uint)count);
+                Marshal.FreeCoTaskMem((IntPtr)p);
             }
         }
 
-        /// <summary>按 int64 写整数：正负 fixint → int8/16/32/64 或 uint8/16/32。</summary>
+        internal static ulong PackerCreate() => s_packer_create();
+        internal static void PackerDestroy(ulong h) => s_packer_destroy(h);
+        internal static int PackerSize(ulong h) => s_packer_size(h);
+        internal static int CopyPacked(ulong h, byte* dst, int cap) => s_copy_packed(h, dst, cap);
+
+        internal static int PackNil(ulong h) => s_pack_nil(h);
+        internal static int PackBool(ulong h, bool value) => s_pack_bool(h, value ? 1 : 0);
+        internal static int PackInt(ulong h, int value) => s_pack_int(h, value);
+        internal static int PackInt64(ulong h, long value) => s_pack_int64(h, value);
+        internal static int PackUInt64(ulong h, ulong value) => s_pack_uint64(h, value);
+        internal static int PackArray(ulong h, uint count) => s_pack_array(h, count);
+        internal static int PackStrHeader(ulong h, uint len) => s_pack_str_header(h, len);
+        internal static int PackStrBody(ulong h, byte* data, int len) => s_pack_str_body(h, data, len);
+        internal static int PackBinHeader(ulong h, uint len) => s_pack_bin_header(h, len);
+        internal static int PackBinBody(ulong h, byte* data, int len) => s_pack_bin_body(h, data, len);
+        internal static int PackF64(ulong h, double value) => s_pack_f64(h, value);
+
+        internal static ulong UnpackParse(byte* data, int len) => s_unpack_parse(data, len);
+        internal static void UnpackDestroy(ulong h) => s_unpack_destroy(h);
+        internal static ulong UnpackRoot(ulong h) => s_unpack_root(h);
+        internal static int ObjectType(ulong doc, ulong node) => s_object_type(doc, node);
+        internal static uint ArraySize(ulong doc, ulong node) => s_array_size(doc, node);
+        internal static ulong ArrayAt(ulong doc, ulong node, uint index) => s_array_at(doc, node, index);
+        internal static uint MapSize(ulong doc, ulong node) => s_map_size(doc, node);
+        internal static ulong MapKeyAt(ulong doc, ulong node, uint index) => s_map_key_at(doc, node, index);
+        internal static ulong MapValueAt(ulong doc, ulong node, uint index) => s_map_value_at(doc, node, index);
+        internal static uint ValueBytesSize(ulong doc, ulong node) => s_value_bytes_size(doc, node);
+        internal static int CopyValueBytes(ulong doc, ulong node, byte* dst, int cap) => s_copy_value_bytes(doc, node, dst, cap);
+        internal static long ObjectI64(ulong doc, ulong node) => s_object_i64(doc, node);
+        internal static ulong ObjectU64(ulong doc, ulong node) => s_object_u64(doc, node);
+        internal static bool ObjectBool(ulong doc, ulong node) => s_object_bool(doc, node) != 0;
+        internal static double ObjectF64(ulong doc, ulong node) => s_object_f64(doc, node);
+
+        internal static byte[] TestPackVector()
+        {
+            int len = s_test_pack_vector(null, 0);
+            if (len <= 0) throw new InvalidOperationException("Joy.MsgPack: native vector failed");
+            byte[] bytes = new byte[len];
+            int written;
+            fixed (byte* p = bytes) written = s_test_pack_vector(p, len);
+            if (written < 0) throw new InvalidOperationException("Joy.MsgPack: native vector copy failed");
+            if (written != len) Array.Resize(ref bytes, written);
+            return bytes;
+        }
+    }
+
+    /// <summary>
+    /// msgpack writer backed by joy_codec_msgpack_pack_* via MsgPackNative.
+    /// int fields use pack_int (template-compatible); long fields use pack_int64.
+    /// </summary>
+    public sealed unsafe class MsgPackWriter : IDisposable
+    {
+        private ulong _handle;
+
+        public MsgPackWriter()
+        {
+            _handle = MsgPackNative.PackerCreate();
+            if (_handle == 0) throw new InvalidOperationException("Joy.MsgPack: packer create failed");
+        }
+
+        public byte[] ToArray()
+        {
+            EnsureOpen();
+            int len = MsgPackNative.PackerSize(_handle);
+            if (len < 0) throw new InvalidOperationException("Joy.MsgPack: packer size failed");
+            byte[] bytes = new byte[len];
+            if (len > 0)
+            {
+                int copied;
+                fixed (byte* p = bytes) copied = MsgPackNative.CopyPacked(_handle, p, len);
+                if (copied < 0) throw new InvalidOperationException("Joy.MsgPack: packer copy failed");
+                if (copied != len) Array.Resize(ref bytes, copied);
+            }
+            return bytes;
+        }
+
+        public void WriteNil() => Check(MsgPackNative.PackNil(_handle));
+        public void WriteBool(bool value) => Check(MsgPackNative.PackBool(_handle, value));
+        public void WriteArrayHeader(int count) => Check(MsgPackNative.PackArray(_handle, (uint)Math.Max(0, count)));
+
         public void WriteInt(long value)
         {
-            if (value >= 0)
-            {
-                if (value < 0x80) { _buf.Add((byte)value); return; }
-                if (value <= 0xff) { _buf.Add(0xcc); _buf.Add((byte)value); return; }
-                if (value <= 0xffff) { _buf.Add(0xcd); WriteU16((ushort)value); return; }
-                if (value <= 0xffffffffL) { _buf.Add(0xce); WriteU32((uint)value); return; }
-                _buf.Add(0xd3);
-                WriteU64((ulong)value);
-                return;
-            }
-
-            if (value >= -32) { _buf.Add((byte)(0xe0 | (value + 32))); return; }
-            if (value >= sbyte.MinValue) { _buf.Add(0xd0); _buf.Add((byte)(sbyte)value); return; }
-            if (value >= short.MinValue) { _buf.Add(0xd1); WriteU16((ushort)(short)value); return; }
-            if (value >= int.MinValue) { _buf.Add(0xd2); WriteU32((uint)(int)value); return; }
-            _buf.Add(0xd3);
-            WriteU64((ulong)value);
+            EnsureOpen();
+            if (value >= int.MinValue && value <= int.MaxValue)
+                Check(MsgPackNative.PackInt(_handle, (int)value));
+            else
+                Check(MsgPackNative.PackInt64(_handle, value));
         }
 
-        public void WriteUInt(ulong value)
-        {
-            if (value <= long.MaxValue) { WriteInt((long)value); return; }
-            _buf.Add(0xcf);
-            WriteU64(value);
-        }
+        public void WriteInt64(long value) => Check(MsgPackNative.PackInt64(_handle, value));
+
+        public void WriteUInt(ulong value) => Check(MsgPackNative.PackUInt64(_handle, value));
 
         public void WriteString(string value)
         {
+            EnsureOpen();
             byte[] bytes = value == null ? Array.Empty<byte>() : Encoding.UTF8.GetBytes(value);
-            WriteBinaryHeader(bytes.Length, 0xa0, 0xd9, 0xda, 0xdb);
-            _buf.AddRange(bytes);
+            Check(MsgPackNative.PackStrHeader(_handle, (uint)bytes.Length));
+            if (bytes.Length == 0) return;
+            fixed (byte* p = bytes) Check(MsgPackNative.PackStrBody(_handle, p, bytes.Length));
         }
 
         public void WriteBinary(byte[] value)
         {
+            EnsureOpen();
             byte[] bytes = value ?? Array.Empty<byte>();
-            WriteBinaryHeader(bytes.Length, -1, 0xc4, 0xc5, 0xc6);
-            _buf.AddRange(bytes);
+            Check(MsgPackNative.PackBinHeader(_handle, (uint)bytes.Length));
+            if (bytes.Length == 0) return;
+            fixed (byte* p = bytes) Check(MsgPackNative.PackBinBody(_handle, p, bytes.Length));
         }
 
-        public void WriteFloat(double value)
+        public void WriteFloat(double value) => Check(MsgPackNative.PackF64(_handle, value));
+
+        public void Dispose()
         {
-            _buf.Add(0xcb);
-            ulong bits = (ulong)BitConverter.DoubleToInt64Bits(value);
-            for (int i = 7; i >= 0; i--) _buf.Add((byte)(bits >> (i * 8)));
+            if (_handle == 0) return;
+            MsgPackNative.PackerDestroy(_handle);
+            _handle = 0;
         }
 
-        private void WriteBinaryHeader(int len, int fixBase, int tag8, int tag16, int tag32)
+        private void EnsureOpen()
         {
-            if (fixBase >= 0 && len < 32)
-            {
-                _buf.Add((byte)(fixBase | len));
-            }
-            else if (len <= 0xff)
-            {
-                _buf.Add((byte)tag8);
-                _buf.Add((byte)len);
-            }
-            else if (len <= 0xffff)
-            {
-                _buf.Add((byte)tag16);
-                WriteU16((ushort)len);
-            }
-            else
-            {
-                _buf.Add((byte)tag32);
-                WriteU32((uint)len);
-            }
+            if (_handle == 0) throw new ObjectDisposedException(nameof(MsgPackWriter));
         }
 
-        private void WriteU16(ushort v)
+        private void Check(int rc)
         {
-            _buf.Add((byte)(v >> 8));
-            _buf.Add((byte)v);
-        }
-
-        private void WriteU32(uint v)
-        {
-            _buf.Add((byte)(v >> 24));
-            _buf.Add((byte)(v >> 16));
-            _buf.Add((byte)(v >> 8));
-            _buf.Add((byte)v);
-        }
-
-        private void WriteU64(ulong v)
-        {
-            for (int i = 7; i >= 0; i--) _buf.Add((byte)(v >> (i * 8)));
+            EnsureOpen();
+            if (rc != 0) throw new InvalidOperationException("Joy.MsgPack: pack failed (" + rc + ")");
         }
     }
 
@@ -214,155 +322,113 @@ namespace JoyGame.Net
     }
 
     /// <summary>
-    /// msgpack 解包器：完整支持标准整数/浮点/字符串/二进制/数组/映射/nil。
-    /// 解析失败返回 null（调用方按"非法消息"丢弃）。
+    /// msgpack 解包器：通过 joy_codec_msgpack_unpack_* 解析，失败返回 null。
     /// </summary>
-    public static class MsgPack
+    public static unsafe class MsgPack
     {
         private const int MaxDepth = 64;
-
-        private sealed class TruncatedException : Exception
-        {
-        }
+        private const int TypeNil = 0x00;
+        private const int TypeBool = 0x01;
+        private const int TypePositive = 0x02;
+        private const int TypeNegative = 0x03;
+        private const int TypeFloat64 = 0x04;
+        private const int TypeStr = 0x05;
+        private const int TypeArray = 0x06;
+        private const int TypeMap = 0x07;
+        private const int TypeBin = 0x08;
+        private const int TypeFloat32 = 0x0a;
 
         public static MsgPackValue Parse(byte[] data)
         {
             if (data == null || data.Length == 0) return null;
+
+            ulong doc;
+            fixed (byte* p = data) doc = MsgPackNative.UnpackParse(p, data.Length);
+            if (doc == 0) return null;
+
             try
             {
-                int offset = 0;
-                return Read(data, ref offset, 0);
+                ulong root = MsgPackNative.UnpackRoot(doc);
+                return root == 0 ? null : Read(doc, root, 0);
             }
-            catch (TruncatedException)
+            finally
             {
-                return null;
+                MsgPackNative.UnpackDestroy(doc);
             }
         }
 
-        private static MsgPackValue Read(byte[] d, ref int p, int depth)
+        private static MsgPackValue Read(ulong doc, ulong node, int depth)
         {
-            if (depth > MaxDepth || p >= d.Length) return null;
+            if (depth > MaxDepth || node == 0) return null;
 
-            byte tag = d[p++];
-
-            if (tag <= 0x7f) return MsgPackValue.FromInt(tag);
-            if (tag >= 0xe0) return MsgPackValue.FromInt((sbyte)tag);
-            if (tag >= 0x80 && tag <= 0x8f) return ReadMap(d, ref p, tag & 0x0f, depth);
-            if (tag >= 0x90 && tag <= 0x9f) return ReadArray(d, ref p, tag & 0x0f, depth);
-            if (tag >= 0xa0 && tag <= 0xbf) return ReadBytes(d, ref p, tag & 0x1f, MsgPackValue.ValueKind.Str);
-
-            switch (tag)
+            int type = MsgPackNative.ObjectType(doc, node);
+            switch (type)
             {
-                case 0xc0: return MsgPackValue.Nil();
-                case 0xc2: return MsgPackValue.FromBool(false);
-                case 0xc3: return MsgPackValue.FromBool(true);
-
-                case 0xc4: return ReadBytes(d, ref p, ReadU8(d, ref p), MsgPackValue.ValueKind.Binary);
-                case 0xc5: return ReadBytes(d, ref p, ReadU16(d, ref p), MsgPackValue.ValueKind.Binary);
-                case 0xc6: return ReadBytes(d, ref p, (int)ReadU32(d, ref p), MsgPackValue.ValueKind.Binary);
-
-                case 0xca:
-                    {
-                        if (p + 4 > d.Length) return null;
-                        int bits = (d[p] << 24) | (d[p + 1] << 16) | (d[p + 2] << 8) | d[p + 3];
-                        p += 4;
-                        return MsgPackValue.FromFloat(BitConverter.Int32BitsToSingle(bits));
-                    }
-                case 0xcb:
-                    {
-                        if (p + 8 > d.Length) return null;
-                        long bits = (long)ReadU64(d, ref p);
-                        return MsgPackValue.FromFloat(BitConverter.Int64BitsToDouble(bits));
-                    }
-
-                case 0xcc: return MsgPackValue.FromInt(ReadU8(d, ref p));
-                case 0xcd: return MsgPackValue.FromInt(ReadU16(d, ref p));
-                case 0xce: return MsgPackValue.FromInt(ReadU32(d, ref p));
-                case 0xcf: return MsgPackValue.FromInt(unchecked((long)ReadU64(d, ref p)));
-                case 0xd0: return MsgPackValue.FromInt(unchecked((sbyte)ReadU8(d, ref p)));
-                case 0xd1: return MsgPackValue.FromInt(unchecked((short)ReadU16(d, ref p)));
-                case 0xd2: return MsgPackValue.FromInt(unchecked((int)ReadU32(d, ref p)));
-                case 0xd3: return MsgPackValue.FromInt(unchecked((long)ReadU64(d, ref p)));
-
-                case 0xd9: return ReadBytes(d, ref p, ReadU8(d, ref p), MsgPackValue.ValueKind.Str);
-                case 0xda: return ReadBytes(d, ref p, ReadU16(d, ref p), MsgPackValue.ValueKind.Str);
-                case 0xdb: return ReadBytes(d, ref p, (int)ReadU32(d, ref p), MsgPackValue.ValueKind.Str);
-
-                case 0xdc: return ReadArray(d, ref p, ReadU16(d, ref p), depth);
-                case 0xdd: return ReadArray(d, ref p, (int)ReadU32(d, ref p), depth);
-                case 0xde: return ReadMap(d, ref p, ReadU16(d, ref p), depth);
-                case 0xdf: return ReadMap(d, ref p, (int)ReadU32(d, ref p), depth);
-
+                case TypeNil:
+                    return MsgPackValue.Nil();
+                case TypeBool:
+                    return MsgPackValue.FromBool(MsgPackNative.ObjectBool(doc, node));
+                case TypePositive:
+                    return MsgPackValue.FromInt(unchecked((long)MsgPackNative.ObjectU64(doc, node)));
+                case TypeNegative:
+                    return MsgPackValue.FromInt(MsgPackNative.ObjectI64(doc, node));
+                case TypeFloat64:
+                case TypeFloat32:
+                    return MsgPackValue.FromFloat(MsgPackNative.ObjectF64(doc, node));
+                case TypeStr:
+                    return ReadBytes(doc, node, MsgPackValue.ValueKind.Str);
+                case TypeBin:
+                    return ReadBytes(doc, node, MsgPackValue.ValueKind.Binary);
+                case TypeArray:
+                    return ReadArray(doc, node, depth);
+                case TypeMap:
+                    return ReadMap(doc, node, depth);
                 default:
                     return null;
             }
         }
 
-        private static MsgPackValue ReadArray(byte[] d, ref int p, int count, int depth)
+        private static MsgPackValue ReadArray(ulong doc, ulong node, int depth)
         {
-            if (count < 0) return null;
-            var items = new List<MsgPackValue>(count);
-            for (int i = 0; i < count; i++)
+            uint size = MsgPackNative.ArraySize(doc, node);
+            if (size > int.MaxValue) return null;
+            var items = new List<MsgPackValue>((int)size);
+            for (uint i = 0; i < size; i++)
             {
-                MsgPackValue item = Read(d, ref p, depth + 1);
+                MsgPackValue item = Read(doc, MsgPackNative.ArrayAt(doc, node, i), depth + 1);
                 if (item == null) return null;
                 items.Add(item);
             }
             return MsgPackValue.FromArray(items);
         }
 
-        private static MsgPackValue ReadMap(byte[] d, ref int p, int count, int depth)
+        private static MsgPackValue ReadMap(ulong doc, ulong node, int depth)
         {
-            if (count < 0) return null;
-            var pairs = new List<KeyValuePair<MsgPackValue, MsgPackValue>>(count);
-            for (int i = 0; i < count; i++)
+            uint size = MsgPackNative.MapSize(doc, node);
+            if (size > int.MaxValue) return null;
+            var pairs = new List<KeyValuePair<MsgPackValue, MsgPackValue>>((int)size);
+            for (uint i = 0; i < size; i++)
             {
-                MsgPackValue key = Read(d, ref p, depth + 1);
-                MsgPackValue value = key == null ? null : Read(d, ref p, depth + 1);
+                MsgPackValue key = Read(doc, MsgPackNative.MapKeyAt(doc, node, i), depth + 1);
+                MsgPackValue value = key == null ? null : Read(doc, MsgPackNative.MapValueAt(doc, node, i), depth + 1);
                 if (key == null || value == null) return null;
                 pairs.Add(new KeyValuePair<MsgPackValue, MsgPackValue>(key, value));
             }
             return MsgPackValue.FromMap(pairs);
         }
 
-        private static MsgPackValue ReadBytes(byte[] d, ref int p, int len, MsgPackValue.ValueKind kind)
+        private static MsgPackValue ReadBytes(ulong doc, ulong node, MsgPackValue.ValueKind kind)
         {
-            if (len < 0 || p + len > d.Length) return null;
-            var bytes = new byte[len];
-            Array.Copy(d, p, bytes, 0, len);
-            p += len;
+            uint size = MsgPackNative.ValueBytesSize(doc, node);
+            if (size > int.MaxValue) return null;
+            byte[] bytes = new byte[(int)size];
+            if (bytes.Length > 0)
+            {
+                int copied;
+                fixed (byte* p = bytes) copied = MsgPackNative.CopyValueBytes(doc, node, p, bytes.Length);
+                if (copied < 0) return null;
+            }
             return MsgPackValue.FromBytes(kind, bytes);
-        }
-
-        private static byte ReadU8(byte[] d, ref int p)
-        {
-            if (p >= d.Length) throw new TruncatedException();
-            return d[p++];
-        }
-
-        private static ushort ReadU16(byte[] d, ref int p)
-        {
-            if (p + 2 > d.Length) throw new TruncatedException();
-            ushort v = (ushort)((d[p] << 8) | d[p + 1]);
-            p += 2;
-            return v;
-        }
-
-        private static uint ReadU32(byte[] d, ref int p)
-        {
-            if (p + 4 > d.Length) throw new TruncatedException();
-            uint v = ((uint)d[p] << 24) | ((uint)d[p + 1] << 16) | ((uint)d[p + 2] << 8) | d[p + 3];
-            p += 4;
-            return v;
-        }
-
-        private static ulong ReadU64(byte[] d, ref int p)
-        {
-            if (p + 8 > d.Length) throw new TruncatedException();
-            ulong v = 0;
-            for (int i = 0; i < 8; i++) v = (v << 8) | d[p + i];
-            p += 8;
-            return v;
         }
     }
 }

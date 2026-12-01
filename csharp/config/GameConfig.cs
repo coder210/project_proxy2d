@@ -16,6 +16,10 @@ namespace JoyGame.Config
         public const int PlayerRespawnTicks = 60;
         public const int SpawnInvulnTicks = 40;
 
+        // scenes/game_scene.cpp：全清后 1.2s 切结算页；失败留短延迟避免与最后一帧战斗重叠。
+        public const float VictoryDelaySeconds = 1.2f;
+        public const float DefeatDelaySeconds = 0.6f;
+
         // spawn_def.h / enemy_maintain_system.h
         public const int MaintainEnemyCount = 10;
         public const int LevelEnemyTotal = 100;

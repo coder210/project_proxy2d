@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using Joy.Api;
+using JoyGame.Config;
 using JoyGame.Runtime;
 
 namespace JoyGame.Scenes
@@ -24,6 +25,10 @@ namespace JoyGame.Scenes
         private Inputbox _portInput;
         private Slider _bgmSlider;
         private Slider _sfxSlider;
+        private float _bgmX, _bgmY, _bgmW, _bgmH;
+        private float _sfxX, _sfxY, _sfxW, _sfxH;
+        private bool _bgmHover;
+        private bool _sfxHover;
         private Checkbox _fullscreenCb;
         private Checkbox _collisionCb;
         private Button _backButton;
@@ -43,26 +48,31 @@ namespace JoyGame.Scenes
         private void Cell(int row, int col, out float x, out float y, out float w, out float h)
         {
             float s = Scale;
-            float ox = 24.0f * s;
-            float oy = 48.0f * s;
-            float width = App.Width - 48.0f * s;
-            float rowH = 36.0f * s;
-            float pad = 6.0f * s;
-            float[] cols = { 0.30f, 0.70f };
+            float labelX = 32.0f * s;
+            float fieldX = 176.0f * s;
+            float labelW = 128.0f * s;
+            float fieldW = 272.0f * s;
+            float pad = 8.0f * s;
 
-            float colX = ox;
-            for (int i = 0; i < col; i++) colX += cols[i] * width;
-            x = colX + pad;
-            y = oy + row * rowH + pad;
-            w = cols[col] * width - 2.0f * pad;
-            h = rowH - 2.0f * pad;
+            if (col == 0)
+            {
+                x = labelX + pad;
+                w = labelW - 2.0f * pad;
+            }
+            else
+            {
+                x = fieldX + pad;
+                w = fieldW - 2.0f * pad;
+            }
+            y = 32.0f * s + row * 40.0f * s + pad;
+            h = 24.0f * s;
         }
 
         public override void Load()
         {
             Joy.Host.log("[settings scene] start...");
 
-            Font font24 = App.Assets.FontBig;    // 模板 GetSimheiFont24() = 48px
+            Font font24 = App.Assets.FontBig;    // 模板 GetSimheiFont24() = 24px
             Cell(0, 1, out _ipX, out _ipY, out _ipW, out _ipH);
 
             _ipCombo = Bindings.ComboboxInputCreate(App.R2d,
@@ -81,11 +91,13 @@ namespace JoyGame.Scenes
             Bindings.InputboxSetText(_portInput, App.Settings.ServerPort.ToString(CultureInfo.InvariantCulture));
 
             Cell(2, 1, out float bx, out float by, out float bw, out float bh);
+            _bgmX = bx; _bgmY = by; _bgmW = bw; _bgmH = bh;
             _bgmSlider = Bindings.SliderCreate(App.R2d,
                 bx / App.Width, by / App.Height, bw / App.Width, bh / App.Height,
                 0.0f, 1.0f, App.Settings.BgmVolume);
 
             Cell(3, 1, out bx, out by, out bw, out bh);
+            _sfxX = bx; _sfxY = by; _sfxW = bw; _sfxH = bh;
             _sfxSlider = Bindings.SliderCreate(App.R2d,
                 bx / App.Width, by / App.Height, bw / App.Width, bh / App.Height,
                 0.0f, 1.0f, App.Settings.SfxVolume);
@@ -94,23 +106,31 @@ namespace JoyGame.Scenes
             _fullscreenCb = Bindings.CheckboxCreate(fx / App.Width, fy / App.Height,
                 (20.0f * Scale) / App.Width, "全屏");
             Bindings.CheckboxSetR2d(_fullscreenCb, App.R2d);
-            Bindings.CheckboxSetColors(_fullscreenCb, 200, 200, 200, 255, 50, 50, 60, 255, 180, 180, 180, 255);
+            Bindings.CheckboxSetColors(_fullscreenCb,
+                UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 255,
+                UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255,
+                UiPalette.CardR, UiPalette.CardG, UiPalette.CardB, 255);
             Bindings.JoyR2dCheckboxSetStateInt(_fullscreenCb, App.Settings.Fullscreen ? 1 : 0);
 
             Cell(5, 1, out fx, out fy, out fw, out _);
             _collisionCb = Bindings.CheckboxCreate(fx / App.Width, fy / App.Height,
                 (20.0f * Scale) / App.Width, "显示碰撞框");
             Bindings.CheckboxSetR2d(_collisionCb, App.R2d);
-            Bindings.CheckboxSetColors(_collisionCb, 200, 200, 200, 255, 50, 50, 60, 255, 180, 180, 180, 255);
+            Bindings.CheckboxSetColors(_collisionCb,
+                UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 255,
+                UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255,
+                UiPalette.CardR, UiPalette.CardG, UiPalette.CardB, 255);
             Bindings.JoyR2dCheckboxSetStateInt(_collisionCb, App.Settings.ShowCollision ? 1 : 0);
 
             _backButton = Bindings.ButtonCreate(App.R2d,
-                (190.0f + 50.0f) / 480.0f, (270.0f + 18.0f) / 320.0f,
-                100.0f / 480.0f, 36.0f / 320.0f);
-            Bindings.ButtonSetTextOffset(_backButton, 0, 3.0f);
+                (240.0f * Scale) / App.Width, (288.0f * Scale) / App.Height,
+                (96.0f * Scale) / App.Width, (32.0f * Scale) / App.Height);
+            Painter.ApplyPaperButton(_backButton);
+            Bindings.ButtonSetTextOffset(_backButton, 0, 2.0f * Scale);
             // 模板 strlen("返回") == 6（UTF-8 字节数），不是字符数 2
             Bindings.ButtonSetTextx(_backButton, font24, "返回",
-                Encoding.UTF8.GetByteCount("返回"), 0, 0, 0, 255);
+                Encoding.UTF8.GetByteCount("返回"),
+                UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
         }
 
         public override void Update(float dt)
@@ -205,7 +225,9 @@ namespace JoyGame.Scenes
 
         private void HandleSlider(Slider slider, float mx, float my, bool click, bool held, bool released)
         {
-            Bindings.SliderIsHovered(slider, mx, my);
+            bool hover = Bindings.SliderIsHovered(slider, mx, my);
+            if (slider == _bgmSlider) _bgmHover = hover;
+            else if (slider == _sfxSlider) _sfxHover = hover;
             if (click) Bindings.SliderIsPressed(slider, mx, my);
             if (held) Bindings.SliderDragMove(slider, mx, my);
             if (released) Bindings.SliderSetPressed(slider, false);
@@ -293,10 +315,13 @@ namespace JoyGame.Scenes
             float h = App.Height;
             float s = Scale;
 
-            Painter.Fill(App, 0f, 0f, w, h, 255, 255, 255);
+            Painter.Fill(App, 0f, 0f, w, h,
+                         UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
+            Painter.DrawPaperGrid(App, GameConfig.PixelsPerCell * s, 90);
 
-            // 标题：模板 font28 (56px)，位置 216/480, 12/320
-            DrawText(App.Assets.FontTitle, "设置", 216.0f * s, 12.0f * s, 30, 30, 40);
+            // 标题：模板 font28 (28px)，位置 216/480, 12/320
+            DrawText(App.Assets.FontTitle, "设置", 216.0f * s, 12.0f * s,
+                     UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
 
             string[] labels = { "服务器IP", "端口", "音乐", "音效" };
             for (int row = 0; row < 4; row++)
@@ -305,7 +330,7 @@ namespace JoyGame.Scenes
                 DrawText(App.Assets.FontBig, labels[row], lx,
                          ly + (lh - Bindings.JoyR2dTextMeasureH(App.R2d, App.Assets.FontBig,
                              labels[row], Encoding.UTF8.GetByteCount(labels[row]))) * 0.5f,
-                         50, 50, 60);
+                         UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
             }
 
             DrawPercent(App.Assets.FontBig, App.Settings.BgmVolume,
@@ -315,8 +340,9 @@ namespace JoyGame.Scenes
 
             Bindings.ComboboxInputDraw(_ipCombo);
             Bindings.InputboxDraw(_portInput);
-            Bindings.SliderDraw(_bgmSlider);
-            Bindings.SliderDraw(_sfxSlider);
+            // 引擎 SliderDraw 是默认蓝色系，且 r2d 的 SetColors 未开放给 C#；改用自绘。
+            DrawSlider(_bgmSlider, _bgmX, _bgmY, _bgmW, _bgmH, _bgmHover);
+            DrawSlider(_sfxSlider, _sfxX, _sfxY, _sfxW, _sfxH, _sfxHover);
             Bindings.JoyR2dCheckboxDrawFont(_fullscreenCb, App.R2d, App.Assets.FontBig);
             Bindings.JoyR2dCheckboxDrawFont(_collisionCb, App.R2d, App.Assets.FontBig);
             Bindings.ButtonDraw(_backButton);
@@ -336,7 +362,40 @@ namespace JoyGame.Scenes
             int textBytes = Encoding.UTF8.GetByteCount(text);
             int tw = Bindings.JoyR2dTextMeasureW(App.R2d, font, text, textBytes);
             int th = Bindings.JoyR2dTextMeasureH(App.R2d, font, text, textBytes);
-            DrawText(font, text, rightX - tw, cy - th * 0.5f, 50, 50, 60);
+            DrawText(font, text, rightX - tw, cy - th * 0.5f,
+                     UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
+        }
+
+        /// <summary>
+        /// 自绘滑块：引擎 Slider 仅负责命中/拖动，视觉改成纸白底 + 墨绿填充 + 灰轨道。
+        /// 几何与 joy_r2d_slider_draw 一致（thumb 宽度 = 轨道高度）。
+        /// </summary>
+        private void DrawSlider(Slider slider, float x, float y, float w, float h, bool hover)
+        {
+            if (slider == null || w <= 0f || h <= 0f) return;
+
+            float value = Bindings.SliderGetValue(slider);
+            float ratio = value;
+            if (ratio < 0f) ratio = 0f;
+            else if (ratio > 1f) ratio = 1f;
+
+            float trackH = Math.Max(4.0f * Scale, h * 0.32f);
+            float ty = y + (h - trackH) * 0.5f;
+            Painter.Fill(App, x, ty, w, trackH,
+                         UiPalette.LineR, UiPalette.LineG, UiPalette.LineB);
+            Painter.Fill(App, x, ty, w * ratio, trackH,
+                         UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
+
+            float thumbW = h;
+            float tx = x + ratio * w - thumbW * 0.5f;
+            if (tx < x) tx = x;
+            else if (tx > x + w - thumbW) tx = x + w - thumbW;
+            Painter.Fill(App, tx, y, thumbW, h,
+                         UiPalette.CardR, UiPalette.CardG, UiPalette.CardB);
+            Painter.Stroke(App, tx, y, thumbW, h,
+                           hover ? UiPalette.AccentR : UiPalette.InkR,
+                           hover ? UiPalette.AccentG : UiPalette.InkG,
+                           hover ? UiPalette.AccentB : UiPalette.InkB);
         }
 
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)

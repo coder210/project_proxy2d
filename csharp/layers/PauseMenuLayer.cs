@@ -1,6 +1,7 @@
 using System;
 using System.Text;
 using Joy.Api;
+using JoyGame.Config;
 using JoyGame.Runtime;
 using JoyGame.Scenes;
 
@@ -51,6 +52,12 @@ namespace JoyGame.Layers
             _app = app;
             _input = input;
             _singlePlayer = app.Mode == GameModeKind.Single;
+        }
+
+        /// <summary>触屏暂停按钮入口：与 ESC / 安卓返回键打开同一菜单。</summary>
+        public void Open()
+        {
+            OpenMenu();
         }
 
         /// <summary>ESC / 安卓返回键：暂停层优先消费，返回 true 表示模态吞掉。</summary>
@@ -205,10 +212,11 @@ namespace JoyGame.Layers
 
             if (_page == Page.Menu)
             {
-                UiRect panel = PanelRect(230f, 268f);
+                UiRect panel = PanelRect(256f, 256f);
                 DrawPanel(panel);
                 DrawTextCentered(_app.Assets.FontBig, "暂 停",
-                                 panel.X + panel.W * 0.5f, panel.Y + 16f * s, 28, 28, 32);
+                                 panel.X + panel.W * 0.5f, panel.Y + 16f * s,
+                                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
                 DrawButton(ResumeButton(), "继续", false);
                 DrawButton(SettingsButton(), "设置", false);
                 DrawButton(MainMenuButton(), "返回主菜单", false);
@@ -218,14 +226,16 @@ namespace JoyGame.Layers
 
             if (_page == Page.Confirm)
             {
-                UiRect panel = PanelRect(250f, 140f);
+                UiRect panel = PanelRect(288f, 144f);
                 DrawPanel(panel);
                 string title = _confirmAction == ConfirmAction.Quit ? "确定退出游戏？" : "确定返回主菜单？";
                 string sub = _confirmAction == ConfirmAction.Quit ? "对局进度不会保存" : "当前对局将结束";
                 DrawTextCentered(_app.Assets.FontBig, title,
-                                 panel.X + panel.W * 0.5f, panel.Y + 20f * s, 28, 28, 32);
+                                 panel.X + panel.W * 0.5f, panel.Y + 24f * s,
+                                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
                 DrawTextCentered(_app.Assets.FontSmall, sub,
-                                 panel.X + panel.W * 0.5f, panel.Y + 64f * s, 90, 90, 98);
+                                 panel.X + panel.W * 0.5f, panel.Y + 72f * s,
+                                 UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
                 DrawButton(ConfirmCancelButton(), "取消", false);
                 DrawButton(ConfirmOkButton(), "确定", true);
                 return;
@@ -233,12 +243,15 @@ namespace JoyGame.Layers
 
             if (_page == Page.Settings)
             {
-                UiRect panel = PanelRect(300f, 230f);
+                UiRect panel = PanelRect(288f, 224f);
                 DrawPanel(panel);
                 DrawTextCentered(_app.Assets.FontBig, "设 置",
-                                 panel.X + panel.W * 0.5f, panel.Y + 14f * s, 28, 28, 32);
-                DrawText(_app.Assets.FontBig, "音乐", panel.X + 22f * s, panel.Y + 62f * s, 28, 28, 32);
-                DrawText(_app.Assets.FontBig, "音效", panel.X + 22f * s, panel.Y + 110f * s, 28, 28, 32);
+                                 panel.X + panel.W * 0.5f, panel.Y + 16f * s,
+                                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
+                DrawText(_app.Assets.FontBig, "音乐", panel.X + 20f * s, panel.Y + 64f * s,
+                         UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
+                DrawText(_app.Assets.FontBig, "音效", panel.X + 20f * s, panel.Y + 112f * s,
+                         UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
                 DrawSlider(SliderRect(0), _app.Settings.BgmVolume, _draggingBgm);
                 DrawSlider(SliderRect(1), _app.Settings.SfxVolume, _draggingSfx);
                 DrawButton(SettingsBackButton(), "返回", false);
@@ -255,67 +268,74 @@ namespace JoyGame.Layers
 
         private UiRect ResumeButton()
         {
-            UiRect p = PanelRect(230f, 268f);
+            UiRect p = PanelRect(256f, 256f);
             float s = Scale;
-            return new UiRect(p.X + 20f * s, p.Y + 66f * s, 190f * s, 40f * s);
+            return new UiRect(p.X + 32f * s, p.Y + 64f * s, 192f * s, 32f * s);
         }
 
         private UiRect SettingsButton()
         {
             UiRect b = ResumeButton();
             float s = Scale;
-            return new UiRect(b.X, b.Y + 52f * s, b.W, b.H);
+            return new UiRect(b.X, b.Y + 48f * s, b.W, b.H);
         }
 
         private UiRect MainMenuButton()
         {
             UiRect b = ResumeButton();
             float s = Scale;
-            return new UiRect(b.X, b.Y + 104f * s, b.W, b.H);
+            return new UiRect(b.X, b.Y + 96f * s, b.W, b.H);
         }
 
         private UiRect QuitButton()
         {
             UiRect b = ResumeButton();
             float s = Scale;
-            return new UiRect(b.X, b.Y + 156f * s, b.W, b.H);
+            return new UiRect(b.X, b.Y + 144f * s, b.W, b.H);
         }
 
         private UiRect ConfirmCancelButton()
         {
-            UiRect p = PanelRect(250f, 140f);
+            UiRect p = PanelRect(288f, 144f);
             float s = Scale;
-            return new UiRect(p.X + 24f * s, p.Y + p.H - 56f * s, 96f * s, 36f * s);
+            return new UiRect(p.X + 32f * s, p.Y + p.H - 48f * s, 96f * s, 32f * s);
         }
 
         private UiRect ConfirmOkButton()
         {
-            UiRect p = PanelRect(250f, 140f);
+            UiRect p = PanelRect(288f, 144f);
             float s = Scale;
-            return new UiRect(p.X + p.W - 120f * s, p.Y + p.H - 56f * s, 96f * s, 36f * s);
+            return new UiRect(p.X + p.W - 128f * s, p.Y + p.H - 48f * s, 96f * s, 32f * s);
         }
 
         private UiRect SliderRect(int index)
         {
-            UiRect p = PanelRect(300f, 230f);
+            UiRect p = PanelRect(288f, 224f);
             float s = Scale;
-            return new UiRect(p.X + 70f * s,
-                              p.Y + (index == 0 ? 70f : 118f) * s,
-                              p.W - 100f * s, 18f * s);
+            return new UiRect(p.X + 80f * s,
+                              p.Y + (index == 0 ? 80f : 128f) * s,
+                              p.W - 112f * s, 16f * s);
         }
 
         private UiRect SettingsBackButton()
         {
-            UiRect p = PanelRect(300f, 230f);
+            UiRect p = PanelRect(288f, 224f);
             float s = Scale;
-            return new UiRect(p.X + (p.W - 100f * s) * 0.5f,
-                              p.Y + p.H - 50f * s, 100f * s, 34f * s);
+            return new UiRect(p.X + (p.W - 96f * s) * 0.5f,
+                              p.Y + 176f * s, 96f * s, 32f * s);
         }
 
         private void DrawPanel(UiRect r)
         {
-            Painter.Fill(_app, r.X - 2f, r.Y - 2f, r.W + 4f, r.H + 4f, 28, 28, 32);
-            Painter.Fill(_app, r.X, r.Y, r.W, r.H, 248, 246, 240);
+            float s = Scale;
+            Painter.Fill(_app, r.X - 2f * s, r.Y - 2f * s, r.W + 4f * s, r.H + 4f * s,
+                         UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 40);
+            Painter.Fill(_app, r.X, r.Y, r.W, r.H,
+                         UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
+            Painter.DrawGridRect(_app, r.X, r.Y, r.W, r.H,
+                                 GameConfig.PixelsPerCell * s, 60);
+            Painter.Stroke(_app, r.X, r.Y, r.W, r.H,
+                           UiPalette.LineR, UiPalette.LineG, UiPalette.LineB);
         }
 
         private void DrawButton(UiRect r, string text, bool danger)
@@ -323,21 +343,41 @@ namespace JoyGame.Layers
             float mx = _app.Input.MouseX;
             float my = _app.Input.MouseY;
             bool hover = r.Contains(mx, my);
-            Painter.Fill(_app, r.X, r.Y, r.W, r.H,
-                         hover ? 232 : 255, hover ? 234 : 255, hover ? 240 : 255);
-            Painter.Stroke(_app, r.X, r.Y, r.W, r.H, 90, 90, 98);
-            DrawTextCentered(_app.Assets.FontBig, text, r.X + r.W * 0.5f,
-                             r.Y + r.H * 0.5f - 24f,
-                             danger ? 170 : 0, danger ? 40 : 0, danger ? 40 : 0);
+            bool down = hover && _app.Input.MouseLeft;
+            int cr = down ? UiPalette.ButtonPressedR : (hover ? UiPalette.ButtonHoverR : UiPalette.CardR);
+            int cg = down ? UiPalette.ButtonPressedG : (hover ? UiPalette.ButtonHoverG : UiPalette.CardG);
+            int cb = down ? UiPalette.ButtonPressedB : (hover ? UiPalette.ButtonHoverB : UiPalette.CardB);
+            Painter.Fill(_app, r.X, r.Y, r.W, r.H, cr, cg, cb);
+            Painter.Stroke(_app, r.X, r.Y, r.W, r.H,
+                           UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
+            Painter.TextCenter(_app, text, r.X + r.W * 0.5f, r.Y + r.H * 0.5f + 1f * Scale,
+                               big: true,
+                               r: danger ? UiPalette.AccentR : UiPalette.InkR,
+                               g: danger ? UiPalette.AccentG : UiPalette.InkG,
+                               b: danger ? UiPalette.AccentB : UiPalette.InkB);
         }
 
         private void DrawSlider(UiRect r, float value, bool dragging)
         {
-            Painter.Fill(_app, r.X, r.Y, r.W, r.H, 200, 200, 200);
-            Painter.Stroke(_app, r.X, r.Y, r.W, r.H, 50, 50, 60);
-            float knobX = r.X + r.W * Clamp(value, 0f, 1f);
-            Painter.Fill(_app, knobX - 8f, r.Y - 4f, 16f, r.H + 8f,
-                         dragging ? 20 : 60, dragging ? 120 : 60, 60);
+            float s = Scale;
+            float ratio = Clamp(value, 0f, 1f);
+            float trackH = Math.Max(4f * s, r.H * 0.32f);
+            float ty = r.Y + (r.H - trackH) * 0.5f;
+            Painter.Fill(_app, r.X, ty, r.W, trackH,
+                         UiPalette.LineR, UiPalette.LineG, UiPalette.LineB);
+            Painter.Fill(_app, r.X, ty, r.W * ratio, trackH,
+                         UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
+
+            float thumbW = r.H;
+            float tx = r.X + r.W * ratio - thumbW * 0.5f;
+            if (tx < r.X) tx = r.X;
+            else if (tx > r.X + r.W - thumbW) tx = r.X + r.W - thumbW;
+            Painter.Fill(_app, tx, r.Y, thumbW, r.H,
+                         UiPalette.CardR, UiPalette.CardG, UiPalette.CardB);
+            Painter.Stroke(_app, tx, r.Y, thumbW, r.H,
+                           dragging ? UiPalette.AccentR : UiPalette.InkR,
+                           dragging ? UiPalette.AccentG : UiPalette.InkG,
+                           dragging ? UiPalette.AccentB : UiPalette.InkB);
         }
 
         private static float Clamp(float v, float lo, float hi)

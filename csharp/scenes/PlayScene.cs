@@ -10,18 +10,24 @@ using JoyGame.Systems;
 namespace JoyGame.Scenes
 {
     /// <summary>
-    /// 模板 scenes/game_scene.cpp 的 C# 骨架移植（阶段 A + 层结构）：
-    /// - 固定步长 20Hz 逻辑循环（本阶段只累计 tick，不接实体玩法）
-    /// - 静态地图 + 相机跟随玩家出生点
+    /// 模板 scenes/game_scene.cpp 的 C# 骨架移植（阶段 A + 层结构 + 最小移动）：
+    /// - 固定步长 20Hz 逻辑循环
+    /// - 静态地图 + 相机跟随玩家
+    /// - 玩家定点移动（键盘/摇杆共用输入位）+ 分轴墙体碰撞
     /// - 敌人计数 HUD + FPS/Frame
     /// - PauseMenuLayer / GameplayControlsLayer 按模板顺序挂载（仅本地玩家）
-    /// 后续阶段 C/D 会在此挂玩法系统与帧同步网络。
+    /// 后续阶段 C/D 会在此挂完整实体玩法与帧同步网络。
     /// </summary>
     internal sealed class PlayScene : Scene
     {
-        /// <summary>模板 events.h：VICTORY_EVENT = 0x8。</summary>
-        public const int VictoryEvent = 0x8;
-        public const int VictoryTriggered = 1;
+        /// <summary>
+        /// 模板 events.h：VICTORY_EVENT = 0x8。本项目把它泛化成通用结算事件，
+        /// 保留旧常量名作为兼容别名；事件码不变。
+        /// </summary>
+        public const int GameResultEvent = 0x8;
+        public const int GameResultTriggered = 1;
+        public const int VictoryEvent = GameResultEvent;
+        public const int VictoryTriggered = GameResultTriggered;
 
         private readonly NetModeConfig _cfg;
         private GameWorld _world;
@@ -30,9 +36,33 @@ namespace JoyGame.Scenes
         private float _camX;
         private float _camY;
 
+        // 定点逻辑坐标：与模板 LogicPositionComponent 一致，存碰撞盒左上角。
+        private long _playerX;
+        private long _playerY;
+        private long _moveStep;
+        private long _diagonalStep;
+
+        private static readonly long PlayerBoxW = Fixed.FromFloat(0.8f);
+        private static readonly long PlayerBoxH = Fixed.FromFloat(0.8f);
+        private static readonly long PlayerHalfW = Fixed.FromFloat(0.4f);
+        private static readonly long PlayerHalfH = Fixed.FromFloat(0.4f);
+        private static readonly long CollisionEps = Fixed.FromFloat(0.001f);
+
+        private long PlayerCenterX => Fixed.Add(_playerX, PlayerHalfW);
+        private long PlayerCenterY => Fixed.Add(_playerY, PlayerHalfH);
+
         private GameplayInputState _inputState;
         private PauseMenuLayer _pauseLayer;
         private GameplayControlsLayer _gcl;
+
+        // 结算状态：单机/Host/Client 都从同一份运行时数据推导；Dedicated Server 不切场景。
+        private int _playerHp;
+        private int _kills;
+        private int _aliveEnemies;
+        private GameResultKind _observedResult = GameResultKind.None;
+        private float _resultDelay;
+        private bool _resultPosted;
+        private GameResultKind _forcedResult = GameResultKind.None;
 
         private float Scale => App.Height / 320.0f;
 
@@ -51,14 +81,42 @@ namespace JoyGame.Scenes
             _camX = 0f;
             _camY = 0f;
 
+            _world.PlayerSpawn(out long spawnX, out long spawnY);
+            _playerX = Fixed.Sub(spawnX, PlayerHalfW);
+            _playerY = Fixed.Sub(spawnY, PlayerHalfH);
+            float speed = CharacterCatalog.Get(App.SelectedCharId).MoveSpeed;
+            if (speed <= 0f) speed = GameConfig.MoveSpeedFallback;
+            _moveStep = Fixed.Mul(Fixed.FromFloat(speed), Fixed.FromFloat(GameConfig.FixedTimestep));
+            _diagonalStep = Fixed.Mul(_moveStep, Fixed.FromFloat(GameConfig.DiagonalFactor));
+
+            CharacterDef def = CharacterCatalog.Get(App.SelectedCharId);
+            _playerHp = def.MaxHp > 0 ? def.MaxHp : 1;
+            _kills = 0;
+            _aliveEnemies = _world.EnemyCount;
+            _observedResult = GameResultKind.None;
+            _resultDelay = 0f;
+            _resultPosted = false;
+            _forcedResult = ReadForcedResult();
+
             // 模板 init()：只有 cfg.localPlayer 才建暂停层与操作层。
             if (_cfg.LocalPlayer)
             {
                 _inputState = new GameplayInputState();
                 _pauseLayer = new PauseMenuLayer(App, _inputState);
-                _gcl = new GameplayControlsLayer(App, _inputState);
+                _gcl = new GameplayControlsLayer(App, _inputState, () => _pauseLayer.Open());
             }
             UpdateCamera();
+
+            // 冒烟夹具：跳过战斗直接验证事件 → GameOverScene → 按钮路由。
+            if (_forcedResult != GameResultKind.None)
+            {
+                if (_forcedResult == GameResultKind.Victory)
+                {
+                    _kills = _aliveEnemies;
+                    _aliveEnemies = 0;
+                }
+                PostResult(_forcedResult);
+            }
         }
 
         // ---------------- 输入 ----------------
@@ -124,8 +182,168 @@ namespace JoyGame.Scenes
 
         private void LogicTick()
         {
-            // 阶段 A 尚无实体玩法系统；只保留逻辑 tick 计数供 HUD/后续阶段使用。
             _logicTicks++;
+            MovePlayer();
+            UpdateResultDetection(GameConfig.FixedTimestep);
+        }
+
+        /// <summary>供后续战斗系统扣血；非权威端在帧同步写入 HP 后调用同一路径。</summary>
+        internal void ApplyLocalPlayerDamage(int amount)
+        {
+            if (amount <= 0 || _resultPosted) return;
+            int next = _playerHp - amount;
+            _playerHp = next > 0 ? next : 0;
+        }
+
+        private static GameResultKind ReadForcedResult()
+        {
+            string value = Environment.GetEnvironmentVariable("PROXY2D_FORCE_GAME_RESULT");
+            if (string.IsNullOrEmpty(value)) return GameResultKind.None;
+            if (!int.TryParse(value, out int code)) return GameResultKind.None;
+            switch (code)
+            {
+                case 1: return GameResultKind.Victory;
+                case 2: return GameResultKind.Defeat;
+                case 3: return GameResultKind.Timeout;
+                case 4: return GameResultKind.Aborted;
+                default: return GameResultKind.None;
+            }
+        }
+
+        /// <summary>
+        /// 单机/Host/Client 用同一份逻辑状态判定结果：HP&lt;=0 失败，当前敌人槽位清零胜利。
+        /// Dedicated Server（cfg.localPlayer=false）不登记结算、不切场景，保持权威帧循环。
+        /// </summary>
+        private void UpdateResultDetection(float dt)
+        {
+            if (_resultPosted || !_cfg.LocalPlayer) return;
+
+            GameResultKind observed = GameResultKind.None;
+            if (_playerHp <= 0) observed = GameResultKind.Defeat;
+            else if (_aliveEnemies <= 0) observed = GameResultKind.Victory;
+
+            if (observed != _observedResult)
+            {
+                _observedResult = observed;
+                _resultDelay = 0f;
+            }
+            if (observed == GameResultKind.None) return;
+
+            float delay = observed == GameResultKind.Victory
+                ? GameConfig.VictoryDelaySeconds
+                : GameConfig.DefeatDelaySeconds;
+            _resultDelay += dt;
+            if (_resultDelay >= delay) PostResult(observed);
+        }
+
+        /// <summary>后续战斗系统击杀敌人时调用；不修改 GameWorld 缓存，只更新本局计数。</summary>
+        internal void RegisterEnemyKill()
+        {
+            if (_resultPosted || _aliveEnemies <= 0) return;
+            _aliveEnemies--;
+            _kills++;
+        }
+
+        private void PostResult(GameResultKind kind)
+        {
+            if (_resultPosted) return;
+            _resultPosted = true;
+
+            int total = GameWorld.EnemyTotal(App.SelectedLevel);
+            int remaining = _aliveEnemies;
+            int kills = _kills;
+
+            string reason;
+            switch (kind)
+            {
+                case GameResultKind.Victory: reason = "第 " + App.SelectedLevel + " 关的所有敌人已被肃清"; break;
+                case GameResultKind.Defeat: reason = "玩家生命耗尽"; break;
+                case GameResultKind.Timeout: reason = "已到达本关时限"; break;
+                case GameResultKind.Aborted: reason = "本局已中断"; break;
+                default: reason = ""; break;
+            }
+
+            App.PostGameResult(new GameResult
+            {
+                Kind = kind,
+                LevelId = App.SelectedLevel,
+                Mode = App.Mode,
+                Kills = kills,
+                RemainingEnemies = remaining,
+                EnemyTotal = total,
+                ElapsedTicks = _logicTicks,
+                Reason = reason,
+            });
+            Joy.Host.log("[play scene] game result kind=" + kind + " kills=" + kills +
+                         "/" + total + " ticks=" + _logicTicks);
+        }
+
+        /// <summary>
+        /// 模板 movement_system 的最小移植：定点步长、斜向归一化、先 Y 后 X 分轴碰撞。
+        /// 输入来自键盘与虚拟摇杆合并后的 GameplayInputState.Mask。
+        /// </summary>
+        private void MovePlayer()
+        {
+            if (_world == null || _inputState == null) return;
+            int mask = _inputState.Mask & Protocol.InputDirMask;
+            if (mask == 0) return;
+
+            bool vertical = (mask & (Protocol.InputUp | Protocol.InputDown)) != 0;
+            bool horizontal = (mask & (Protocol.InputLeft | Protocol.InputRight)) != 0;
+            long step = vertical && horizontal ? _diagonalStep : _moveStep;
+
+            long candY = _playerY;
+            int dy = 0;
+            if ((mask & Protocol.InputUp) != 0) { candY = Fixed.Sub(candY, step); dy = -1; }
+            if ((mask & Protocol.InputDown) != 0) { candY = Fixed.Add(candY, step); dy = 1; }
+            if (dy != 0)
+            {
+                _playerY = BoxBlocked(_playerX, candY, PlayerBoxW, PlayerBoxH)
+                    ? SnapAxis(_playerY, PlayerBoxH, candY, dy)
+                    : candY;
+            }
+
+            long candX = _playerX;
+            int dx = 0;
+            if ((mask & Protocol.InputLeft) != 0) { candX = Fixed.Sub(candX, step); dx = -1; }
+            if ((mask & Protocol.InputRight) != 0) { candX = Fixed.Add(candX, step); dx = 1; }
+            if (dx != 0)
+            {
+                _playerX = BoxBlocked(candX, _playerY, PlayerBoxW, PlayerBoxH)
+                    ? SnapAxis(_playerX, PlayerBoxW, candX, dx)
+                    : candX;
+            }
+        }
+
+        private bool BoxBlocked(long x, long y, long w, long h)
+        {
+            long x1 = Fixed.Add(x, w);
+            long y1 = Fixed.Add(y, h);
+            int gx0 = Fixed.FloorToInt(x);
+            int gy0 = Fixed.FloorToInt(y);
+            int gx1 = Fixed.FloorToInt(Fixed.Sub(x1, CollisionEps));
+            int gy1 = Fixed.FloorToInt(Fixed.Sub(y1, CollisionEps));
+
+            for (int gy = gy0; gy <= gy1; gy++)
+            {
+                for (int gx = gx0; gx <= gx1; gx++)
+                {
+                    if (_world.Collidable(gx, gy)) return true;
+                }
+            }
+            return false;
+        }
+
+        private static long SnapAxis(long pos, long size, long cand, int dir)
+        {
+            if (dir < 0)
+            {
+                // 上/左：前缘贴齐到墙格的右/下边界。
+                return Fixed.FromInt(Fixed.FloorToInt(cand) + 1);
+            }
+            // 下/右：后缘贴齐到墙格的左/上边界。
+            int g = Fixed.FloorToInt(Fixed.Sub(Fixed.Add(cand, size), CollisionEps));
+            return Fixed.Sub(Fixed.FromInt(g), size);
         }
 
         private void UpdateCamera()
@@ -134,9 +352,8 @@ namespace JoyGame.Scenes
             float cell = GameConfig.PixelsPerCell * Scale;
             float mapW = _world.Width * cell;
             float mapH = _world.Height * cell;
-            _world.PlayerSpawn(out long sx, out long sy);
-            float px = Fixed.ToFloat(sx) * cell;
-            float py = Fixed.ToFloat(sy) * cell;
+            float px = Fixed.ToFloat(PlayerCenterX) * cell;
+            float py = Fixed.ToFloat(PlayerCenterY) * cell;
 
             _camX = mapW > App.Width ? Clamp(px - App.Width * 0.5f, 0f, mapW - App.Width)
                                      : (mapW - App.Width) * 0.5f;
@@ -164,7 +381,8 @@ namespace JoyGame.Scenes
         {
             float s = Scale;
             float cell = GameConfig.PixelsPerCell * s;
-            Painter.Fill(App, 0f, 0f, App.Width, App.Height, 248, 246, 240);
+            Painter.Fill(App, 0f, 0f, App.Width, App.Height,
+                         UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
 
             if (_world == null) return;
 
@@ -180,7 +398,8 @@ namespace JoyGame.Scenes
                     if (_world.At(gx, gy) != '#') continue;
                     float px = gx * cell - _camX;
                     float py = gy * cell - _camY;
-                    Painter.Fill(App, px, py, cell, cell, 38, 48, 42);
+                    Painter.Fill(App, px, py, cell, cell,
+                                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
                 }
             }
 
@@ -192,24 +411,25 @@ namespace JoyGame.Scenes
                 float px = gx * cell - _camX;
                 if (px < 0f || px > App.Width) continue;
                 Painter.Line(App, px, Math.Max(0f, -_camY), px,
-                             Math.Min(App.Height, mapH - _camY), 208, 206, 198, 150);
+                             Math.Min(App.Height, mapH - _camY),
+                             UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 150);
             }
             for (int gy = 0; gy <= _world.Height; gy++)
             {
                 float py = gy * cell - _camY;
                 if (py < 0f || py > App.Height) continue;
                 Painter.Line(App, Math.Max(0f, -_camX), py,
-                             Math.Min(App.Width, mapW - _camX), py, 208, 206, 198, 150);
+                             Math.Min(App.Width, mapW - _camX), py,
+                             UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 150);
             }
 
-            // 出生点标记：玩家角色 + 敌人出生格（无实体玩法时仅作静态示意）
-            _world.PlayerSpawn(out long sx, out long sy);
-            float spawnX = Fixed.ToFloat(sx) * cell - _camX;
-            float spawnY = Fixed.ToFloat(sy) * cell - _camY;
-            Painter.Sprite(App, App.Assets.PlayerImage, spawnX, spawnY,
-                           cell * 0.85f, 60, 100, 150);
+            // 玩家当前位置 + 敌人出生格（敌人尚无实体玩法，仅作静态示意）
+            float playerPx = Fixed.ToFloat(PlayerCenterX) * cell - _camX;
+            float playerPy = Fixed.ToFloat(PlayerCenterY) * cell - _camY;
+            Painter.Sprite(App, App.Assets.PlayerImage, playerPx, playerPy,
+                           cell * 0.85f, UiPalette.PlayerR, UiPalette.PlayerG, UiPalette.PlayerB);
 
-            for (int i = 0; i < _world.EnemyCount; i++)
+            for (int i = 0; i < _aliveEnemies; i++)
             {
                 int cellIndex = _world.EnemyCells[i];
                 int egx = cellIndex % _world.Width;
@@ -217,21 +437,26 @@ namespace JoyGame.Scenes
                 float ex = (egx + 0.5f) * cell - _camX;
                 float ey = (egy + 0.5f) * cell - _camY;
                 Painter.Fill(App, ex - cell * 0.18f, ey - cell * 0.18f,
-                             cell * 0.36f, cell * 0.36f, 150, 60, 60);
+                             cell * 0.36f, cell * 0.36f,
+                             UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB);
             }
         }
 
         private void DrawHud()
         {
             float s = Scale;
-            Painter.Fill(App, 0f, 0f, App.Width, 30f * s, 40, 40, 48, 190);
+            Painter.Fill(App, 0f, 0f, App.Width, 30f * s,
+                         UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 190);
 
-            string left = "FPS " + ((int)App.Fps) + "    FRAME " + App.Frame + "    TICK " + _logicTicks;
-            DrawText(App.Assets.FontSmall, left, 10f * s, 2f * s, 240, 240, 244);
+            string left = "FPS " + ((int)App.Fps) + "    FRAME " + App.Frame +
+                          "    TICK " + _logicTicks + "    HP " + _playerHp;
+            DrawText(App.Assets.FontSmall, left, 10f * s, 2f * s,
+                     UiPalette.HudTextR, UiPalette.HudTextG, UiPalette.HudTextB);
 
-            string right = "剩余敌人 " + _world.EnemyCount + " / " + GameWorld.EnemyTotal(App.SelectedLevel);
+            string right = "剩余敌人 " + _aliveEnemies + " / " + GameWorld.EnemyTotal(App.SelectedLevel);
             float w = TextWidth(App.Assets.FontSmall, right);
-            DrawText(App.Assets.FontSmall, right, App.Width - w - 10f * s, 2f * s, 240, 240, 244);
+            DrawText(App.Assets.FontSmall, right, App.Width - w - 10f * s, 2f * s,
+                     UiPalette.HudTextR, UiPalette.HudTextG, UiPalette.HudTextB);
         }
 
         private int TextWidth(Font font, string text)

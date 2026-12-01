@@ -10,7 +10,7 @@
 
 ## 0. 一句话现状
 
-`PlayScene` 骨架（阶段 A）已完成：固定步长循环、静态地图/相机、HUD、暂停菜单，Phase A 冒烟通过；实体玩法、帧同步网络接入与 `VictoryScene` 仍未完成。网络底层（msgpack / 协议 / 传输 / 状态指纹）已完成并跑通 WebSocket 回环自检。下一步从 **VictoryScene（阶段 B）** 开始。
+`PlayScene` 骨架（阶段 A）已完成：固定步长循环、静态地图/相机、HUD、暂停菜单，Phase A 冒烟通过；实体玩法、帧同步网络接入与 `VictoryScene` 仍未完成。网络底层（协议 / 传输 / 状态指纹）已完成并跑通 WebSocket 回环自检；msgpack 已切到 Joy C++ 原生接口，不再由 C# 手写字节。下一步从 **VictoryScene（阶段 B）** 开始。
 
 ---
 
@@ -90,7 +90,7 @@ cd build/Debug
 | `level_select_scene` | `csharp/scenes/LevelSelectScene.cs` | 完成（保留了模板 `selected >= 6` 的拦截） |
 | `loading_scene` | `csharp/scenes/LoadingScene.cs` | 完成，目标已改为 `PlayScene`（占位类已删除） |
 | `online_scene` | `csharp/scenes/OnlineScene.cs` | 完成（LAN 房间列表 + 直连弹窗） |
-| `game_scene` | `csharp/scenes/PlayScene.cs` | 阶段 A 骨架完成（地图/HUD/固定步长），暂停与操作层已分层；玩法与网络待做 |
+| `game_scene` | `csharp/scenes/PlayScene.cs` | 阶段 A 骨架 + 暂停/操作层 + 玩家定点移动（分轴墙体碰撞）；完整玩法与网络待做 |
 | `victory_scene` | **无** | **待做** |
 
 场景基类与调度：`csharp/scenes/Scene.cs`、`SceneManager.cs`（`Push`/`Change`/`RequestTransition`/`SetPending`/`PostUserEvent`/`ProcessPending`）。
@@ -115,13 +115,15 @@ UI 层：`csharp/layers/MenuLayer.cs`、`PauseMenuLayer.cs`、`GameplayControlsL
 
 | 文件 | 内容 |
 | --- | --- |
-| `MsgPack.cs` | msgpack 编解码（joy IDL 未开放 msgpack，自实现；失败返回 null） |
+| `MsgPack.cs` | msgpack 编解码转发层：`MsgPackWriter`/`MsgPack.Parse` 走 `Joy.MsgPack::*` internal calls，底层是 `joy_codec_msgpack_*` / msgpack-c；`int` 字段用 `pack_int`，`long` 字段用 `pack_int64`；解析失败返回 null |
 | `Protocol.cs` | `protocol.h` 逐条移植：常量、`Entity/PlayerJoin/PlayerLeave/PlayerInput`、`PackC2S/PackWorld/PackS2CLoading/PackS2CCommand`、`UnpackC2S/UnpackWorld/UnpackLoading/UnpackCommand`、`HasDir/InputToDir/AimYawQuantize` |
 | `NetPeer.cs` | `NetServer/NetClient`（`Update/Poll/Send/Broadcast/Offline/Dispose`）、`NetFactory.CreateServer/CreateClient`、`NetEvent/NetEventType/NetServerType/NetClientType` |
 | `StateChecksum.cs` | `ChecksumEntry`、`ChecksumRecord`、`Compute`、`EntriesString`、`ServerInputFingerprint`、`ClientInputFingerprint` |
 | `NetMode.cs` | `NetTransport`、`NetConfig`、`NetModeConfig.ForMode(int)`（照抄模板 `kModeConfigs`，索引与 `GameModeKind` 一致） |
 
-自检：`csharp/smoke/NetSmokeCheck.cs`，覆盖 msgpack 往返、协议三类消息往返、指纹已知向量、真实 WebSocket 回环。
+原生侧 `msgpack_bridge.cpp` 注册 `Joy.MsgPack::*` internal calls，`clr_host.cpp` 在 `csx_create()` 成功后、`csx_load_assembly()` 前调用 `csopen_proxy2d_msgpack()`；未改动 joy 子模块或 `D:\github\joy_topdown_template`。新增 C++ 文件后需要重新 configure（CMake GLOB）。
+
+自检：`csharp/smoke/NetSmokeCheck.cs`，覆盖 msgpack 往返、C++ 原生向量与 C# 协议字节一致性、协议三类消息往返、指纹已知向量、真实 WebSocket 回环。
 
 **销毁语义坑（重要）**：joy 的 `joy_net_netserver_create/netclient_create` 返回的句柄由 `joy_obj_register(..., dtor)` 注册，GC 终结时会自动析构。`NetServer/NetClient.Dispose()` 里先 `Bindings.*Destroy` 再 `GC.SuppressFinalize(handle)`，避免 double free。改这块时务必保留这个顺序，并用 `--net-smoke` 验证（自检里会强制 GC）。
 
@@ -134,13 +136,13 @@ UI 层：`csharp/layers/MenuLayer.cs`、`PauseMenuLayer.cs`、`GameplayControlsL
 
 ## 3. 未完成项与已知问题
 
-### 3.1 PlayScene 骨架已完成，玩法与网络未接
+### 3.1 PlayScene 骨架、层与最小移动已完成，完整玩法与网络未接
 
-`csharp/scenes/PlayScene.cs` 已实现阶段 A（固定步长、静态地图/相机、HUD）；暂停菜单已从场景内联代码抽到 `csharp/layers/PauseMenuLayer.cs`，并新增 `GameplayControlsLayer`（自绘八向摇杆 + 攻击键）与 `GameplayInputState`。`LoadingScene` 已指向 `PlayScene`，占位类已删除。实体玩法系统与帧同步网络仍未接入（阶段 C/D）。
+`csharp/scenes/PlayScene.cs` 已实现阶段 A（固定步长、静态地图/相机、HUD）；暂停菜单已从场景内联代码抽到 `csharp/layers/PauseMenuLayer.cs`，并新增 `GameplayControlsLayer`（自绘八向摇杆 + 攻击键）与 `GameplayInputState`。玩家已能按模板 `movement_system` 做定点移动：0.8×0.8 格碰撞盒、速度取角色 `MoveSpeed`、斜向乘 `1/√2`、先 Y 后 X 分轴碰撞并贴齐墙格边。`LoadingScene` 已指向 `PlayScene`，占位类已删除。战斗/AI/刷怪等实体玩法系统与帧同步网络仍未接入（阶段 C/D）。
 
-### 3.2 VictoryScene 缺失
+### 3.2 GameOverScene（通用结算场景）
 
-模板 `scenes/victory_scene.cpp`（128 行）：白底、墨绿标题「通  关」、副标题「第 N 关的所有敌人已被肃清」、「恭喜通关！」、两个按钮（`再战一局` → LevelSelect（沿用当前模式）、`回主菜单` → MainScene）。PlayScene 全清后延时 1.2s 触发（模板用 `VICTORY_EVENT`，主循环里 `setPending(new VictoryScene(ctx))`；C# 侧可沿用 `Scenes.PostUserEvent` + `GameHost.ProcessUserEvents` 路由，或直接 `RequestTransition`）。
+已新建 `csharp/scenes/GameOverScene.cs`：白底、居中标题/摘要/提示、纸白按钮（`再战一局` / `重试本关` → LevelSelect（沿用当前模式），`回主菜单` → MainScene）。模板 `victory_scene.cpp` 只是胜利支路，本项目用 `GameResultKind`（Victory/Defeat/Timeout/Aborted）+ `GameResult` 统一承载成功/失败/超时/中断。PlayScene 在逻辑帧从同一份运行时状态判定（HP<=0 失败，当前敌人槽位清零胜利并延时 1.2s），经 `GameHost.PostGameResult` → `GameResultEvent` → `GameOverScene`；Dedicated Server 不切场景。冒烟可用 `PROXY2D_START_PLAY=1` + `PROXY2D_FORCE_GAME_RESULT=1|2|3|4` 直达结算页。
 
 ### 3.3 `csharp/systems/*` 与 `csharp/components/*` 是**未编译的半成品**
 
@@ -199,12 +201,12 @@ UI 层：`csharp/layers/MenuLayer.cs`、`PauseMenuLayer.cs`、`GameplayControlsL
 - 画面出现地图与 HUD；ESC/返回键能暂停并回主菜单；
 - `--smoke 60`、`--net-smoke 20` 仍通过。
 
-### 阶段 B：VictoryScene
+### 阶段 B：GameOverScene（通用结算场景，已完成 2026-12-01）
 
-1. 新建 `csharp/scenes/VictoryScene.cs`，按模板布局（`150*s/LW, 275*s/LH, 160*s/LW, 50*s/LH`），白底、标题、副标题、两个按钮。
-2. 路由：`再战一局` → `LevelSelectScene(App, App.Mode)`；`回主菜单` → `MainScene`。
-3. PlayScene 全清判定：`level_cleared` 或本地敌人 hp<=0 兜底；`victory_delay >= 1.2s` 后切换（防重复）。
-4. 验收：临时入口直达 Victory，两个按钮分别到选关/主菜单。
+1. 新建 `csharp/scenes/GameOverScene.cs`，按模板按钮布局（`150*s/LW, 275*s/LH, 160*s/LW, 50*s/LH`），白底、标题、摘要、提示、两个按钮。
+2. 路由：`再战一局/重试本关` → `LevelSelectScene(App, _result.Mode)`；`回主菜单`/ESC → `MainScene`。
+3. PlayScene 逻辑帧判定：本地玩家 HP<=0 失败；当前敌人槽位清零后延时 1.2s 胜利；结果经 `GameResultEvent` 由宿主路由，Dedicated Server 不切场景。
+4. 验收：冒烟夹具直达 Victory/Defeat，检查日志与场景名；常规 `--smoke 60`、`--net-smoke 20` 无回归。
 
 ### 阶段 C：玩法系统移植
 

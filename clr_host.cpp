@@ -6,6 +6,9 @@
 #include "third_party/joy/modules/cs/joy_csharp.h"
 #include "third_party/joy/modules/cs/jprobe.h"   /* Android 启动阶段弹窗诊断；桌面编译为空 */
 
+/* msgpack internal-call bridge; registered in msgpack_bridge.cpp. */
+extern "C" void csopen_proxy2d_msgpack(void);
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -28,8 +31,8 @@ static Uint64 s_last_tick_ns = 0;
 static bool   s_ready = false;
 static const char* s_assembly = "JoyGame.dll";
 
-static const int APP_W = 960;
-static const int APP_H = 640;
+static const int APP_W = 480;
+static const int APP_H = 320;
 
 static int find_arg(int argc, char* argv[], const char* name)
 {
@@ -193,6 +196,9 @@ bool clr_host_init(int argc, char* argv[])
      * 必须在 JoyGame 建窗之前设置，否则 Android 侧按系统/用户方向锁定，
      * 横版 480x320 只能占竖屏中的窄条。 */
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+    /* 与 joy_topdown_template/game.cpp 对齐：让安卓返回键以 SDL_SCANCODE_AC_BACK
+     * 事件送达 C# 的 PauseMenuLayer，而不是直接关闭 Activity。 */
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
 #endif
     align_working_dir(argc > 0 ? argv[0] : NULL);
     JPROBE("H2 before setup_clr_dirs (unpack DLLs from assets)");
@@ -254,6 +260,8 @@ bool clr_host_init(int argc, char* argv[])
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[cs] csx_create failed");
         return false;
     }
+    /* Register the protocol bridge before the managed Bootstrap resolves calls. */
+    csopen_proxy2d_msgpack();
     JPROBE("H6 before csx_load_assembly");
     if (!csx_load_assembly(s_csx, s_assembly)) {
         JPROBE("H6-FAIL csx_load_assembly failed");

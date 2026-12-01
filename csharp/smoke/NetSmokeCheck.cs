@@ -63,7 +63,7 @@ namespace JoyGame.Smoke
         // ============================================================
         private static bool CheckMsgPack(out string detail)
         {
-            var w = new MsgPackWriter();
+            using var w = new MsgPackWriter();
             w.WriteArrayHeader(6);
             w.WriteInt(-1);
             w.WriteInt(-300);
@@ -73,15 +73,32 @@ namespace JoyGame.Smoke
             w.WriteNil();
 
             MsgPackValue v = MsgPack.Parse(w.ToArray());
-            bool ok = v != null && v.IsArray && v.Count == 6
-                      && v.At(0).AsInt() == -1
-                      && v.At(1).AsInt() == -300
-                      && v.At(2).AsInt() == 70000
-                      && v.At(3).AsInt() == 4294967296L
-                      && v.At(4).AsString() == "abc"
-                      && v.At(5).IsNil;
+            bool roundtrip = v != null && v.IsArray && v.Count == 6
+                             && v.At(0).AsInt() == -1
+                             && v.At(1).AsInt() == -300
+                             && v.At(2).AsInt() == 70000
+                             && v.At(3).AsInt() == 4294967296L
+                             && v.At(4).AsString() == "abc"
+                             && v.At(5).IsNil;
 
-            detail = ok ? "ok" : "mismatch";
+            // Cross-language vector: native C++ pack vs managed protocol pack.
+            byte[] native = MsgPackNative.TestPackVector();
+            byte[] managed = Protocol.PackC2S(Protocol.CmdPlayerJoin,
+                                              0x1234567890L, -5L, 0, 0, 7);
+            bool vector = native.Length == managed.Length;
+            for (int i = 0; vector && i < native.Length; i++)
+                vector = native[i] == managed[i];
+
+            MsgPackValue nv = MsgPack.Parse(native);
+            vector = vector && nv != null && nv.IsArray && nv.Count == 2
+                     && nv.At(0).AsInt() == Protocol.CmdPlayerJoin
+                     && nv.At(1).IsArray && nv.At(1).Count == 3
+                     && nv.At(1).At(0).AsInt() == 0x1234567890L
+                     && nv.At(1).At(1).AsInt() == -5
+                     && nv.At(1).At(2).AsInt() == 7;
+
+            bool ok = roundtrip && vector;
+            detail = ok ? "ok" : (roundtrip ? "native-vector-mismatch" : "roundtrip-mismatch");
             return ok;
         }
 

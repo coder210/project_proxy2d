@@ -18,9 +18,13 @@ namespace JoyGame.Layers
         private const float AttackSizeDesign = 64f;
         private const float AttackRightDesign = 4f;
         private const float AttackBottomDesign = 6f;
+        private const float PauseSizeDesign = 32f;
+        private const float PauseRightDesign = 16f;
+        private const float PauseTopDesign = 32f;
 
         private readonly GameHost _app;
         private readonly GameplayInputState _input;
+        private readonly Action _onPause;
 
         private bool _stickDragging;
         private bool _attackHeld;
@@ -42,10 +46,17 @@ namespace JoyGame.Layers
 
         private float AttackY => _app.Height - AttackSize - AttackBottomDesign * Scale;
 
-        public GameplayControlsLayer(GameHost app, GameplayInputState input)
+        private float PauseSize => PauseSizeDesign * Scale;
+
+        private float PauseX => _app.Width - PauseSize - PauseRightDesign * Scale;
+
+        private float PauseY => PauseTopDesign * Scale;
+
+        public GameplayControlsLayer(GameHost app, GameplayInputState input, Action onPause)
         {
             _app = app;
             _input = input;
+            _onPause = onPause;
         }
 
         /// <summary>
@@ -59,6 +70,15 @@ namespace JoyGame.Layers
             bool pressed = input.MouseLeft;
             bool justPressed = input.MouseLeftDown;
             bool justReleased = !pressed && _prevMouseLeft;
+
+            // 触屏暂停按钮：命中优先于攻击/摇杆，避免同一次点击既暂停又开火。
+            if (justPressed && InRect(mx, my, PauseX, PauseY, PauseSize, PauseSize))
+            {
+                ClearTouchState();
+                _prevMouseLeft = true;
+                _onPause?.Invoke();
+                return;
+            }
 
             if (justPressed)
             {
@@ -97,6 +117,16 @@ namespace JoyGame.Layers
             }
 
             _prevMouseLeft = pressed;
+        }
+
+        private void ClearTouchState()
+        {
+            if (_attackHeld) _input.SetTouchAttack(false);
+            _attackHeld = false;
+            if (_stickDragging) _input.ClearStickDirections();
+            _stickDragging = false;
+            _nubX = 0f;
+            _nubY = 0f;
         }
 
         private void UpdateStick(float mx, float my)
@@ -159,15 +189,17 @@ namespace JoyGame.Layers
             if (_app.Assets.JoystickPadImage != null)
             {
                 Painter.Sprite(_app, _app.Assets.JoystickPadImage, cx, cy, r * 2f,
-                               226, 226, 232);
+                               UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB);
             }
             else
             {
-                DrawDisk(cx, cy, r, 226, 226, 232, 210, 2.5f * s);
-                DrawRing(cx, cy, r, 80, 82, 90, 230);
-                DrawRing(cx, cy, r * 0.62f, 150, 150, 158, 140);
-                Painter.Line(_app, cx - r * 0.55f, cy, cx + r * 0.55f, cy, 170, 170, 178, 130);
-                Painter.Line(_app, cx, cy - r * 0.55f, cx, cy + r * 0.55f, 170, 170, 178, 130);
+                DrawDisk(cx, cy, r, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 210, 2.5f * s);
+                DrawRing(cx, cy, r, UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB, 230);
+                DrawRing(cx, cy, r * 0.62f, UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 140);
+                Painter.Line(_app, cx - r * 0.55f, cy, cx + r * 0.55f, cy,
+                             UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 130);
+                Painter.Line(_app, cx, cy - r * 0.55f, cx, cy + r * 0.55f,
+                             UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 130);
             }
 
             float nubR = r * 0.4f;
@@ -176,12 +208,12 @@ namespace JoyGame.Layers
             if (_app.Assets.JoystickNubImage != null)
             {
                 Painter.Sprite(_app, _app.Assets.JoystickNubImage, nx, ny, nubR * 2f,
-                               70, 74, 82);
+                               UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
             }
             else
             {
-                DrawDisk(nx, ny, nubR, 70, 74, 82, 245, 3f * s);
-                DrawRing(nx, ny, nubR, 30, 32, 38, 255);
+                DrawDisk(nx, ny, nubR, UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 245, 3f * s);
+                DrawRing(nx, ny, nubR, UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
             }
 
             float ax = AttackX + AttackSize * 0.5f;
@@ -191,24 +223,40 @@ namespace JoyGame.Layers
             if (attackPressed && _app.Assets.AttackButtonHighlightImage != null)
             {
                 Painter.Sprite(_app, _app.Assets.AttackButtonHighlightImage, ax, ay, AttackSize,
-                               210, 212, 218);
+                               UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB);
             }
             else if (_app.Assets.AttackButtonImage != null)
             {
                 Painter.Sprite(_app, _app.Assets.AttackButtonImage, ax, ay, AttackSize,
-                               248, 246, 240);
+                               UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
             }
             else
             {
                 DrawDisk(ax, ay, ar,
-                         attackPressed ? 210 : 248,
-                         attackPressed ? 212 : 246,
-                         attackPressed ? 218 : 240, 245, 3f * s);
-                DrawRing(ax, ay, ar, 40, 40, 45, 255);
-                DrawRing(ax, ay, ar - 3f * s, 90, 90, 98, 170);
+                         attackPressed ? UiPalette.ButtonPressedR : UiPalette.PaperR,
+                         attackPressed ? UiPalette.ButtonPressedG : UiPalette.PaperG,
+                         attackPressed ? UiPalette.ButtonPressedB : UiPalette.PaperB, 245, 3f * s);
+                DrawRing(ax, ay, ar, UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 255);
+                DrawRing(ax, ay, ar - 3f * s,
+                         UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB, 170);
             }
             Painter.TextCenter(_app, "攻", ax, ay + 3f * s,
-                               big: true, r: 20, g: 20, b: 25);
+                               big: true, r: UiPalette.InkR, g: UiPalette.InkG, b: UiPalette.InkB);
+
+            float px = PauseX;
+            float py = PauseY;
+            float ps = PauseSize;
+            bool pauseHover = InRect(_app.Input.MouseX, _app.Input.MouseY, px, py, ps, ps);
+            bool pauseDown = pauseHover && _app.Input.MouseLeft;
+            Painter.Fill(_app, px, py, ps, ps,
+                         pauseDown ? UiPalette.ButtonPressedR : (pauseHover ? UiPalette.ButtonHoverR : UiPalette.CardR),
+                         pauseDown ? UiPalette.ButtonPressedG : (pauseHover ? UiPalette.ButtonHoverG : UiPalette.CardG),
+                         pauseDown ? UiPalette.ButtonPressedB : (pauseHover ? UiPalette.ButtonHoverB : UiPalette.CardB));
+            Painter.Stroke(_app, px, py, ps, ps,
+                           UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
+            Painter.TextCenter(_app, "暂停", px + ps * 0.5f, py + ps * 0.5f,
+                               big: false,
+                               r: UiPalette.InkR, g: UiPalette.InkG, b: UiPalette.InkB);
         }
 
         private void DrawDisk(float cx, float cy, float radius,

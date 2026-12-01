@@ -33,11 +33,11 @@ namespace JoyGame.Layers
         private void Cell(int i, out float x, out float y, out float w, out float h)
         {
             float s = Scale;
-            w = 120.0f * s;
-            h = 44.0f * s;
-            float gap = 12.0f * s;
+            w = 128.0f * s;
+            h = 48.0f * s;
+            float gap = 16.0f * s;
             float block = h * 4 + gap * 3;
-            float startY = (_app.Height - block) * 0.5f + 20.0f * s;
+            float startY = (_app.Height - block) * 0.5f;
             x = (_app.Width - w) * 0.5f;
             y = startY + (h + gap) * i;
         }
@@ -75,14 +75,15 @@ namespace JoyGame.Layers
                              _app.Input.MouseY >= y && _app.Input.MouseY <= y + h;
                 bool down = hover && _app.Input.MouseLeft;
 
-                int r = down ? 210 : (hover ? 235 : 255);
-                int g = down ? 210 : (hover ? 235 : 255);
-                int b = down ? 210 : (hover ? 235 : 255);
+                int r = down ? UiPalette.ButtonPressedR : (hover ? UiPalette.ButtonHoverR : UiPalette.CardR);
+                int g = down ? UiPalette.ButtonPressedG : (hover ? UiPalette.ButtonHoverG : UiPalette.CardG);
+                int b = down ? UiPalette.ButtonPressedB : (hover ? UiPalette.ButtonHoverB : UiPalette.CardB);
                 Painter.Fill(_app, x, y, w, h, r, g, b);
-                Painter.Stroke(_app, x, y, w, h, 0, 0, 0);
-                // 模板 menu_layer.cpp：button_set_textx(..., simhei_font24 = 48px, ...)
+                Painter.Stroke(_app, x, y, w, h,
+                               UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
+                // 模板 menu_layer.cpp：button_set_textx(..., simhei_font24 = 24px, ...)
                 Painter.TextCenter(_app, Labels[i], x + w * 0.5f, y + h * 0.5f + 3.0f * Scale,
-                                   big: true, r: 0, g: 0, b: 0);
+                                   big: true, r: UiPalette.InkR, g: UiPalette.InkG, b: UiPalette.InkB);
             }
         }
 

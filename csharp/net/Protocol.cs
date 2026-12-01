@@ -115,18 +115,18 @@ namespace JoyGame.Net
             pk.WriteArrayHeader(15);
             pk.WriteInt(e.Id);
             pk.WriteInt(e.Type);
-            pk.WriteInt(e.PositionX);
-            pk.WriteInt(e.PositionY);
-            pk.WriteInt(e.Width);
-            pk.WriteInt(e.Height);
-            pk.WriteInt(e.Hp);
+            pk.WriteInt64(e.PositionX);
+            pk.WriteInt64(e.PositionY);
+            pk.WriteInt64(e.Width);
+            pk.WriteInt64(e.Height);
+            pk.WriteInt64(e.Hp);
             pk.WriteInt(e.PlayerConv);
             pk.WriteInt(e.PlayerCharId);
-            pk.WriteInt(e.AiType);
+            pk.WriteInt64(e.AiType);
             pk.WriteInt(e.AiTimer);
             pk.WriteInt(e.AiState);
-            pk.WriteInt(e.AiTargetX);
-            pk.WriteInt(e.AiTargetY);
+            pk.WriteInt64(e.AiTargetX);
+            pk.WriteInt64(e.AiTargetY);
             pk.WriteInt(e.AiShootCooldown);
         }
 
@@ -134,8 +134,8 @@ namespace JoyGame.Net
         {
             pk.WriteArrayHeader(4);
             pk.WriteInt(j.Conv);
-            pk.WriteInt(j.PositionX);
-            pk.WriteInt(j.PositionY);
+            pk.WriteInt64(j.PositionX);
+            pk.WriteInt64(j.PositionY);
             pk.WriteInt(j.CharId);
         }
 
@@ -158,14 +158,14 @@ namespace JoyGame.Net
         public static byte[] PackC2S(int cmd, long joinX, long joinY, int inputDir, int inputAttack,
                                      int charId = 0, int inputYaw = AimYawInvalid)
         {
-            var pk = new MsgPackWriter();
+            using var pk = new MsgPackWriter();
             pk.WriteArrayHeader(2);
             pk.WriteInt(cmd);
             if (cmd == CmdPlayerJoin)
             {
                 pk.WriteArrayHeader(3);
-                pk.WriteInt(joinX);
-                pk.WriteInt(joinY);
+                pk.WriteInt64(joinX);
+                pk.WriteInt64(joinY);
                 pk.WriteInt(charId);
             }
             else if (cmd == CmdPlayerInput)
@@ -185,7 +185,7 @@ namespace JoyGame.Net
         /// <summary>S2C 世界快照打包: [world_eid, [entity...]]。</summary>
         public static byte[] PackWorld(int entityId, IReadOnlyList<Entity> entities, int count)
         {
-            var pk = new MsgPackWriter();
+            using var pk = new MsgPackWriter();
             pk.WriteArrayHeader(2);
             pk.WriteInt(entityId);
             int n = entities == null ? 0 : Math.Min(count, entities.Count);
@@ -201,7 +201,7 @@ namespace JoyGame.Net
         public static byte[] PackS2CLoading(int conv, int frameId, int worldEid,
                                             IReadOnlyList<Entity> entities, int seed, long randomState)
         {
-            var pk = new MsgPackWriter();
+            using var pk = new MsgPackWriter();
             pk.WriteArrayHeader(2);
             pk.WriteInt(S2CCmdLoading);
             pk.WriteArrayHeader(5);
@@ -213,7 +213,7 @@ namespace JoyGame.Net
             pk.WriteArrayHeader(ec);
             for (int i = 0; i < ec; i++) PackEntity(pk, entities[i]);
             pk.WriteInt(seed);
-            pk.WriteInt(randomState);
+            pk.WriteInt64(randomState);
             return pk.ToArray();
         }
 
@@ -224,7 +224,7 @@ namespace JoyGame.Net
                                             IReadOnlyList<PlayerInput> inputs,
                                             string checksum)
         {
-            var pk = new MsgPackWriter();
+            using var pk = new MsgPackWriter();
             pk.WriteArrayHeader(2);
             pk.WriteInt(S2CCmdCommand);
             pk.WriteArrayHeader(5);

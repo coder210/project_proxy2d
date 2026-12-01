@@ -12,7 +12,7 @@ namespace JoyGame.Runtime
     {
         public Jwindow Window { get; }
         public Jr2d R2d { get; }
-        /// <summary>逻辑分辨率宽高（模板 presentation_set_adaptive：高度固定 640，宽度随窗口比例）。</summary>
+        /// <summary>逻辑分辨率宽高（模板 presentation_set_adaptive：高度固定 320，宽度随窗口比例）。</summary>
         public int Width { get; private set; }
         public int Height { get; private set; }
         public int SmokeFrames { get; }
@@ -28,6 +28,8 @@ namespace JoyGame.Runtime
         public string SelectedNickname { get; set; } = "玩家";
         /// <summary>模板 Context::mode（Loading 在 0.5s 时设置）。</summary>
         public GameModeKind Mode { get; private set; } = GameModeKind.Single;
+        /// <summary>PlayScene 产出的本局结算数据，由 GameResultEvent 消费后清空。</summary>
+        public GameResult LastResult { get; set; }
 
         public int Frame { get; private set; }
         public float Fps { get; private set; }
@@ -52,19 +54,19 @@ namespace JoyGame.Runtime
 
         /// <summary>
         /// 模板 logical_presentation.h::presentation_set_adaptive：
-        /// 高度固定 640，宽度 = 640 * 输出宽/输出高（480~2400 钳制），LETTERBOX。
+        /// 高度固定 320，宽度 = 320 * 输出宽/输出高（240~1200 钳制），LETTERBOX。
         /// 逻辑宽高比等于窗口比例 → 没有黑边（拉伸窗口时每帧重算）。
         /// </summary>
         private void ApplyAdaptivePresentation()
         {
             int ow = Bindings.JoyR2dGetSizeW(R2d);
             int oh = Bindings.JoyR2dGetSizeH(R2d);
-            if (ow <= 0 || oh <= 0) { ow = 960; oh = 640; }
+            if (ow <= 0 || oh <= 0) { ow = 480; oh = 320; }
 
-            const int designH = 640;
+            const int designH = 320;
             int lw = (int)((float)designH * ow / oh + 0.5f);
-            if (lw < 480) lw = 480;
-            if (lw > 2400) lw = 2400;
+            if (lw < 240) lw = 240;
+            if (lw > 1200) lw = 1200;
 
             if (lw != Width || designH != Height)
             {
@@ -80,16 +82,29 @@ namespace JoyGame.Runtime
             Mode = mode;
         }
 
+        /// <summary>
+        /// 场景只登记结算数据 + 事件；宿主统一路由到 GameOverScene（对应模板 push_user_event）。
+        /// </summary>
+        public void PostGameResult(GameResult result)
+        {
+            if (result == null) return;
+            LastResult = result;
+            Scenes.PostUserEvent(PlayScene.GameResultEvent, (int)result.Kind);
+        }
+
         public void Start()
         {
             Assets.Load(R2d);
-            Scenes.Push(new SplashScene(this));
+            // 冒烟夹具：直接进 PlayScene，配合 PROXY2D_FORCE_GAME_RESULT 验证结算链路。
+            if (Environment.GetEnvironmentVariable("PROXY2D_START_PLAY") == "1")
+                Scenes.Push(new PlayScene(this));
+            else
+                Scenes.Push(new SplashScene(this));
         }
 
         /// <summary>
         /// 模板 main.cpp 的用户事件路由（MENU_EVENT / TRANSITION_EVENT / VICTORY_EVENT）。
-        /// 目前只有 Splash / Main 两个场景，所以仅 EXIT 真正生效；
-        /// START / ONLINE / SETTINGS 的目标场景未移植，先记录日志，等后续场景接入。
+        /// VICTORY_EVENT 已泛化为 GameResultEvent，统一路由到 GameOverScene。
         /// </summary>
         private void ProcessUserEvents()
         {
@@ -134,10 +149,23 @@ namespace JoyGame.Runtime
                             break;
                     }
                 }
-                else if (type == PlayScene.VictoryEvent)
+                else if (type == PlayScene.GameResultEvent)
                 {
-                    // 阶段 A 先接通路由；阶段 B 的 VictoryScene 接入后在此切换。
-                    Joy.Host.log("[play scene] victory event code=" + code + " (placeholder)");
+                    GameResult result = LastResult;
+                    if (result == null)
+                    {
+                        result = new GameResult
+                        {
+                            Kind = GameResultKind.Aborted,
+                            LevelId = SelectedLevel,
+                            Mode = Mode,
+                            Reason = "结算数据缺失",
+                        };
+                    }
+                    LastResult = null;
+                    Joy.Host.log("[game over] result event code=" + code +
+                                 " kind=" + result.Kind + " level=" + result.LevelId);
+                    Scenes.RequestTransition(new GameOverScene(this, result));
                 }
             }
         }

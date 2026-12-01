@@ -39,7 +39,7 @@ namespace JoyGame.Runtime
 
         public Font FontSmall { get; private set; }
         public Font FontBig { get; private set; }
-        public Font FontTitle { get; private set; }   // 模板 simhei_font28 = 56px
+        public Font FontTitle { get; private set; }   // 模板 simhei_font28 = 28px
 
         /// <summary>是否成功加载到含中文字形的字体；界面文案据此选择中文或 ASCII 兜底。</summary>
         public bool HasCjkFont { get; private set; }
@@ -57,11 +57,11 @@ namespace JoyGame.Runtime
             {
                 try
                 {
-                    // 模板 asset_manager.cpp:38-39：font24=48px，font12=28px
-                    Font small = Bindings.FontCreate(path, 28);
+                    // 模板 display_config.h DISPLAY_SCALE=1：small=14px，main=24px，large=28px
+                    Font small = Bindings.FontCreate(path, 14);
                     FontSmall = small;
-                    FontBig = Bindings.FontCreate(path, 48);
-                    FontTitle = Bindings.FontCreate(path, 56);
+                    FontBig = Bindings.FontCreate(path, 24);
+                    FontTitle = Bindings.FontCreate(path, 28);
                     HasCjkFont = true;
                     break;
                 }
