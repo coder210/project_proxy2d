@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Net;
-using System.Net.Sockets;
 using System.Text;
+using Joy.Api;
 
 namespace JoyGame.Runtime
 {
@@ -22,6 +21,10 @@ namespace JoyGame.Runtime
     /// 模板 network/lan_discovery.h 的 C# 移植：
     /// "JOYROOM|版本|游戏端口|人数|上限|地图|房间名" UDP 广播，
     /// 30001 端口监听，按 ip:port 去重，3500ms 未心跳则移除。
+    ///
+    /// 全部走 joy 的 sys_* socket（joy_sys_udp / bind / sendto / recvfrom /
+    /// set_sock_* / closesocket），与模板同一套实现；不依赖 System.Net.Sockets。
+    /// recvfrom 带输出缓冲，IDL thunk 表达不了，经 Joy.Api.SysExt 手写适配调用。
     /// </summary>
     internal sealed class LanDiscovery
     {
@@ -31,12 +34,16 @@ namespace JoyGame.Runtime
         public const int ExpireMs = 3500;
         public const int RoomMaxPlayers = 8;
 
+        /// <summary>JOY_MAX_BUFFER（1024）：joy_sys_recvfrom 的固定收包上限。</summary>
+        private const int RecvBufferSize = 1024;
+
         private static readonly LanDiscovery _instance = new LanDiscovery();
         public static LanDiscovery Get() => _instance;
 
         private readonly List<RoomInfo> _rooms = new List<RoomInfo>();
-        private UdpClient _listen;
-        private UdpClient _beacon;
+        private readonly byte[] _recvBuffer = new byte[RecvBufferSize];
+        private long _listenFd = -1;
+        private long _beaconFd = -1;
         private long _lastBeaconMs;
         private readonly RoomInfo _beaconRoom = new RoomInfo();
 
@@ -50,108 +57,95 @@ namespace JoyGame.Runtime
 
         public bool StartListen()
         {
-            if (_listen != null) return true;
-            try
+            if (_listenFd >= 0) return true;
+            long fd = Bindings.SysUdp();
+            if (fd < 0)
             {
-                _listen = new UdpClient();
-                _listen.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-                _listen.Client.Bind(new IPEndPoint(IPAddress.Any, BeaconPort));
-                _listen.Client.ReceiveTimeout = 1;
-                return true;
-            }
-            catch (Exception ex)
-            {
-                Joy.Host.log("[lobby] listen failed: " + ex.Message);
-                StopListen();
+                Joy.Host.log("[lobby] listen failed: joy_sys_udp");
                 return false;
             }
+            Bindings.SysSetSockReuseaddr(fd);
+            if (!Bindings.SysBind(fd, "0.0.0.0", BeaconPort))
+            {
+                Bindings.SysClosesocket(fd);
+                Joy.Host.log("[lobby] listen failed: bind 0.0.0.0:" + BeaconPort);
+                return false;
+            }
+            // 双保险：非阻塞 + 1ms 收超时。某些平台 ioctlsocket(FIONBIO) 失败时
+            // 仍会阻塞，rcvtimeo 保证 recvfrom 一定会很快返回（与模板一致）。
+            Bindings.SysSetSockAccpettimeo(fd, 1);
+            Bindings.SysSetSockRcvtimeo(fd, 1);
+            _listenFd = fd;
+            return true;
         }
 
         public void StopListen()
         {
-            if (_listen == null) return;
-            try { _listen.Close(); } catch (Exception) { }
-            _listen = null;
+            if (_listenFd < 0) return;
+            Bindings.SysClosesocket(_listenFd);
+            _listenFd = -1;
         }
 
         public bool StartBeacon(string name, int gamePort, int mapId, int maxPlayers)
         {
             StopBeacon();
-            try
+            long fd = Bindings.SysUdp();
+            if (fd < 0)
             {
-                _beacon = new UdpClient();
-                _beacon.EnableBroadcast = true;
-                _beaconRoom.Port = gamePort;
-                _beaconRoom.Players = 1;
-                _beaconRoom.MaxPlayers = maxPlayers;
-                _beaconRoom.MapId = mapId;
-                _beaconRoom.Name = name ?? "";
-                _lastBeaconMs = 0;
-                return true;
-            }
-            catch (Exception ex)
-            {
-                Joy.Host.log("[lobby] beacon failed: " + ex.Message);
-                StopBeacon();
+                Joy.Host.log("[lobby] beacon failed: joy_sys_udp");
                 return false;
             }
+            // 非阻塞：广播 sendto 在部分系统/防火墙/无广播路由时会阻塞若干秒，
+            // 放在游戏线程里会周期性卡顿（每秒一次）。
+            Bindings.SysSetSockAccpettimeo(fd, 1);
+            Bindings.SysSetSockBroadcast(fd);
+            _beaconFd = fd;
+            _beaconRoom.Port = gamePort;
+            _beaconRoom.Players = 1;
+            _beaconRoom.MaxPlayers = maxPlayers;
+            _beaconRoom.MapId = mapId;
+            _beaconRoom.Name = name ?? "";
+            _lastBeaconMs = 0;
+            return true;
         }
 
         public void SetBeaconPlayers(int n) => _beaconRoom.Players = n;
 
         public void StopBeacon()
         {
-            if (_beacon == null) return;
-            try { _beacon.Close(); } catch (Exception) { }
-            _beacon = null;
+            if (_beaconFd < 0) return;
+            Bindings.SysClosesocket(_beaconFd);
+            _beaconFd = -1;
         }
 
-        public bool BeaconActive => _beacon != null;
-        public bool Listening => _listen != null;
+        public bool BeaconActive => _beaconFd >= 0;
+        public bool Listening => _listenFd >= 0;
 
         private void Tick()
         {
-            long now = Environment.TickCount64;
+            long now = (long)Bindings.GetTicks();
 
-            if (_beacon != null &&
+            if (_beaconFd >= 0 &&
                 (_lastBeaconMs == 0 || now - _lastBeaconMs >= BeaconIntervalMs))
             {
                 string msg = "JOYROOM|" + BeaconMagic + "|" + _beaconRoom.Port + "|" +
                              _beaconRoom.Players + "|" + _beaconRoom.MaxPlayers + "|" +
                              _beaconRoom.MapId + "|" + _beaconRoom.Name;
-                byte[] data = Encoding.UTF8.GetBytes(msg);
-                try
-                {
-                    _beacon.Send(data, data.Length,
-                        new IPEndPoint(IPAddress.Broadcast, BeaconPort));
-                }
-                catch (Exception ex)
-                {
-                    Joy.Host.log("[lobby] beacon send failed: " + ex.Message);
-                }
+                int len = Encoding.UTF8.GetByteCount(msg);
+                int sent = Bindings.SysSendto(_beaconFd, msg, len, "255.255.255.255", BeaconPort);
+                if (sent < 0) Joy.Host.log("[lobby] beacon send failed");
                 _lastBeaconMs = now;
             }
 
-            if (_listen == null) return;
+            if (_listenFd < 0) return;
+            // 每帧最多处理 32 个包，避免一次涌入大量广播时长时间占用主线程
             for (int guard = 0; guard < 32; guard++)
             {
-                if (_listen.Available <= 0) break;
-                try
-                {
-                    var from = new IPEndPoint(IPAddress.Any, 0);
-                    byte[] data = _listen.Receive(ref from);
-                    string text = Encoding.UTF8.GetString(data).TrimEnd('\0');
-                    Merge(text, from.Address.ToString(), now);
-                }
-                catch (SocketException)
-                {
-                    break;
-                }
-                catch (Exception ex)
-                {
-                    Joy.Host.log("[lobby] recv failed: " + ex.Message);
-                    break;
-                }
+                int n = SysExt.Recvfrom(_listenFd, _recvBuffer, out string ip, out int port);
+                if (n <= 0) break;
+                if (n > RecvBufferSize) n = RecvBufferSize;
+                string text = Encoding.UTF8.GetString(_recvBuffer, 0, n).TrimEnd('\0');
+                Merge(text, ip, now);
             }
 
             for (int i = _rooms.Count - 1; i >= 0; i--)

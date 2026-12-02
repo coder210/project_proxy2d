@@ -12,7 +12,8 @@ namespace JoyGame.Smoke
     ///   1) msgpack 编解码往返；
     ///   2) 协议 C2S / S2C loading / command 的打包解包往返；
     ///   3) 状态指纹与模板公式逐字节一致；
-    ///   4) 真实 WebSocket 回环：客户端连服务端、收 CONNECTED、互发消息。
+    ///   4) 真实 WebSocket 回环：客户端连服务端、收 CONNECTED、互发消息；
+    ///   5) joy sys UDP 回环：bind / sendto / SysExt.Recvfrom（局域网发现用的同一套 API）。
     /// </summary>
     internal static class NetSmokeCheck
     {
@@ -39,9 +40,13 @@ namespace JoyGame.Smoke
                 stage = "loopback";
                 if (!CheckLoopback(out string loopDetail)) { Fail(stage, loopDetail); return; }
 
+                stage = "lan-udp";
+                if (!CheckLanUdp(out string lanDetail)) { Fail(stage, lanDetail); return; }
+
                 Passed = true;
                 Detail = "msgpack=" + mpDetail + " proto=" + protoDetail +
-                         " sum=" + sumDetail + " loopback=" + loopDetail;
+                         " sum=" + sumDetail + " loopback=" + loopDetail +
+                         " lan=" + lanDetail;
                 Joy.Host.log("[net-smoke] PASS " + Detail);
             }
             catch (Exception ex)
@@ -318,6 +323,59 @@ namespace JoyGame.Smoke
                 // 显式销毁后强制终结：若 Destroy 与生成类终结器重复释放，这里会直接崩。
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
+            }
+        }
+
+        // ============================================================
+        // joy sys UDP 回环（局域网房间发现同一条链路）
+        // ============================================================
+        private static bool CheckLanUdp(out string detail)
+        {
+            long listen = -1;
+            long tx = -1;
+            const string text = "JOYROOM|1|7777|1|8|1|smoke";
+            try
+            {
+                int port = 0;
+                for (int p = 32140; p <= 32144 && port == 0; p++)
+                {
+                    listen = Joy.Api.Bindings.SysUdp();
+                    if (listen < 0) { detail = "udp socket failed"; return false; }
+                    Joy.Api.Bindings.SysSetSockReuseaddr(listen);
+                    if (Joy.Api.Bindings.SysBind(listen, "127.0.0.1", p)) port = p;
+                    else { Joy.Api.Bindings.SysClosesocket(listen); listen = -1; }
+                }
+                if (port == 0) { detail = "bind failed"; return false; }
+
+                // 与模板一致：1ms 收超时，保证 recvfrom 不会阻塞主线程。
+                Joy.Api.Bindings.SysSetSockRcvtimeo(listen, 1);
+                Joy.Api.Bindings.SysSetSockAccpettimeo(listen, 1);
+
+                tx = Joy.Api.Bindings.SysUdp();
+                if (tx < 0) { detail = "udp tx socket failed"; return false; }
+
+                int len = System.Text.Encoding.UTF8.GetByteCount(text);
+                int sent = Joy.Api.Bindings.SysSendto(tx, text, len, "127.0.0.1", port);
+                if (sent != len) { detail = "sendto=" + sent; return false; }
+
+                byte[] buf = new byte[1024];
+                long deadline = (long)Joy.Api.Bindings.GetTicks() + 500;
+                while ((long)Joy.Api.Bindings.GetTicks() <= deadline)
+                {
+                    int n = Joy.Api.SysExt.Recvfrom(listen, buf, out string ip, out int fromPort);
+                    if (n <= 0) continue;
+                    string got = System.Text.Encoding.UTF8.GetString(buf, 0, n);
+                    bool ok = got == text && ip == "127.0.0.1" && fromPort > 0;
+                    detail = "port=" + port + " bytes=" + n + " ip=" + ip + " from=" + fromPort;
+                    return ok;
+                }
+                detail = "timeout port=" + port;
+                return false;
+            }
+            finally
+            {
+                if (tx >= 0) Joy.Api.Bindings.SysClosesocket(tx);
+                if (listen >= 0) Joy.Api.Bindings.SysClosesocket(listen);
             }
         }
     }

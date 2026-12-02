@@ -56,6 +56,10 @@ namespace JoyGame
 
         public static void OnInitMono(int width, int height, int smokeFrames)
         {
+            // 网络环境（WinSock）与模板 game.cpp 一致，在 SDL 初始化之前启动；
+            // 之后所有 joy_sys_* socket（含局域网房间发现）都依赖它。
+            Joy.Api.Bindings.SysInitNetenv();
+
             // SDL 子系统必须显式初始化：窗口由托管侧经 Joy.Api.Bindings 创建。
             // SDL_Init 是引用计数的，Android 原生侧若已初始化过也可安全重复调用。
             if (!Joy.Api.Bindings.InitEnv())
@@ -87,6 +91,7 @@ namespace JoyGame
         public static void OnShutdownMono()
         {
             Joy.Host.log("[host] shutdown frames=" + (_app != null ? _app.Frame : 0));
+            Joy.Api.Bindings.SysReleaseNetenv();
         }
     }
 }

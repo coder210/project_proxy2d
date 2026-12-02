@@ -18,6 +18,8 @@ namespace JoyGame.Smoke
         internal static string Detail { get; private set; } = "not-run";
         private static string _vec2Detail = "n/a";
         private static string _r3dDetail = "n/a";
+        private static string _utf8Detail = "n/a";
+        private static string _rayDetail = "n/a";
 
         private static void CreateAndDrop(ulong seed)
         {
@@ -50,6 +52,38 @@ namespace JoyGame.Smoke
                        && System.Math.Abs(vy - 6f) < 0.001f
                        && System.Math.Abs(dot - 11f) < 0.001f;
 
+            // 借用字符串返回（borrowed char*）：thunk 的 JOY_V_STR 必须能拷成托管 string，
+            // 且 public 签名里不能出现 byte* / IntPtr。
+            string err = Joy.Api.Bindings.GetError();
+            bool textOk = err != null;
+
+            // 出参链路：thunk 把 uint64_t* 打包成 bundle 句柄，accessor 读字段后释放。
+            bool outOk = Joy.Api.Bindings.JoyCoreUtilsGetCurrentTime(out ulong nowMs) && nowMs > 0;
+
+            // inout 出参：pos 既是输入也是输出。utf8_next("Aé", 3, pos) 必须能逐字符推进，
+            // 否则 thunk 只会把 pos 当纯输出（永远从 0 开始），迭代语义就坏了。
+            Joy.Api.Bindings.Utf8Decode("A", 1, out int decCode);
+            int n1 = Joy.Api.Bindings.Utf8Next("A\u00e9", 3, 0, out ulong pos1, out int code1);
+            int n2 = Joy.Api.Bindings.Utf8Next("A\u00e9", 3, pos1, out ulong pos2, out int code2);
+            bool utf8Ok = decCode == 65
+                       && n1 == 1 && pos1 == 1 && code1 == 65
+                       && n2 == 1 && pos2 == 3 && code2 == 233;
+            _utf8Detail = pos1 + "," + code1 + " " + pos2 + "," + code2;
+
+            // 结构体按值返回：bundle 里放结构体字段，按叶子读成 out 参数。
+            // 射线 (0,0)→(1,0) 打圆心 (5,0) 半径 1 的圆：命中点 (4,0)、距离 4、法线 (-1,0)。
+            Joy.Api.Bindings.Collision2dGetRayCircle(0f, 0f, 1f, 0f, 5f, 0f, 1f,
+                out bool rayHit, out float rayDist, out float rayPx, out float rayPy,
+                out float rayNx, out float rayNy);
+            bool rayOk = rayHit
+                      && System.Math.Abs(rayDist - 4f) < 0.001f
+                      && System.Math.Abs(rayPx - 4f) < 0.001f
+                      && System.Math.Abs(rayPy) < 0.001f
+                      && System.Math.Abs(rayNx + 1f) < 0.001f
+                      && System.Math.Abs(rayNy) < 0.001f;
+            _rayDetail = "hit=" + rayHit + " d=" + rayDist + " p=" + rayPx + "," + rayPy
+                       + " n=" + rayNx + "," + rayNy;
+
             // r3d L3 手写适配：7 个 internal call 用空句柄跑通（headless 安全，不碰 GPU）
             bool r3dOk = Joy.Api.R3dExt.SelfTest(out _r3dDetail);
 
@@ -59,7 +93,7 @@ namespace JoyGame.Smoke
             _r3dDetail += " | plus=" + r3dPlusDetail;
             r3dOk = r3dOk && r3dPlusOk;
 
-            return seedOk && hashOk && vec2Ok && r3dOk;
+            return seedOk && hashOk && vec2Ok && textOk && outOk && utf8Ok && rayOk && r3dOk;
         }
 
         /* P4 前置检查：新链路 public 入口不能把 IntPtr / 裸句柄暴露给业务层。 */
@@ -109,7 +143,8 @@ namespace JoyGame.Smoke
                        + " live=" + live0 + "->" + liveAfter + "->" + liveNow
                        + " destroyed=" + (deadNow - dead0)
                        + " real=" + realOk + " opaque=" + opaqueOk
-                       + " vec2=" + _vec2Detail + " r3d=" + _r3dDetail;
+                       + " vec2=" + _vec2Detail + " utf8=" + _utf8Detail
+                       + " ray=" + _rayDetail + " r3d=" + _r3dDetail;
                 Joy.Host.log("[api.cs] " + (Passed ? "PASS " : "FAIL ") + Detail);
             }
             catch (Exception ex)
