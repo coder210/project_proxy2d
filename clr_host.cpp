@@ -6,9 +6,6 @@
 #include "third_party/joy/modules/cs/joy_csharp.h"
 #include "third_party/joy/modules/cs/jprobe.h"   /* Android 启动阶段弹窗诊断；桌面编译为空 */
 
-/* msgpack internal-call bridge; registered in msgpack_bridge.cpp. */
-extern "C" void csopen_proxy2d_msgpack(void);
-
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -260,8 +257,6 @@ bool clr_host_init(int argc, char* argv[])
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[cs] csx_create failed");
         return false;
     }
-    /* Register the protocol bridge before the managed Bootstrap resolves calls. */
-    csopen_proxy2d_msgpack();
     JPROBE("H6 before csx_load_assembly");
     if (!csx_load_assembly(s_csx, s_assembly)) {
         JPROBE("H6-FAIL csx_load_assembly failed");

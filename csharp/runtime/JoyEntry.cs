@@ -28,7 +28,6 @@ namespace JoyGame
 
         public static void BootstrapMono(IntPtr lookupFn)
         {
-            JoyGame.Net.MsgPackNative.Init(lookupFn);
             Joy.NativeFuncs.Initialize(lookupFn);
         }
 

@@ -115,17 +115,17 @@ UI 层：`csharp/layers/MenuLayer.cs`、`PauseMenuLayer.cs`、`GameplayControlsL
 
 | 文件 | 内容 |
 | --- | --- |
-| `MsgPack.cs` | msgpack 编解码转发层：`MsgPackWriter`/`MsgPack.Parse` 走 `Joy.MsgPack::*` internal calls，底层是 `joy_codec_msgpack_*` / msgpack-c；`int` 字段用 `pack_int`，`long` 字段用 `pack_int64`；解析失败返回 null |
+| `MsgPack.cs` | msgpack 编解码层：`MsgPackWriter`/`MsgPack.Parse` 走 IDL 生成的 `Joy.Api.Bindings.JoyCodecMsgpack*`（32 条 codec API 已开放），二进制输入用 `byteArrayIn` 标注，输出经标量 byte accessor 拷贝；`int` 字段用 `pack_int`，`long` 字段用 `pack_int64`；解析失败返回 null |
 | `Protocol.cs` | `protocol.h` 逐条移植：常量、`Entity/PlayerJoin/PlayerLeave/PlayerInput`、`PackC2S/PackWorld/PackS2CLoading/PackS2CCommand`、`UnpackC2S/UnpackWorld/UnpackLoading/UnpackCommand`、`HasDir/InputToDir/AimYawQuantize` |
 | `NetPeer.cs` | `NetServer/NetClient`（`Update/Poll/Send/Broadcast/Offline/Dispose`）、`NetFactory.CreateServer/CreateClient`、`NetEvent/NetEventType/NetServerType/NetClientType` |
 | `StateChecksum.cs` | `ChecksumEntry`、`ChecksumRecord`、`Compute`、`EntriesString`、`ServerInputFingerprint`、`ClientInputFingerprint` |
 | `NetMode.cs` | `NetTransport`、`NetConfig`、`NetModeConfig.ForMode(int)`（照抄模板 `kModeConfigs`，索引与 `GameModeKind` 一致） |
 
-原生侧 `msgpack_bridge.cpp` 注册 `Joy.MsgPack::*` internal calls，`clr_host.cpp` 在 `csx_create()` 成功后、`csx_load_assembly()` 前调用 `csopen_proxy2d_msgpack()`；未改动 joy 子模块或 `D:\github\joy_topdown_template`。新增 C++ 文件后需要重新 configure（CMake GLOB）。
+msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy_codec_msgpack_*` 由 `api/tools/gen_bindings.js` 生成 thunk / vtable / C# 包装；旧的 `msgpack_bridge.cpp` 已删除，`clr_host.cpp` 不再注册 `Joy.MsgPack::*` internal calls。`D:\github\joy_topdown_template` 未改动。
 
 自检：`csharp/smoke/NetSmokeCheck.cs`，覆盖 msgpack 往返、C++ 原生向量与 C# 协议字节一致性、协议三类消息往返、指纹已知向量、真实 WebSocket 回环。
 
-**销毁语义坑（重要）**：joy 的 `joy_net_netserver_create/netclient_create` 返回的句柄由 `joy_obj_register(..., dtor)` 注册，GC 终结时会自动析构。`NetServer/NetClient.Dispose()` 里先 `Bindings.*Destroy` 再 `GC.SuppressFinalize(handle)`，避免 double free。改这块时务必保留这个顺序，并用 `--net-smoke` 验证（自检里会强制 GC）。
+**销毁语义坑（重要）**：joy 的 `create` 系句柄由 `joy_obj_register(..., dtor)` 注册，GC 终结时会自动析构。`NetServer/NetClient.Dispose()` 与 `MsgPackWriter.Dispose()` / `MsgPack.Parse()` 里先 `Bindings.*Destroy` 再 `GC.SuppressFinalize(handle)`，避免 double free。改这块时务必保留这个顺序，并用 `--net-smoke` 验证（自检里会强制 GC）。
 
 ### 2.4 玩法数据
 
