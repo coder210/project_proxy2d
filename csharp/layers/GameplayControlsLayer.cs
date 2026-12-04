@@ -12,10 +12,13 @@ namespace JoyGame.Layers
     /// </summary>
     internal sealed class GameplayControlsLayer
     {
-        private const float StickRadiusDesign = 72f;
+        // 触屏控件尺寸：原来照搬 480x320 设计稿的 72/64 逻辑像素，在按屏幕高度缩放的
+        // 手机上直径占了 45% 屏高（约 9 格地图），显得过大。统一缩到 56（约 35% 屏高），
+        // 攻击键同比缩小，命中半径与显示仍由同一常量推导。
+        private const float StickRadiusDesign = 56f;
         private const float StickMarginDesign = 9.6f;
-        private const float StickBottomDesign = 24f;
-        private const float AttackSizeDesign = 64f;
+        private const float StickBottomDesign = 20f;
+        private const float AttackSizeDesign = 56f;
         private const float AttackRightDesign = 4f;
         private const float AttackBottomDesign = 6f;
         private const float PauseSizeDesign = 32f;

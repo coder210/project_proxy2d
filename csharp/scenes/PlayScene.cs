@@ -42,11 +42,21 @@ namespace JoyGame.Scenes
         private long _moveStep;
         private long _diagonalStep;
 
-        private static readonly long PlayerBoxW = Fixed.FromFloat(0.8f);
-        private static readonly long PlayerBoxH = Fixed.FromFloat(0.8f);
-        private static readonly long PlayerHalfW = Fixed.FromFloat(0.4f);
-        private static readonly long PlayerHalfH = Fixed.FromFloat(0.4f);
+        // 语义：1 格 = 1 米。玩家碰撞盒与"可见本体"都取 0.8 格，共用同一个常量，
+        // 避免以后只改视觉或只改碰撞导致两者错位。
+        private const float PlayerSizeCells = 0.8f;
+        private static readonly long PlayerBoxW = Fixed.FromFloat(PlayerSizeCells);
+        private static readonly long PlayerBoxH = Fixed.FromFloat(PlayerSizeCells);
+        private static readonly long PlayerHalfW = Fixed.FromFloat(PlayerSizeCells * 0.5f);
+        private static readonly long PlayerHalfH = Fixed.FromFloat(PlayerSizeCells * 0.5f);
         private static readonly long CollisionEps = Fixed.FromFloat(0.001f);
+
+        // 玩家贴图是 64x64，不透明本体只有 43x42（约占画布 0.67），四周是透明留白。
+        // 目标：可见本体 = 一格宽度的 80%（0.8 * 16 = 12.8 px），
+        // 所以绘制尺寸要按 "目标占比 / 本体占比" 反推，而不是直接用 0.8 格去画。
+        private const float PlayerBodyRatio = 43.0f / 64.0f;
+        private const float PlayerVisibleCells = PlayerSizeCells;
+        private const float PlayerDrawCells = PlayerVisibleCells / PlayerBodyRatio;   // ≈ 1.19 格
 
         private long PlayerCenterX => Fixed.Add(_playerX, PlayerHalfW);
         private long PlayerCenterY => Fixed.Add(_playerY, PlayerHalfH);
@@ -427,7 +437,7 @@ namespace JoyGame.Scenes
             float playerPx = Fixed.ToFloat(PlayerCenterX) * cell - _camX;
             float playerPy = Fixed.ToFloat(PlayerCenterY) * cell - _camY;
             Painter.Sprite(App, App.Assets.PlayerImage, playerPx, playerPy,
-                           cell * 0.85f, UiPalette.PlayerR, UiPalette.PlayerG, UiPalette.PlayerB);
+                           cell * PlayerDrawCells, UiPalette.PlayerR, UiPalette.PlayerG, UiPalette.PlayerB);
 
             for (int i = 0; i < _aliveEnemies; i++)
             {
