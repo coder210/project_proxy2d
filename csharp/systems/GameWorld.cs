@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Text.Json;
+using Joy.Api;
 using JoyGame.Runtime;
 
 namespace JoyGame.Systems
@@ -11,6 +11,7 @@ namespace JoyGame.Systems
     /// 模板 systems/map_def.h + spawn_def.h 的 C# 移植：
     /// 关卡网格、碰撞层（tilemap 矩形栅格化）、玩家/敌人出生格、
     /// level_enemy_defs / level_enemy_total / map_player_spawn。
+    /// .tmj 解析走 joy 的 tilemap 加载器，本类只把对象层转成字符格网；
     /// 逻辑坐标仍用 fp_t（32 位小数），但单位改成"格"：一格 = One，
     /// 与模板一致（模板 1 格 = 1 米，PIXELS_PER_METER 只影响渲染）。
     /// </summary>
@@ -19,6 +20,9 @@ namespace JoyGame.Systems
         public const int MaxCells = 4096;
         public const int MaxSpawns = 256;
         public const int LevelCount = 8;
+
+        // JTILEMAP_SHAPE_POINT（include/joy/jdefs.h）：Tiled 的 "point" 对象在 joy 里 shape=4。
+        private const int ShapePoint = 4;
 
         public int Width;
         public int Height;
@@ -38,7 +42,22 @@ namespace JoyGame.Systems
             var w = new GameWorld { Level = level };
             string path = AssetPaths.Resolve(
                 Path.Combine("levels", "level" + level.ToString(CultureInfo.InvariantCulture) + ".tmj"));
-            if (!File.Exists(path))
+            // .tmj 的解析交给 joy 的 Tiled JSON 加载器（joy_scene_tilemap_load_file_json），
+            // 本类只负责把对象层栅格化成游戏用的字符格网。
+            Jtilemap tm = null;
+            if (File.Exists(path))
+            {
+                try
+                {
+                    tm = Bindings.JtilemapLoadFileJson(path);
+                }
+                catch (InvalidOperationException)
+                {
+                    tm = null;      // 读不到 / 解析失败：按模板的 missing 分支处理
+                }
+            }
+
+            if (tm == null)
             {
                 // 与模板 map_load_level 的 "missing" 分支一致：空网格、玩家出生 (0.5,0.5)
                 w.Width = 1;
@@ -48,47 +67,57 @@ namespace JoyGame.Systems
                 return w;
             }
 
-            using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path)))
+            try
             {
-                JsonElement root = doc.RootElement;
-                w.Width = root.GetProperty("width").GetInt32();
-                w.Height = root.GetProperty("height").GetInt32();
-                int tileW = root.GetProperty("tilewidth").GetInt32();
-                int tileH = root.GetProperty("tileheight").GetInt32();
+                w.Width = Bindings.JtilemapGetWidth(tm);
+                w.Height = Bindings.JtilemapGetHeight(tm);
+                int tileW = Bindings.JtilemapGetTilewidth(tm);
+                int tileH = Bindings.JtilemapGetTileheight(tm);
                 int total = w.Width * w.Height;
                 for (int i = 0; i < total && i < MaxCells; i++) w.Grid[i] = '.';
 
-                foreach (JsonElement layer in root.GetProperty("layers").EnumerateArray())
-                {
-                    string name = layer.GetProperty("name").GetString() ?? "";
-                    string type = layer.GetProperty("type").GetString() ?? "";
-                    if (type == "objectgroup")
-                    {
-                        if (name == "Collision" || name == "Collsion" || name == "collision")
-                            w.Rasterize(layer, tileW, tileH);
-                        else if (name == "Player" || name == "player" || name == "spawn")
-                            w.ParseSpawns(layer, tileW, tileH, false);
-                        else if (name == "Enemy" || name == "enemy" || name == "Emeny")
-                            w.ParseSpawns(layer, tileW, tileH, true);
-                    }
-                }
+                w.Rasterize(FindObjectLayer(tm, "Collision", "Collsion", "collision"), tileW, tileH);
+                w.ParseSpawns(FindObjectLayer(tm, "Player", "player", "spawn"), tileW, tileH, false);
+                // 本仓库关卡沿用模板的拼写 "Emeny"；把它放第一位，命中即不产生失败日志。
+                w.ParseSpawns(FindObjectLayer(tm, "Emeny", "Enemy", "enemy"), tileW, tileH, true);
             }
+            finally
+            {
+                Bindings.JtilemapDestroy(tm);
+            }
+
             Cache[level] = w;
             return w;
         }
 
-        private void Rasterize(JsonElement layer, int tileW, int tileH)
+        /// <summary>按候选名找对象层。joy 的 find 未命中会抛异常，这里转成 null。</summary>
+        private static JtilemapObjectLayer FindObjectLayer(Jtilemap tm, params string[] names)
         {
-            foreach (JsonElement o in layer.GetProperty("objects").EnumerateArray())
+            foreach (string name in names)
             {
-                float x = o.GetProperty("x").GetSingle();
-                float y = o.GetProperty("y").GetSingle();
-                float ow = o.GetProperty("width").GetSingle();
-                float oh = o.GetProperty("height").GetSingle();
-                int c0 = (int)Math.Floor(x / tileW);
-                int r0 = (int)Math.Floor(y / tileH);
-                int c1 = (int)Math.Ceiling((x + ow) / tileW);
-                int r1 = (int)Math.Ceiling((y + oh) / tileH);
+                try
+                {
+                    return Bindings.JtilemapFindObjectLayer(tm, name);
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            }
+            return null;
+        }
+
+        private void Rasterize(JtilemapObjectLayer layer, int tileW, int tileH)
+        {
+            if (layer == null || tileW <= 0 || tileH <= 0) return;
+            int count = Bindings.JoySceneTilemapObjectLayerGetCount(layer);
+            for (int i = 0; i < count; i++)
+            {
+                var o = Bindings.JoySceneTilemapObjectLayerGet(layer, i);
+                if (!o.Found) continue;
+                int c0 = (int)Math.Floor(o.X / tileW);
+                int r0 = (int)Math.Floor(o.Y / tileH);
+                int c1 = (int)Math.Ceiling((o.X + o.Width) / tileW);
+                int r1 = (int)Math.Ceiling((o.Y + o.Height) / tileH);
                 if (c0 < 0) c0 = 0;
                 if (r0 < 0) r0 = 0;
                 if (c1 > Width) c1 = Width;
@@ -99,16 +128,20 @@ namespace JoyGame.Systems
             }
         }
 
-        private void ParseSpawns(JsonElement layer, int tileW, int tileH, bool enemy)
+        private void ParseSpawns(JtilemapObjectLayer layer, int tileW, int tileH, bool enemy)
         {
-            foreach (JsonElement o in layer.GetProperty("objects").EnumerateArray())
+            if (layer == null || tileW <= 0 || tileH <= 0) return;
+            int count = Bindings.JoySceneTilemapObjectLayerGetCount(layer);
+            for (int i = 0; i < count; i++)
             {
-                float cx = o.GetProperty("x").GetSingle();
-                float cy = o.GetProperty("y").GetSingle();
-                if (!o.TryGetProperty("point", out _))
+                var o = Bindings.JoySceneTilemapObjectLayerGet(layer, i);
+                if (!o.Found) continue;
+                float cx = o.X;
+                float cy = o.Y;
+                if (o.Shape != ShapePoint)      // 非 point 对象：取矩形中心
                 {
-                    cx += o.GetProperty("width").GetSingle() * 0.5f;
-                    cy += o.GetProperty("height").GetSingle() * 0.5f;
+                    cx += o.Width * 0.5f;
+                    cy += o.Height * 0.5f;
                 }
                 int col = (int)Math.Floor(cx / tileW);
                 int row = (int)Math.Floor(cy / tileH);
