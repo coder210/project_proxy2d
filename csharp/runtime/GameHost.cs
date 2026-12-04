@@ -12,7 +12,7 @@ namespace JoyGame.Runtime
     {
         public Jwindow Window { get; }
         public Jr2d R2d { get; }
-        /// <summary>逻辑分辨率宽高（模板 presentation_set_adaptive：高度固定 320，宽度随窗口比例）。</summary>
+        /// <summary>逻辑分辨率宽高（固定 480x320 设计稿；窗口缩放由 SDL letterbox 居中）。</summary>
         public int Width { get; private set; }
         public int Height { get; private set; }
         public int SmokeFrames { get; }
@@ -36,6 +36,7 @@ namespace JoyGame.Runtime
 
         private float _fpsTime;
         private int _fpsFrames;
+        private bool _presentationApplied;
 
         public GameHost(int width, int height, int smokeFrames)
         {
@@ -53,26 +54,23 @@ namespace JoyGame.Runtime
         }
 
         /// <summary>
-        /// 模板 logical_presentation.h::presentation_set_adaptive：
-        /// 高度固定 320，宽度 = 320 * 输出宽/输出高（240~1200 钳制），LETTERBOX。
-        /// 逻辑宽高比等于窗口比例 → 没有黑边（拉伸窗口时每帧重算）。
+        /// 逻辑分辨率固定为 480x320 设计稿：场景/控件的坐标都是按这张稿子写死的，
+        /// 而 joy 控件在创建时就把比例换算成绝对像素并缓存，窗口变化后不会重排。
+        /// 若让逻辑宽度随窗口比例缩小，右侧控件会落到画布外；这里改为固定画布，
+        /// 由 SDL LETTERBOX 居中，缩放窗口只改变留白，不裁切内容。
         /// </summary>
         private void ApplyAdaptivePresentation()
         {
-            int ow = Bindings.JoyR2dGetSizeW(R2d);
-            int oh = Bindings.JoyR2dGetSizeH(R2d);
-            if (ow <= 0 || oh <= 0) { ow = 480; oh = 320; }
-
+            const int designW = 480;
             const int designH = 320;
-            int lw = (int)((float)designH * ow / oh + 0.5f);
-            if (lw < 240) lw = 240;
-            if (lw > 1200) lw = 1200;
-
-            if (lw != Width || designH != Height)
+            // 首帧必须显式切到 LETTERBOX：R2dCreate 用的是默认 STRETCH，
+            // 初始窗口恰好 480x320 时尺寸没变，但仍要设置呈现模式。
+            if (!_presentationApplied || Width != designW || Height != designH)
             {
-                Bindings.R2dSetLogicalPresentationMode(R2d, lw, designH, 2);
-                Width = lw;
+                Bindings.R2dSetLogicalPresentationMode(R2d, designW, designH, 2);
+                Width = designW;
                 Height = designH;
+                _presentationApplied = true;
             }
         }
 

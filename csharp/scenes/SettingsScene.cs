@@ -139,12 +139,13 @@ namespace JoyGame.Scenes
             bool held = input.MouseLeft;
             bool released = !held && _prevMouseLeft;
 
-            HandleIpInput(input, mx, my, click);
-            HandlePortInput(input, mx, my, click);
-            HandleSlider(_bgmSlider, mx, my, click, held, released);
-            HandleSlider(_sfxSlider, mx, my, click, held, released);
+            bool ipConsumed = HandleIpInput(input, mx, my, click);
+            bool uiClick = click && !ipConsumed;
+            HandlePortInput(input, mx, my, uiClick);
+            HandleSlider(_bgmSlider, mx, my, uiClick, held, released);
+            HandleSlider(_sfxSlider, mx, my, uiClick, held, released);
 
-            if (click)
+            if (uiClick)
             {
                 bool fs = Bindings.CheckboxIsPressed(_fullscreenCb, mx, my);
                 bool col = Bindings.CheckboxIsPressed(_collisionCb, mx, my);
@@ -168,30 +169,39 @@ namespace JoyGame.Scenes
             SyncSettings();
         }
 
-        private void HandleIpInput(InputSnapshot input, float mx, float my, bool click)
+        /// <summary>返回本次点击是否被 IP 下拉框消费（选项点击不应穿透到下方控件）。</summary>
+        private bool HandleIpInput(InputSnapshot input, float mx, float my, bool click)
         {
             bool inRect = input.MouseX >= _ipX && input.MouseX <= _ipX + _ipW &&
                           input.MouseY >= _ipY && input.MouseY <= _ipY + _ipH;
-            if (click && inRect)
+            if (click)
             {
-                _ipFocused = true;
                 if (Bindings.ComboboxInputIsOpen(_ipCombo))
                 {
+                    // 先命中下拉项：选项绘制在输入框下方，不能按 inRect 关掉列表。
                     int idx = Bindings.ComboboxInputHitItem(_ipCombo, mx, my);
                     if (idx >= 0 && idx < _ipItemCount)
                     {
                         Bindings.ComboboxInputSetText(_ipCombo, _ipItems[idx]);
                         Bindings.ComboboxInputSetOpen(_ipCombo, false);
+                        _ipFocused = true;
+                        return true;
                     }
+                    // 再点输入框本身表示收起；点其它地方也收起并失焦。
+                    _ipFocused = inRect;
+                    Bindings.ComboboxInputSetOpen(_ipCombo, false);
+                    return inRect;
                 }
-                else Bindings.ComboboxInputSetOpen(_ipCombo, true);
-            }
-            else if (click && !inRect)
-            {
+                if (inRect)
+                {
+                    _ipFocused = true;
+                    Bindings.ComboboxInputSetOpen(_ipCombo, true);
+                    return true;
+                }
                 _ipFocused = false;
-                Bindings.ComboboxInputSetOpen(_ipCombo, false);
+                return false;
             }
-            if (!_ipFocused) return;
+            if (!_ipFocused) return false;
 
             string text = GetText(_ipCombo, true);
             if (input.GetKeyDown(Scancodes.Backspace) && text.Length > 0)
@@ -200,6 +210,7 @@ namespace JoyGame.Scenes
             if (digit >= 0 && text.Length < 15) text += (char)('0' + digit);
             else if (input.GetKeyDown(Scancodes.Period) && text.Length < 15 && !text.Contains(".")) text += ".";
             Bindings.ComboboxInputSetText(_ipCombo, text);
+            return false;
         }
 
         private void HandlePortInput(InputSnapshot input, float mx, float my, bool click)
