@@ -12,9 +12,13 @@ namespace JoyGame.Runtime
     {
         public Jwindow Window { get; }
         public Jr2d R2d { get; }
-        /// <summary>逻辑分辨率宽高（固定 480x320 设计稿；窗口缩放由 SDL letterbox 居中）。</summary>
+        /// <summary>逻辑分辨率。桌面固定 480x320；Android 保持 320 高、按屏幕比例放宽。</summary>
         public int Width { get; private set; }
         public int Height { get; private set; }
+        /// <summary>设计稿宽度：所有场景坐标都按 480 写死。</summary>
+        public const float DesignWidth = 480f;
+        /// <summary>宽屏（手机全屏）下 480 设计稿居中后的左偏移；桌面为 0。</summary>
+        public float UiOffsetX => (Width - DesignWidth) * 0.5f;
         public int SmokeFrames { get; }
 
         public AssetLibrary Assets { get; } = new AssetLibrary();
@@ -54,24 +58,15 @@ namespace JoyGame.Runtime
         }
 
         /// <summary>
-        /// 逻辑分辨率固定为 480x320 设计稿：场景/控件的坐标都是按这张稿子写死的，
-        /// 而 joy 控件在创建时就把比例换算成绝对像素并缓存，窗口变化后不会重排。
-        /// 若让逻辑宽度随窗口比例缩小，右侧控件会落到画布外；这里改为固定画布，
-        /// 由 SDL LETTERBOX 居中，缩放窗口只改变留白，不裁切内容。
+        /// 逻辑分辨率由宿主决定：桌面 480x320（窗口缩放交给 LETTERBOX，窗口变化不重排控件），
+        /// Android 由 C++ 宿主按屏幕比例放宽（如 711x320），铺满屏幕不留黑边。
+        /// 只设置一次：运行期再改会让按旧尺寸缓存的 joy 控件错位。
         /// </summary>
         private void ApplyAdaptivePresentation()
         {
-            const int designW = 480;
-            const int designH = 320;
-            // 首帧必须显式切到 LETTERBOX：R2dCreate 用的是默认 STRETCH，
-            // 初始窗口恰好 480x320 时尺寸没变，但仍要设置呈现模式。
-            if (!_presentationApplied || Width != designW || Height != designH)
-            {
-                Bindings.R2dSetLogicalPresentationMode(R2d, designW, designH, 2);
-                Width = designW;
-                Height = designH;
-                _presentationApplied = true;
-            }
+            if (_presentationApplied) return;
+            Bindings.R2dSetLogicalPresentationMode(R2d, Width, Height, 2);   // 2 = LETTERBOX
+            _presentationApplied = true;
         }
 
         /// <summary>模板 reset_context_for_mode 中的 ctx->mode = mode（本最小宿主暂无网络/ECS 可清）。</summary>

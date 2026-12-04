@@ -130,7 +130,7 @@ namespace JoyGame.Scenes
             _view = Bindings.ScrollviewCreate(App.R2d, 0f, 0f, 1f, 1f);
             if (_view != null)
             {
-                Bindings.ScrollviewSetViewPx(_view, ListX * s, ListY * s, ListW * s, ListH * s);
+                Bindings.ScrollviewSetViewPx(_view, ListX * s + App.UiOffsetX, ListY * s, ListW * s, ListH * s);
                 Bindings.ScrollviewSetContent(_view, ListW * s,
                     (ListY + MetaCount * RowSpacing + 8f) * s);
             }
@@ -138,7 +138,7 @@ namespace JoyGame.Scenes
             for (int i = 0; i < MetaCount; i++)
             {
                 _baseY[i] = ListY + i * RowSpacing;
-                float cxPx = (ListX + ListW * 0.5f) * s;
+                float cxPx = (ListX + ListW * 0.5f) * s + App.UiOffsetX;
                 float cyPx = (_baseY[i] + RowH * 0.5f) * s;
                 _buttons[i] = Bindings.ButtonCreate(App.R2d,
                     cxPx / App.Width, cyPx / App.Height,
@@ -159,7 +159,7 @@ namespace JoyGame.Scenes
                     UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
             }
             {
-                float cxPx = 280f * s;
+                float cxPx = 280f * s + App.UiOffsetX;
                 _back = Bindings.ButtonCreate(App.R2d,
                     cxPx / App.Width, (286f * s) / App.Height,
                     (96f * s) / App.Width, (32f * s) / App.Height);
@@ -184,7 +184,7 @@ namespace JoyGame.Scenes
             float off = Bindings.ScrollviewGetOffsetY(_view);
             for (int i = 0; i < MetaCount; i++)
                 if (_buttons[i] != null)
-                    Bindings.ButtonSetPosition(_buttons[i], ListX * Scale, _baseY[i] * Scale + off);
+                    Bindings.ButtonSetPosition(_buttons[i], ListX * Scale + App.UiOffsetX, _baseY[i] * Scale + off);
         }
 
         private void EnsureSelectedVisible()
@@ -373,7 +373,7 @@ namespace JoyGame.Scenes
             bool hov = i == _hovered;
             bool ready = _ready[i];
             float s = Scale;
-            float x = ListX * s;
+            float x = ListX * s + App.UiOffsetX;
             float y = _baseY[i] * s + (_view != null ? Bindings.ScrollviewGetOffsetY(_view) : 0f);
             float w = ListW * s;
             float h = RowH * s;
@@ -416,7 +416,7 @@ namespace JoyGame.Scenes
             bool valid = index >= 0 && index < MetaCount;
             bool ready = valid && _ready[index];
             float s = Scale;
-            float px = PanelX * s;
+            float px = PanelX * s + App.UiOffsetX;
             float py = PanelY * s;
             float pw = App.Width - px - 16f * s;
             if (pw < PanelW * s) pw = PanelW * s;
@@ -429,7 +429,7 @@ namespace JoyGame.Scenes
             Painter.Stroke(App, px, py, pw, ph,
                            UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 120);
 
-            float vx = PreviewX * s;
+            float vx = PreviewX * s + App.UiOffsetX;
             float vy = PreviewY * s;
             float vw = px + pw - 16f * s - vx;
             if (vw < PreviewW * s) vw = PreviewW * s;
@@ -451,14 +451,14 @@ namespace JoyGame.Scenes
             }
             if (!valid) return;
 
-            DrawText(App.Assets.FontBig, MetaNames[index], (PanelX + 16f) * s, 200f * s,
+            DrawText(App.Assets.FontBig, MetaNames[index], (PanelX + 16f) * s + App.UiOffsetX, 200f * s,
                      ready ? UiPalette.InkR : UiPalette.MutedTextR,
                      ready ? UiPalette.InkG : UiPalette.MutedTextG,
                      ready ? UiPalette.InkB : UiPalette.MutedTextB);
-            DrawText(App.Assets.FontSmall, MetaDescs[index], (PanelX + 16f) * s, 224f * s,
+            DrawText(App.Assets.FontSmall, MetaDescs[index], (PanelX + 16f) * s + App.UiOffsetX, 224f * s,
                      ready ? UiPalette.TextR : 168, ready ? UiPalette.TextG : 168, ready ? UiPalette.TextB : 174);
 
-            float metaX = (PanelX + 16f) * s;
+            float metaX = (PanelX + 16f) * s + App.UiOffsetX;
             if (ready)
             {
                 DrawDifficulty(index, metaX, 240f * s);

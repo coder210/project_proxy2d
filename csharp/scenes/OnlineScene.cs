@@ -1,5 +1,4 @@
 using System;
-using System.Text;
 using Joy.Api;
 using JoyGame.Config;
 using JoyGame.Runtime;
@@ -80,7 +79,7 @@ namespace JoyGame.Scenes
         private void Layout()
         {
             float s = Scale;
-            _listX = ListX * s;
+            _listX = ListX * s + App.UiOffsetX;
             _listY = ListY * s;
             _listW = ListW * s;
             _listH = ListH * s;
@@ -116,12 +115,12 @@ namespace JoyGame.Scenes
             Bindings.ButtonSetTextOffset(_directOpen, 0, 2f * s);
 
             _ipInput = Bindings.InputboxCreate(App.R2d,
-                (DlgIpX * s) / lw, (DlgIpY * s) / lh,
+                (DlgIpX * s + App.UiOffsetX) / lw, (DlgIpY * s) / lh,
                 (DlgIpW * s) / lw, (DlgRowH * s) / lh, f12);
             Bindings.InputboxSetText(_ipInput, App.Settings.ServerIp);
 
             _portInput = Bindings.InputboxCreate(App.R2d,
-                (DlgPortX * s) / lw, (DlgPortY * s) / lh,
+                (DlgPortX * s + App.UiOffsetX) / lw, (DlgPortY * s) / lh,
                 (DlgPortW * s) / lw, (DlgRowH * s) / lh, f12);
             Bindings.InputboxSetText(_portInput,
                 App.Settings.ServerPort.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -134,7 +133,7 @@ namespace JoyGame.Scenes
         private Button MakeBottomButton(string label, int index, Font font,
             float s, float lw, float lh)
         {
-            float cx = BtnStart + (BtnW + BtnGap) * index + BtnW * 0.5f;
+            float cx = BtnStart + (BtnW + BtnGap) * index + BtnW * 0.5f + App.UiOffsetX;
             float cy = BtnY + BtnH * 0.5f;
             Button b = Bindings.ButtonCreate(App.R2d,
                 (cx * s) / lw, (cy * s) / lh, (BtnW * s) / lw, (BtnH * s) / lh);
@@ -149,7 +148,7 @@ namespace JoyGame.Scenes
             float s, float lw, float lh)
         {
             Button b = Bindings.ButtonCreate(App.R2d,
-                (designX * s) / lw, (DlgBtnY * s) / lh,
+                (designX * s + App.UiOffsetX) / lw, (DlgBtnY * s) / lh,
                 (DlgBtnW * s) / lw, (DlgBtnH * s) / lh);
             Painter.ApplyPaperButton(b);
             Bindings.ButtonSetTextx(b, font, label,
@@ -174,18 +173,38 @@ namespace JoyGame.Scenes
         private void HandleTyping()
         {
             InputSnapshot input = App.Input;
+            string typed = input.TakeTypedText();
             if (_ipFocused && _ipInput != null)
             {
-                if (input.GetKeyDown(Scancodes.Backspace)) Bindings.InputboxBackspace(_ipInput);
-                int digit = DigitOf(input);
-                if (digit >= 0) Insert(_ipInput, ((char)('0' + digit)).ToString());
-                else if (input.GetKeyDown(Scancodes.Period)) Insert(_ipInput, ".");
+                if (input.GetKeyWasPressed(Scancodes.Backspace)) Bindings.InputboxBackspace(_ipInput);
+                if (typed.Length > 0)
+                {
+                    for (int i = 0; i < typed.Length; i++)
+                    {
+                        char ch = typed[i];
+                        if ((ch >= '0' && ch <= '9') || ch == '.') Insert(_ipInput, ch.ToString());
+                    }
+                }
+                else
+                {
+                    int digit = DigitOf(input);
+                    if (digit >= 0) Insert(_ipInput, ((char)('0' + digit)).ToString());
+                    else if (input.GetKeyWasPressed(Scancodes.Period)) Insert(_ipInput, ".");
+                }
             }
             if (_portFocused && _portInput != null)
             {
-                if (input.GetKeyDown(Scancodes.Backspace)) Bindings.InputboxBackspace(_portInput);
-                int digit = DigitOf(input);
-                if (digit >= 0) Insert(_portInput, ((char)('0' + digit)).ToString());
+                if (input.GetKeyWasPressed(Scancodes.Backspace)) Bindings.InputboxBackspace(_portInput);
+                if (typed.Length > 0)
+                {
+                    for (int i = 0; i < typed.Length; i++)
+                        if (typed[i] >= '0' && typed[i] <= '9') Insert(_portInput, typed[i].ToString());
+                }
+                else
+                {
+                    int digit = DigitOf(input);
+                    if (digit >= 0) Insert(_portInput, ((char)('0' + digit)).ToString());
+                }
             }
         }
 
@@ -197,7 +216,7 @@ namespace JoyGame.Scenes
         private static int DigitOf(InputSnapshot input)
         {
             for (int d = 0; d <= 9; d++)
-                if (input.GetKeyDown(30 + d)) return d;
+                if (input.GetKeyWasPressed(30 + d)) return d;
             return -1;
         }
 
@@ -217,28 +236,36 @@ namespace JoyGame.Scenes
                     {
                         _ipFocused = Bindings.InputboxIsPressed(_ipInput, input.WindowX, input.WindowY);
                         _portFocused = false;
+                        // Blur 只清焦点、不收起键盘：切框时键盘要保持（见 jr2d 的 IME 竞态说明）
+                        if (_portInput != null) Bindings.InputboxBlur(_portInput);
+                        if (_ipFocused) input.ShowSoftKeyboard();
+                        else input.HideSoftKeyboard();
                     }
                     else if (hitPort)
                     {
                         _portFocused = Bindings.InputboxIsPressed(_portInput, input.WindowX, input.WindowY);
                         _ipFocused = false;
+                        if (_ipInput != null) Bindings.InputboxBlur(_ipInput);
+                        if (_portFocused) input.ShowSoftKeyboard();
+                        else input.HideSoftKeyboard();
                     }
                     else
                     {
                         _ipFocused = false;
                         _portFocused = false;
+                        input.HideSoftKeyboard();
                         if (_ipInput != null) Bindings.InputboxDefocus(_ipInput);
                         if (_portInput != null) Bindings.InputboxDefocus(_portInput);
                     }
 
-                    if (Hit(_cancel, input)) { _directOpened = false; return; }
-                    if (Hit(_connect, input)) { DirectConnect(); return; }
+                    if (Hit(_cancel, input)) { CloseDirect(); return; }
+                    if (Hit(_connect, input)) { CloseDirect(); DirectConnect(); return; }
 
                     float s = Scale;
-                    float dx = DlgX * s, dy = DlgY * s;
+                    float dx = DlgX * s + App.UiOffsetX, dy = DlgY * s;
                     if (input.MouseX < dx || input.MouseX > dx + DlgW * s ||
                         input.MouseY < dy || input.MouseY > dy + DlgH * s)
-                        _directOpened = false;
+                        CloseDirect();
                     return;
                 }
                 if (released) ClearPressed();
@@ -308,10 +335,8 @@ namespace JoyGame.Scenes
         private static string GetInputText(Inputbox box)
         {
             if (box == null) return "";
-            int n = Bindings.JoyR2dInputboxGetTextLen(box);
-            var sb = new StringBuilder(n);
-            for (int i = 0; i < n; i++) sb.Append((char)Bindings.JoyR2dInputboxGetTextAt(box, i));
-            return sb.ToString();
+            // 控件内部存的是 UTF-8 字节，按 UTF-8 整体解码（逐字节 (char) 会破坏多字节字符）
+            return Bindings.InputboxGetText(box) ?? "";
         }
 
         private void JoinSelected()
@@ -345,6 +370,15 @@ namespace JoyGame.Scenes
             _directOpened = false;
             Joy.Host.log("[lobby] direct connect " + ip + ":" + port);
             App.Scenes.PostUserEvent(OnlineEvent, OnlineClient);
+        }
+
+        /// <summary>关闭直连对话框：清焦点并收起软键盘（否则键盘会悬在大厅上）。</summary>
+        private void CloseDirect()
+        {
+            _directOpened = false;
+            _ipFocused = false;
+            _portFocused = false;
+            App.Input.HideSoftKeyboard();
         }
 
         public override void Render()
@@ -466,7 +500,7 @@ namespace JoyGame.Scenes
         {
             Painter.Fill(App, 0f, 0f, App.Width, App.Height,
                          UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 120);
-            float dx = DlgX * s, dy = DlgY * s;
+            float dx = DlgX * s + App.UiOffsetX, dy = DlgY * s;
             Painter.Fill(App, dx + 3f * s, dy + 3f * s, DlgW * s, DlgH * s,
                          UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 40);
             Painter.Fill(App, dx, dy, DlgW * s, DlgH * s,
@@ -476,11 +510,11 @@ namespace JoyGame.Scenes
             Painter.DrawGridRect(App, dx, dy, DlgW * s, DlgH * s,
                                  GameConfig.PixelsPerCell * s, 60);
 
-            DrawText(f24, "直连服务器", (DlgX + 16f) * s, (DlgY + 12f) * s,
+            DrawText(f24, "直连服务器", (DlgX + 16f) * s + App.UiOffsetX, (DlgY + 12f) * s,
                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
-            DrawText(f12, "IP 地址", (DlgX + 16f) * s, (DlgY + 48f) * s,
+            DrawText(f12, "IP 地址", (DlgX + 16f) * s + App.UiOffsetX, (DlgY + 48f) * s,
                 UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
-            DrawText(f12, "端口", (DlgX + 16f) * s, (DlgY + 88f) * s,
+            DrawText(f12, "端口", (DlgX + 16f) * s + App.UiOffsetX, (DlgY + 88f) * s,
                 UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
             if (_ipInput != null) Bindings.InputboxDraw(_ipInput);
             if (_portInput != null) Bindings.InputboxDraw(_portInput);
@@ -497,6 +531,7 @@ namespace JoyGame.Scenes
 
         public override void Destroy()
         {
+            App.Input.HideSoftKeyboard();
             LanDiscovery.Get().Stop();
             Free(_create, Bindings.ButtonDestroy);
             Free(_join, Bindings.ButtonDestroy);

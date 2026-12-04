@@ -64,7 +64,7 @@ namespace JoyGame.Scenes
             float s = Scale;
             string retryLabel = _result.Kind == GameResultKind.Defeat ? "重试本关" : "再战一局";
             _retryButton = Bindings.ButtonCreate(App.R2d,
-                (144.0f * s) / App.Width, (288.0f * s) / App.Height,
+                ((144.0f * s) + App.UiOffsetX) / App.Width, (288.0f * s) / App.Height,
                 (160.0f * s) / App.Width, (32.0f * s) / App.Height);
             Painter.ApplyPaperButton(_retryButton);
             Bindings.ButtonSetTextOffset(_retryButton, 0, 2.0f * s);
@@ -72,7 +72,7 @@ namespace JoyGame.Scenes
                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
 
             _menuButton = Bindings.ButtonCreate(App.R2d,
-                (336.0f * s) / App.Width, (288.0f * s) / App.Height,
+                ((336.0f * s) + App.UiOffsetX) / App.Width, (288.0f * s) / App.Height,
                 (160.0f * s) / App.Width, (32.0f * s) / App.Height);
             Painter.ApplyPaperButton(_menuButton);
             Bindings.ButtonSetTextOffset(_menuButton, 0, 2.0f * s);

@@ -56,12 +56,12 @@ namespace JoyGame.Scenes
 
             if (col == 0)
             {
-                x = labelX + pad;
+                x = App.UiOffsetX + labelX + pad;
                 w = labelW - 2.0f * pad;
             }
             else
             {
-                x = fieldX + pad;
+                x = App.UiOffsetX + fieldX + pad;
                 w = fieldW - 2.0f * pad;
             }
             y = 32.0f * s + row * 40.0f * s + pad;
@@ -122,7 +122,7 @@ namespace JoyGame.Scenes
             Bindings.JoyR2dCheckboxSetStateInt(_collisionCb, App.Settings.ShowCollision ? 1 : 0);
 
             _backButton = Bindings.ButtonCreate(App.R2d,
-                (240.0f * Scale) / App.Width, (288.0f * Scale) / App.Height,
+                ((App.Width - 96.0f * Scale) * 0.5f) / App.Width, (288.0f * Scale) / App.Height,
                 (96.0f * Scale) / App.Width, (32.0f * Scale) / App.Height);
             Painter.ApplyPaperButton(_backButton);
             Bindings.ButtonSetTextOffset(_backButton, 0, 2.0f * Scale);
@@ -174,8 +174,19 @@ namespace JoyGame.Scenes
         {
             bool inRect = input.MouseX >= _ipX && input.MouseX <= _ipX + _ipW &&
                           input.MouseY >= _ipY && input.MouseY <= _ipY + _ipH;
+            // 软键盘平台：点右侧箭头才展开候选列表（否则键盘会盖住列表），
+            // 点文字区域直接进入编辑。桌面保持原行为：点一下就展开列表。
+            // 箭头宽度按 joy 的换算：20 * 逻辑宽/480（宽屏下比设计稿更宽）。
+            bool inArrow = input.SoftKeyboard && inRect &&
+                           input.MouseX >= _ipX + _ipW - 20.0f * (App.Width / 480.0f);
             if (click)
             {
+                // 点到 IP 字段就把端口的焦点让出来，否则两个框会同时接收输入。
+                if (inRect && _portFocused)
+                {
+                    Bindings.InputboxBlur(_portInput);
+                    _portFocused = false;
+                }
                 if (Bindings.ComboboxInputIsOpen(_ipCombo))
                 {
                     // 先命中下拉项：选项绘制在输入框下方，不能按 inRect 关掉列表。
@@ -188,27 +199,55 @@ namespace JoyGame.Scenes
                         return true;
                     }
                     // 再点输入框本身表示收起；点其它地方也收起并失焦。
-                    _ipFocused = inRect;
+                    _ipFocused = inRect && !inArrow;
                     Bindings.ComboboxInputSetOpen(_ipCombo, false);
+                    if (_ipFocused) input.ShowSoftKeyboard();
+                    else input.HideSoftKeyboard();
                     return inRect;
+                }
+                if (inArrow)
+                {
+                    // 展开候选：先收键盘，否则列表被输入法挡住。
+                    _ipFocused = false;
+                    input.HideSoftKeyboard();
+                    Bindings.ComboboxInputSetOpen(_ipCombo, true);
+                    return true;
                 }
                 if (inRect)
                 {
                     _ipFocused = true;
-                    Bindings.ComboboxInputSetOpen(_ipCombo, true);
+                    input.ShowSoftKeyboard();
+                    // 桌面没有软键盘，保留"点输入框即展开候选"的旧交互。
+                    if (!input.SoftKeyboard) Bindings.ComboboxInputSetOpen(_ipCombo, true);
                     return true;
                 }
                 _ipFocused = false;
+                input.HideSoftKeyboard();
                 return false;
             }
             if (!_ipFocused) return false;
 
             string text = GetText(_ipCombo, true);
-            if (input.GetKeyDown(Scancodes.Backspace) && text.Length > 0)
+            if (input.GetKeyWasPressed(Scancodes.Backspace) && text.Length > 0)
                 text = text.Substring(0, text.Length - 1);
-            int digit = DigitOf(input);
-            if (digit >= 0 && text.Length < 15) text += (char)('0' + digit);
-            else if (input.GetKeyDown(Scancodes.Period) && text.Length < 15 && !text.Contains(".")) text += ".";
+
+            string typed = input.TakeTypedText();
+            if (typed.Length > 0)
+            {
+                // IME/软键盘提交的文字：只保留数字与第一个小数点。
+                for (int i = 0; i < typed.Length && text.Length < 15; i++)
+                {
+                    char ch = typed[i];
+                    if ((ch >= '0' && ch <= '9') || (ch == '.' && !text.Contains(".")))
+                        text += ch;
+                }
+            }
+            else
+            {
+                int digit = DigitOf(input);
+                if (digit >= 0 && text.Length < 15) text += (char)('0' + digit);
+                else if (input.GetKeyWasPressed(Scancodes.Period) && text.Length < 15 && !text.Contains(".")) text += ".";
+            }
             Bindings.ComboboxInputSetText(_ipCombo, text);
             return false;
         }
@@ -217,17 +256,38 @@ namespace JoyGame.Scenes
         {
             if (click)
             {
-                if (Bindings.InputboxIsPressed(_portInput, mx, my)) _portFocused = true;
-                else { Bindings.InputboxDefocus(_portInput); _portFocused = false; }
+                if (Bindings.InputboxIsPressed(_portInput, mx, my))
+                {
+                    if (!_portFocused) input.ShowSoftKeyboard();
+                    _portFocused = true;
+                }
+                else
+                {
+                    Bindings.InputboxDefocus(_portInput);
+                    if (_portFocused) input.HideSoftKeyboard();
+                    _portFocused = false;
+                }
             }
             if (!_portFocused) return;
 
-            if (input.GetKeyDown(Scancodes.Backspace)) Bindings.InputboxBackspace(_portInput);
-            int digit = DigitOf(input);
-            if (digit >= 0)
+            if (input.GetKeyWasPressed(Scancodes.Backspace)) Bindings.InputboxBackspace(_portInput);
+
+            string typed = input.TakeTypedText();
+            if (typed.Length > 0)
             {
-                string s = ((char)('0' + digit)).ToString();
-                Bindings.InputboxInsert(_portInput, s);
+                StringBuilder digits = new StringBuilder(typed.Length);
+                for (int i = 0; i < typed.Length; i++)
+                    if (typed[i] >= '0' && typed[i] <= '9') digits.Append(typed[i]);
+                if (digits.Length > 0) Bindings.InputboxInsert(_portInput, digits.ToString());
+            }
+            else
+            {
+                int digit = DigitOf(input);
+                if (digit >= 0)
+                {
+                    string s = ((char)('0' + digit)).ToString();
+                    Bindings.InputboxInsert(_portInput, s);
+                }
             }
         }
 
@@ -248,24 +308,19 @@ namespace JoyGame.Scenes
                 Scancodes.Num0, Scancodes.Num1, Scancodes.Num2, Scancodes.Num3, Scancodes.Num4,
                 Scancodes.Num5, Scancodes.Num6, Scancodes.Num7, Scancodes.Num8, Scancodes.Num9,
             };
-            for (int d = 0; d < 10; d++) if (input.GetKeyDown(keys[d])) return d;
+            for (int d = 0; d < 10; d++) if (input.GetKeyWasPressed(keys[d])) return d;
             return -1;
         }
 
+        // 控件内部存的是 UTF-8 字节，必须按 UTF-8 整体解码（逐字节 (char) 会破坏多字节字符）
         private static string GetText(ComboboxInput ci, bool ip)
         {
-            int n = Bindings.JoyR2dComboboxInputGetTextLen(ci);
-            var sb = new StringBuilder(n);
-            for (int i = 0; i < n; i++) sb.Append((char)Bindings.JoyR2dComboboxInputGetTextAt(ci, i));
-            return sb.ToString();
+            return Bindings.ComboboxInputGetText(ci) ?? string.Empty;
         }
 
         private static string GetText(Inputbox ti)
         {
-            int n = Bindings.JoyR2dInputboxGetTextLen(ti);
-            var sb = new StringBuilder(n);
-            for (int i = 0; i < n; i++) sb.Append((char)Bindings.JoyR2dInputboxGetTextAt(ti, i));
-            return sb.ToString();
+            return Bindings.InputboxGetText(ti) ?? string.Empty;
         }
 
         private static int LocalIps(string[] outItems, int max)
@@ -327,8 +382,9 @@ namespace JoyGame.Scenes
                          UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
             Painter.DrawPaperGrid(App, GameConfig.PixelsPerCell * s, 90);
 
-            // 标题：模板 font28 (28px)，位置 216/480, 12/320
-            DrawText(App.Assets.FontTitle, "设置", 216.0f * s, 12.0f * s,
+            // 标题：模板 font28 (28px)，水平居中
+            float titleW = Bindings.JoyR2dTextMeasureW(App.R2d, App.Assets.FontTitle, "设置");
+            DrawText(App.Assets.FontTitle, "设置", (w - titleW) * 0.5f, 12.0f * s,
                      UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
 
             string[] labels = { "服务器IP", "端口", "音乐", "音效" };
@@ -414,6 +470,8 @@ namespace JoyGame.Scenes
 
         public override void Destroy()
         {
+            // 切场景/返回时收起软键盘，避免键盘悬在下一个页面上
+            App.Input.HideSoftKeyboard();
             Free(_ipCombo, Bindings.ComboboxInputDestroy);
             Free(_portInput, Bindings.InputboxDestroy);
             Free(_bgmSlider, Bindings.SliderDestroy);

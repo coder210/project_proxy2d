@@ -81,19 +81,19 @@ namespace JoyGame.Scenes
             _cardView = Bindings.ScrollviewCreate(App.R2d, 0f, 0f, 1f, 1f);
             if (_cardView != null)
             {
-                Bindings.ScrollviewSetViewPx(_cardView, ListX * s, ListY * s, ListW * s, ListH * s);
+                Bindings.ScrollviewSetViewPx(_cardView, ListX * s + App.UiOffsetX, ListY * s, ListW * s, ListH * s);
                 Bindings.ScrollviewSetContent(_cardView, ListW * s,
                     (ListY + n * RowSpacing + 8f) * s);
             }
 
             for (int i = 0; i < n; i++)
             {
-                float cxPx = (ListX + ListW * 0.5f) * s;
+                float cxPx = (ListX + ListW * 0.5f) * s + App.UiOffsetX;
                 float cyPx = (ListY + i * RowSpacing + RowH * 0.5f) * s;
                 _cards[i] = Bindings.ButtonCreate(App.R2d, cxPx / lw, cyPx / lh,
                     (ListW * s) / lw, (RowH * s) / lh);
                 ApplyPaperButton(_cards[i]);
-                _cardX[i] = ListX * s;
+                _cardX[i] = ListX * s + App.UiOffsetX;
                 _cardY[i] = (ListY + i * RowSpacing) * s;
             }
             ApplyCardScroll();
@@ -114,7 +114,7 @@ namespace JoyGame.Scenes
             Bindings.ButtonSetTextx(_confirm, font24, "开始游戏",
                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
 
-            cx = 224f * s;
+            cx = 224f * s + App.UiOffsetX;
             _back = Bindings.ButtonCreate(App.R2d, cx / lw, (286f * s) / lh,
                 (96f * s) / lw, (32f * s) / lh);
             ApplyPaperButton(_back);
@@ -254,35 +254,50 @@ namespace JoyGame.Scenes
             if (down)
             {
                 _nicknameFocused = Bindings.InputboxIsPressed(_nickname, input.WindowX, input.WindowY);
-                if (!_nicknameFocused) Bindings.InputboxDefocus(_nickname);
+                if (_nicknameFocused) input.ShowSoftKeyboard();
+                else
+                {
+                    Bindings.InputboxDefocus(_nickname);
+                    input.HideSoftKeyboard();
+                }
             }
             if (!_nicknameFocused) return;
 
-            if (input.GetKeyDown(Scancodes.Backspace))
+            if (input.GetKeyWasPressed(Scancodes.Backspace))
                 Bindings.InputboxBackspace(_nickname);
+
+            // 软键盘/IME：安卓没有可轮询的字符按键，只能读本帧提交的文字。
+            string typed = input.TakeTypedText();
+            if (typed.Length > 0)
+            {
+                StringBuilder sb = new StringBuilder(typed.Length);
+                for (int i = 0; i < typed.Length; i++)
+                    if (typed[i] >= ' ' && typed[i] != '\x7f') sb.Append(typed[i]);
+                if (sb.Length > 0) Bindings.InputboxInsert(_nickname, sb.ToString());
+                return;
+            }
 
             for (int sc = 4; sc <= 29; sc++)
             {
-                if (!input.GetKeyDown(sc)) continue;
+                if (!input.GetKeyWasPressed(sc)) continue;
                 string s = ((char)('a' + (sc - 4))).ToString();
                 Bindings.InputboxInsert(_nickname, s);
             }
             for (int d = 0; d <= 9; d++)
             {
-                if (!input.GetKeyDown(30 + d)) continue;
+                if (!input.GetKeyWasPressed(30 + d)) continue;
                 string s = ((char)('0' + d)).ToString();
                 Bindings.InputboxInsert(_nickname, s);
             }
-            if (input.GetKeyDown(Scancodes.Space))
+            if (input.GetKeyWasPressed(Scancodes.Space))
                 Bindings.InputboxInsert(_nickname, " ");
         }
 
         private void Confirm()
         {
-            int len = Bindings.JoyR2dInputboxGetTextLen(_nickname);
-            var sb = new StringBuilder(len);
-            for (int i = 0; i < len; i++) sb.Append((char)Bindings.JoyR2dInputboxGetTextAt(_nickname, i));
-            string nick = sb.ToString().TrimStart(' ', '\t');
+            // 输入框里存的是 UTF-8 字节，必须整体按 UTF-8 解码；
+            // 逐字节 (char) 转换会把中文拆成 U+00E7 之类，存回去再编码就成乱码。
+            string nick = (Bindings.InputboxGetText(_nickname) ?? string.Empty).TrimStart(' ', '\t');
             if (nick.Length == 0) nick = "玩家";
             App.SelectedNickname = nick;
             App.SelectedCharId = _selected;
@@ -380,7 +395,7 @@ namespace JoyGame.Scenes
             if (index < 0 || index >= n) return;
             CharacterDef cd = CharacterCatalog.Get(index);
             float s = Scale;
-            float px = PanelX * s;
+            float px = PanelX * s + App.UiOffsetX;
             float py = PanelY * s;
             float pw = App.Width - px - 16f * s;
             if (pw < PanelW * s) pw = PanelW * s;
@@ -393,7 +408,7 @@ namespace JoyGame.Scenes
             Painter.Stroke(App, px, py, pw, ph,
                            UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 120);
 
-            float vx = PreviewX * s;
+            float vx = PreviewX * s + App.UiOffsetX;
             float vy = PreviewY * s;
             float vw = px + pw - 16f * s - vx;
             if (vw < PreviewW * s) vw = PreviewW * s;
@@ -413,22 +428,22 @@ namespace JoyGame.Scenes
             Painter.Fill(App, vx + 16f * s, vy + 16f * s, 8f * s, 8f * s, cr, cg, cb);
             DrawAvatar(cd, vx + vw * 0.5f, vy + vh * 0.5f, 64f);
 
-            DrawText(App.Assets.FontBig, cd.Name, (PanelX + 16f) * s, 200f * s,
+            DrawText(App.Assets.FontBig, cd.Name, (PanelX + 16f) * s + App.UiOffsetX, 200f * s,
                      UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
             DrawText(App.Assets.FontSmall, "血量 " + cd.MaxHp.ToString(CultureInfo.InvariantCulture),
-                     (PanelX + 16f) * s, 224f * s,
+                     (PanelX + 16f) * s + App.UiOffsetX, 224f * s,
                      UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
             DrawText(App.Assets.FontSmall,
                      "移速 " + cd.MoveSpeed.ToString("0.0", CultureInfo.InvariantCulture) + " m/s",
-                     (PanelX + 144f) * s, 224f * s,
+                     (PanelX + 144f) * s + App.UiOffsetX, 224f * s,
                      UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
 
             WeaponDef wd = string.IsNullOrEmpty(cd.Weapon) ? null : WeaponCatalog.FindByName(cd.Weapon);
             DrawText(App.Assets.FontSmall, "武器 " + (wd != null ? wd.Name : "空手"),
-                     (PanelX + 16f) * s, 240f * s,
+                     (PanelX + 16f) * s + App.UiOffsetX, 240f * s,
                      UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
             DrawText(App.Assets.FontSmall, "定位 " + RoleText(cd, wd),
-                     (PanelX + 16f) * s, 256f * s,
+                     (PanelX + 16f) * s + App.UiOffsetX, 256f * s,
                      UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
         }
 
@@ -468,6 +483,7 @@ namespace JoyGame.Scenes
 
         public override void Destroy()
         {
+            App.Input.HideSoftKeyboard();
             Free(_cardView, Bindings.ScrollviewDestroy);
             Free(_nickname, Bindings.InputboxDestroy);
             Free(_confirm, Bindings.ButtonDestroy);

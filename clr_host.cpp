@@ -32,6 +32,24 @@ static const char* s_assembly = "JoyGame.dll";
 static const int APP_W = 480;
 static const int APP_H = 320;
 
+#if defined(JOY_ANDROID)
+/* 安卓是全屏窗口：保持 320 高、按屏幕比例放宽逻辑宽度（20:9 -> 约 711x320），
+ * LETTERBOX 就不会再留左右黑边，虚拟摇杆/攻击键也能贴到真实屏幕边缘。
+ * 桌面仍是 480x320，窗口缩放继续交给 LETTERBOX（避免控件不重排）。 */
+static int android_logical_width()
+{
+    const SDL_DisplayMode* dm = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+    if (!dm || dm->w <= 0 || dm->h <= 0) return APP_W;
+    /* 游戏只跑横屏：不管系统报告的是竖屏还是横屏尺寸，都按长边/短边取比例。 */
+    int dw = dm->w > dm->h ? dm->w : dm->h;
+    int dh = dm->w > dm->h ? dm->h : dm->w;
+    int lw = (int)((double)APP_H * (double)dw / (double)dh + 0.5);
+    if (lw < APP_W) lw = APP_W;
+    if (lw > 1024) lw = 1024;
+    return lw & ~1;   /* 取偶数，缩放时少一点半像素 */
+}
+#endif
+
 static int find_arg(int argc, char* argv[], const char* name)
 {
     for (int i = 1; i < argc; ++i)
@@ -330,6 +348,10 @@ bool clr_host_init(int argc, char* argv[])
 
     {
         int w = APP_W, h = APP_H, smoke = s_smoke_frames;
+#if defined(JOY_ANDROID)
+        w = android_logical_width();
+        SDL_Log("[cs] android logical size: %dx%d", w, h);
+#endif
         void* args[3] = { &w, &h, &smoke };
         SDL_Log("[host] calling C# JoyEntry.OnInit(w=%d,h=%d,smoke=%d)", w, h, smoke);
         JPROBE("H8 before calling C# JoyEntry.OnInit");
@@ -352,6 +374,11 @@ SDL_AppResult clr_host_event(SDL_Event* e)
         break;
     case SDL_EVENT_KEY_UP:
         csx_input_key((int)e->key.scancode, false);
+        break;
+    case SDL_EVENT_TEXT_INPUT:
+        /* 安卓软键盘/IME 只在这里吐文字：字符的合成按键事件是同一批里
+         * down+up，轮询 key_down 看不到，必须单独攒文字给 C# */
+        csx_input_text(e->text.text);
         break;
     case SDL_EVENT_MOUSE_MOTION:
         csx_input_mouse_move(e->motion.x, e->motion.y);
