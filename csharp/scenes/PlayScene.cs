@@ -462,13 +462,13 @@ namespace JoyGame.Scenes
         private int TextWidth(Font font, string text)
         {
             if (font == null || string.IsNullOrEmpty(text)) return 0;
-            return Bindings.JoyR2dTextMeasureW(App.R2d, font, text, Encoding.UTF8.GetByteCount(text));
+            return Bindings.JoyR2dTextMeasureW(App.R2d, font, text);
         }
 
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
         {
             if (font == null || string.IsNullOrEmpty(text)) return;
-            Bindings.JtextPrintx(App.R2d, font, text, Encoding.UTF8.GetByteCount(text),
+            Bindings.JtextPrintx(App.R2d, font, text,
                                  (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 

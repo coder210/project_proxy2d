@@ -111,7 +111,7 @@ namespace JoyGame.Scenes
             _directOpen = Bindings.ButtonCreate(App.R2d, cx / lw, (16f * s) / lh,
                 (DOpenW * s) / lw, (DOpenH * s) / lh);
             Painter.ApplyPaperButton(_directOpen);
-            Bindings.ButtonSetTextx(_directOpen, f12, "直连", 2,
+            Bindings.ButtonSetTextx(_directOpen, f12, "直连",
                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
             Bindings.ButtonSetTextOffset(_directOpen, 0, 2f * s);
 
@@ -139,7 +139,7 @@ namespace JoyGame.Scenes
             Button b = Bindings.ButtonCreate(App.R2d,
                 (cx * s) / lw, (cy * s) / lh, (BtnW * s) / lw, (BtnH * s) / lh);
             Painter.ApplyPaperButton(b);
-            Bindings.ButtonSetTextx(b, font, label, Encoding.UTF8.GetByteCount(label),
+            Bindings.ButtonSetTextx(b, font, label,
                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
             Bindings.ButtonSetTextOffset(b, 0, 2f * s);
             return b;
@@ -152,7 +152,7 @@ namespace JoyGame.Scenes
                 (designX * s) / lw, (DlgBtnY * s) / lh,
                 (DlgBtnW * s) / lw, (DlgBtnH * s) / lh);
             Painter.ApplyPaperButton(b);
-            Bindings.ButtonSetTextx(b, font, label, Encoding.UTF8.GetByteCount(label),
+            Bindings.ButtonSetTextx(b, font, label,
                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
             Bindings.ButtonSetTextOffset(b, 0, 2f * s);
             return b;
@@ -191,7 +191,7 @@ namespace JoyGame.Scenes
 
         private static void Insert(Inputbox box, string s)
         {
-            Bindings.InputboxInsert(box, s, s.Length);
+            Bindings.InputboxInsert(box, s);
         }
 
         private static int DigitOf(InputSnapshot input)
@@ -421,7 +421,7 @@ namespace JoyGame.Scenes
                 DrawText(f12, r.Ip + ":" + r.Port, rx + 8f * s, ry + 24f * s,
                     UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
                 string count = r.Players + "/" + r.MaxPlayers;
-                int cw = Bindings.JoyR2dTextMeasureW(App.R2d, f12, count, Encoding.UTF8.GetByteCount(count));
+                int cw = Bindings.JoyR2dTextMeasureW(App.R2d, f12, count);
                 DrawText(f12, count, rx + _rowW - 10f * s - cw, ry + 8f * s,
                     UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
             }
@@ -491,7 +491,7 @@ namespace JoyGame.Scenes
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
         {
             if (font == null) return;
-            Bindings.JtextPrintx(App.R2d, font, text, Encoding.UTF8.GetByteCount(text),
+            Bindings.JtextPrintx(App.R2d, font, text,
                 (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 

@@ -35,14 +35,13 @@ namespace JoyGame.Net
     }
 
     /// <summary>
-    /// 服务端封装（joy_net_netserver_*）。发送走 NetExt 的字节流桥，
-    /// 因为 IDL 生成的 string 参数会被 UTF-8 重新编码而破坏 msgpack 载荷。
+    /// 服务端封装（joy_net_netserver_*）。收发均走 IDL 生成 API：
+    /// 发送参数用 byteArrayIn 标注，消息拷贝用 byteArrayOut 标注。
     /// </summary>
     public sealed class NetServer : IDisposable
     {
         private Joy.Api.Netserver _handle;
         private Joy.Api.NetMessage _message;
-        private byte[] _buffer = new byte[4096];
         private bool _disposed;
 
         internal NetServer(Joy.Api.Netserver handle)
@@ -85,13 +84,13 @@ namespace JoyGame.Net
         public void Send(int conv, byte[] data)
         {
             if (_handle == null || data == null || data.Length == 0) return;
-            Joy.Api.NetExt.SendServer(_handle, conv, data);
+            Joy.Api.Bindings.NetserverSend(_handle, conv, data);
         }
 
         public void Broadcast(byte[] data)
         {
             if (_handle == null || data == null || data.Length == 0) return;
-            Joy.Api.NetExt.Broadcast(_handle, data);
+            Joy.Api.Bindings.NetserverBroadcast(_handle, data);
         }
 
         public void Offline(int conv)
@@ -104,14 +103,8 @@ namespace JoyGame.Net
         {
             int len = Joy.Api.Bindings.NetmessageGetLen(_message);
             if (len <= 0) return null;
-            if (_buffer.Length < len) _buffer = new byte[len];
-
-            int n = Joy.Api.NetExt.CopyMessageData(_message, _buffer);
-            if (n <= 0) return null;
-            int copy = Math.Min(n, _buffer.Length);
-            var data = new byte[copy];
-            Array.Copy(_buffer, data, copy);
-            return data;
+            var copied = Joy.Api.Bindings.NetmessageCopyData(_message, (ulong)len);
+            return copied.Ret > 0 ? copied.Buf : null;
         }
 
         public void Dispose()
@@ -141,7 +134,6 @@ namespace JoyGame.Net
     {
         private Joy.Api.Netclient _handle;
         private Joy.Api.NetMessage _message;
-        private byte[] _buffer = new byte[4096];
         private bool _disposed;
 
         internal NetClient(Joy.Api.Netclient handle)
@@ -181,21 +173,15 @@ namespace JoyGame.Net
         public int Send(byte[] data)
         {
             if (_handle == null || data == null || data.Length == 0) return -1;
-            return Joy.Api.NetExt.SendClient(_handle, data);
+            return Joy.Api.Bindings.NetclientSend(_handle, data);
         }
 
         private byte[] CopyPayload()
         {
             int len = Joy.Api.Bindings.NetmessageGetLen(_message);
             if (len <= 0) return null;
-            if (_buffer.Length < len) _buffer = new byte[len];
-
-            int n = Joy.Api.NetExt.CopyMessageData(_message, _buffer);
-            if (n <= 0) return null;
-            int copy = Math.Min(n, _buffer.Length);
-            var data = new byte[copy];
-            Array.Copy(_buffer, data, copy);
-            return data;
+            var copied = Joy.Api.Bindings.NetmessageCopyData(_message, (ulong)len);
+            return copied.Ret > 0 ? copied.Buf : null;
         }
 
         public void Dispose()

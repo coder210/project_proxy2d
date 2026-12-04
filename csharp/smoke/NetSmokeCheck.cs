@@ -13,7 +13,7 @@ namespace JoyGame.Smoke
     ///   2) 协议 C2S / S2C loading / command 的打包解包往返；
     ///   3) 状态指纹与模板公式逐字节一致；
     ///   4) 真实 WebSocket 回环：客户端连服务端、收 CONNECTED、互发消息；
-    ///   5) joy sys UDP 回环：bind / sendto / SysExt.Recvfrom（局域网发现用的同一套 API）。
+    ///   5) joy sys UDP 回环：bind / sendto / Bindings.SysRecvfrom（局域网发现用的同一套 API）。
     /// </summary>
     internal static class NetSmokeCheck
     {
@@ -358,15 +358,15 @@ namespace JoyGame.Smoke
                 int sent = Joy.Api.Bindings.SysSendto(tx, text, len, "127.0.0.1", port);
                 if (sent != len) { detail = "sendto=" + sent; return false; }
 
-                byte[] buf = new byte[1024];
                 long deadline = (long)Joy.Api.Bindings.GetTicks() + 500;
                 while ((long)Joy.Api.Bindings.GetTicks() <= deadline)
                 {
-                    int n = Joy.Api.SysExt.Recvfrom(listen, buf, out string ip, out int fromPort);
+                    var recv = Joy.Api.Bindings.SysRecvfrom(listen, 1024, 128);
+                    int n = recv.Ret;
                     if (n <= 0) continue;
-                    string got = System.Text.Encoding.UTF8.GetString(buf, 0, n);
-                    bool ok = got == text && ip == "127.0.0.1" && fromPort > 0;
-                    detail = "port=" + port + " bytes=" + n + " ip=" + ip + " from=" + fromPort;
+                    string got = System.Text.Encoding.UTF8.GetString(recv.Buf, 0, n);
+                    bool ok = got == text && recv.Ip == "127.0.0.1" && recv.Port > 0;
+                    detail = "port=" + port + " bytes=" + n + " ip=" + recv.Ip + " from=" + recv.Port;
                     return ok;
                 }
                 detail = "timeout port=" + port;

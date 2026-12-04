@@ -69,7 +69,6 @@ namespace JoyGame.Scenes
             Painter.ApplyPaperButton(_retryButton);
             Bindings.ButtonSetTextOffset(_retryButton, 0, 2.0f * s);
             Bindings.ButtonSetTextx(_retryButton, App.Assets.FontBig, retryLabel,
-                Encoding.UTF8.GetByteCount(retryLabel),
                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
 
             _menuButton = Bindings.ButtonCreate(App.R2d,
@@ -78,7 +77,6 @@ namespace JoyGame.Scenes
             Painter.ApplyPaperButton(_menuButton);
             Bindings.ButtonSetTextOffset(_menuButton, 0, 2.0f * s);
             Bindings.ButtonSetTextx(_menuButton, App.Assets.FontBig, "回主菜单",
-                Encoding.UTF8.GetByteCount("回主菜单"),
                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
         }
 
@@ -161,10 +159,9 @@ namespace JoyGame.Scenes
         private void DrawCentered(Font font, string text, float y, int r, int g, int b)
         {
             if (font == null || string.IsNullOrEmpty(text)) return;
-            int bytes = Encoding.UTF8.GetByteCount(text);
-            int tw = Bindings.JoyR2dTextMeasureW(App.R2d, font, text, bytes);
-            int th = Bindings.JoyR2dTextMeasureH(App.R2d, font, text, bytes);
-            Bindings.JtextPrintx(App.R2d, font, text, bytes,
+            int tw = Bindings.JoyR2dTextMeasureW(App.R2d, font, text);
+            int th = Bindings.JoyR2dTextMeasureH(App.R2d, font, text);
+            Bindings.JtextPrintx(App.R2d, font, text,
                                  (uint)r, (uint)g, (uint)b, 255u,
                                  (App.Width - tw) * 0.5f, y - th * 0.5f);
         }

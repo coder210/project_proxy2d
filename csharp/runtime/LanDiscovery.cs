@@ -24,7 +24,7 @@ namespace JoyGame.Runtime
     ///
     /// 全部走 joy 的 sys_* socket（joy_sys_udp / bind / sendto / recvfrom /
     /// set_sock_* / closesocket），与模板同一套实现；不依赖 System.Net.Sockets。
-    /// recvfrom 带输出缓冲，IDL thunk 表达不了，经 Joy.Api.SysExt 手写适配调用。
+    /// recvfrom 复用预分配 byte[] 走 SysExt，避免生成 API 每帧新建缓冲。
     /// </summary>
     internal sealed class LanDiscovery
     {
@@ -37,11 +37,12 @@ namespace JoyGame.Runtime
         /// <summary>JOY_MAX_BUFFER（1024）：joy_sys_recvfrom 的固定收包上限。</summary>
         private const int RecvBufferSize = 1024;
 
+        private readonly byte[] _recvBuf = new byte[RecvBufferSize];
+
         private static readonly LanDiscovery _instance = new LanDiscovery();
         public static LanDiscovery Get() => _instance;
 
         private readonly List<RoomInfo> _rooms = new List<RoomInfo>();
-        private readonly byte[] _recvBuffer = new byte[RecvBufferSize];
         private long _listenFd = -1;
         private long _beaconFd = -1;
         private long _lastBeaconMs;
@@ -141,10 +142,10 @@ namespace JoyGame.Runtime
             // 每帧最多处理 32 个包，避免一次涌入大量广播时长时间占用主线程
             for (int guard = 0; guard < 32; guard++)
             {
-                int n = SysExt.Recvfrom(_listenFd, _recvBuffer, out string ip, out int port);
+                int n = SysExt.Recvfrom(_listenFd, _recvBuf, out string ip, out _);
                 if (n <= 0) break;
                 if (n > RecvBufferSize) n = RecvBufferSize;
-                string text = Encoding.UTF8.GetString(_recvBuffer, 0, n).TrimEnd('\0');
+                string text = Encoding.UTF8.GetString(_recvBuf, 0, n).TrimEnd('\0');
                 Merge(text, ip, now);
             }
 

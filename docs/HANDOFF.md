@@ -115,7 +115,7 @@ UI 层：`csharp/layers/MenuLayer.cs`、`PauseMenuLayer.cs`、`GameplayControlsL
 
 | 文件 | 内容 |
 | --- | --- |
-| `MsgPack.cs` | msgpack 编解码层：`MsgPackWriter`/`MsgPack.Parse` 走 IDL 生成的 `Joy.Api.Bindings.JoyCodecMsgpack*`（32 条 codec API 已开放），二进制输入用 `byteArrayIn` 标注，输出经标量 byte accessor 拷贝；`int` 字段用 `pack_int`，`long` 字段用 `pack_int64`；解析失败返回 null |
+| `MsgPack.cs` | msgpack 编解码层：`MsgPackWriter`/`MsgPack.Parse` 走 IDL 生成的 `Joy.Api.Bindings.JoyCodecMsgpack*`（33 条 codec API 已开放），二进制输入用 `byteArrayIn` 标注，输出经标量 byte accessor 拷贝；`int` 字段用 `pack_int`，`long` 字段用 `pack_int64`；解析失败返回 null |
 | `Protocol.cs` | `protocol.h` 逐条移植：常量、`Entity/PlayerJoin/PlayerLeave/PlayerInput`、`PackC2S/PackWorld/PackS2CLoading/PackS2CCommand`、`UnpackC2S/UnpackWorld/UnpackLoading/UnpackCommand`、`HasDir/InputToDir/AimYawQuantize` |
 | `NetPeer.cs` | `NetServer/NetClient`（`Update/Poll/Send/Broadcast/Offline/Dispose`）、`NetFactory.CreateServer/CreateClient`、`NetEvent/NetEventType/NetServerType/NetClientType` |
 | `StateChecksum.cs` | `ChecksumEntry`、`ChecksumRecord`、`Compute`、`EntriesString`、`ServerInputFingerprint`、`ClientInputFingerprint` |

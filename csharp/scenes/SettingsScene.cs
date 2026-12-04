@@ -82,8 +82,7 @@ namespace JoyGame.Scenes
 
             _ipItemCount = LocalIps(_ipItems, _ipItems.Length);
             for (int i = 0; i < _ipItemCount; i++)
-                Bindings.ComboboxInputAddItem(_ipCombo, _ipItems[i],
-                    Encoding.UTF8.GetByteCount(_ipItems[i]));
+                Bindings.ComboboxInputAddItem(_ipCombo, _ipItems[i]);
 
             Cell(1, 1, out float px, out float py, out float pw, out float ph);
             _portInput = Bindings.InputboxCreate(App.R2d,
@@ -127,9 +126,7 @@ namespace JoyGame.Scenes
                 (96.0f * Scale) / App.Width, (32.0f * Scale) / App.Height);
             Painter.ApplyPaperButton(_backButton);
             Bindings.ButtonSetTextOffset(_backButton, 0, 2.0f * Scale);
-            // 模板 strlen("返回") == 6（UTF-8 字节数），不是字符数 2
             Bindings.ButtonSetTextx(_backButton, font24, "返回",
-                Encoding.UTF8.GetByteCount("返回"),
                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
         }
 
@@ -219,7 +216,7 @@ namespace JoyGame.Scenes
             if (digit >= 0)
             {
                 string s = ((char)('0' + digit)).ToString();
-                Bindings.InputboxInsert(_portInput, s, s.Length);
+                Bindings.InputboxInsert(_portInput, s);
             }
         }
 
@@ -329,7 +326,7 @@ namespace JoyGame.Scenes
                 Cell(row, 0, out float lx, out float ly, out float lw, out float lh);
                 DrawText(App.Assets.FontBig, labels[row], lx,
                          ly + (lh - Bindings.JoyR2dTextMeasureH(App.R2d, App.Assets.FontBig,
-                             labels[row], Encoding.UTF8.GetByteCount(labels[row]))) * 0.5f,
+                             labels[row])) * 0.5f,
                          UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
             }
 
@@ -359,9 +356,8 @@ namespace JoyGame.Scenes
         private void DrawPercent(Font font, float value, float rightX, float cy)
         {
             string text = ((int)(value * 100.0f)).ToString(CultureInfo.InvariantCulture) + "%";
-            int textBytes = Encoding.UTF8.GetByteCount(text);
-            int tw = Bindings.JoyR2dTextMeasureW(App.R2d, font, text, textBytes);
-            int th = Bindings.JoyR2dTextMeasureH(App.R2d, font, text, textBytes);
+            int tw = Bindings.JoyR2dTextMeasureW(App.R2d, font, text);
+            int th = Bindings.JoyR2dTextMeasureH(App.R2d, font, text);
             DrawText(font, text, rightX - tw, cy - th * 0.5f,
                      UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
         }
@@ -401,7 +397,7 @@ namespace JoyGame.Scenes
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
         {
             if (font == null) return;
-            Bindings.JtextPrintx(App.R2d, font, text, Encoding.UTF8.GetByteCount(text),
+            Bindings.JtextPrintx(App.R2d, font, text,
                                  (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 

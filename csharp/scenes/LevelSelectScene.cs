@@ -156,7 +156,7 @@ namespace JoyGame.Scenes
                 ApplyPaperButton(_confirm);
                 Bindings.ButtonSetTextOffset(_confirm, 0, 2f);
                 Bindings.ButtonSetTextx(_confirm, App.Assets.FontBig, "开始",
-                    Encoding.UTF8.GetByteCount("开始"), UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
+                    UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
             }
             {
                 float cxPx = 280f * s;
@@ -166,7 +166,7 @@ namespace JoyGame.Scenes
                 ApplyPaperButton(_back);
                 Bindings.ButtonSetTextOffset(_back, 0, 2f);
                 Bindings.ButtonSetTextx(_back, App.Assets.FontBig, "返回",
-                    Encoding.UTF8.GetByteCount("返回"), UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
+                    UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
             }
         }
 
@@ -351,8 +351,7 @@ namespace JoyGame.Scenes
             DrawText(App.Assets.FontBig, "选择关卡", 16f * s, 6f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
 
             string charText = "当前角色：" + CharacterCatalog.Get(App.SelectedCharId).Name;
-            int charW = Bindings.JoyR2dTextMeasureW(App.R2d, App.Assets.FontSmall,
-                charText, Encoding.UTF8.GetByteCount(charText));
+            int charW = Bindings.JoyR2dTextMeasureW(App.R2d, App.Assets.FontSmall, charText);
             DrawText(App.Assets.FontSmall, charText,
                 App.Width - charW - 16f * s, 11f * s,
                 UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
@@ -557,7 +556,7 @@ namespace JoyGame.Scenes
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
         {
             if (font == null) return;
-            Bindings.JtextPrintx(App.R2d, font, text, Encoding.UTF8.GetByteCount(text),
+            Bindings.JtextPrintx(App.R2d, font, text,
                 (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 

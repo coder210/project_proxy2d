@@ -73,10 +73,9 @@ namespace JoyGame.Scenes
             else if (_dotCount == 3) text += "...";
 
             Font font = App.Assets.FontBig;
-            int bytes = Encoding.UTF8.GetByteCount(text);
-            int tw = Bindings.JoyR2dTextMeasureW(App.R2d, font, text, bytes);
-            int th = Bindings.JoyR2dTextMeasureH(App.R2d, font, text, bytes);
-            Bindings.JtextPrintx(App.R2d, font, text, bytes,
+            int tw = Bindings.JoyR2dTextMeasureW(App.R2d, font, text);
+            int th = Bindings.JoyR2dTextMeasureH(App.R2d, font, text);
+            Bindings.JtextPrintx(App.R2d, font, text,
                 UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 255,
                 (w - tw) * 0.5f, h * 0.5f - 12.0f * s);
         }

@@ -112,7 +112,7 @@ namespace JoyGame.Scenes
             ApplyPaperButton(_confirm);
             Bindings.ButtonSetTextOffset(_confirm, 0, 3f * s);
             Bindings.ButtonSetTextx(_confirm, font24, "开始游戏",
-                Encoding.UTF8.GetByteCount("开始游戏"), UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
+                UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
 
             cx = 224f * s;
             _back = Bindings.ButtonCreate(App.R2d, cx / lw, (286f * s) / lh,
@@ -120,7 +120,7 @@ namespace JoyGame.Scenes
             ApplyPaperButton(_back);
             Bindings.ButtonSetTextOffset(_back, 0, 3f * s);
             Bindings.ButtonSetTextx(_back, font24, "返回",
-                Encoding.UTF8.GetByteCount("返回"), UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
+                UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
         }
 
         private static void ApplyPaperButton(Button btn)
@@ -265,16 +265,16 @@ namespace JoyGame.Scenes
             {
                 if (!input.GetKeyDown(sc)) continue;
                 string s = ((char)('a' + (sc - 4))).ToString();
-                Bindings.InputboxInsert(_nickname, s, s.Length);
+                Bindings.InputboxInsert(_nickname, s);
             }
             for (int d = 0; d <= 9; d++)
             {
                 if (!input.GetKeyDown(30 + d)) continue;
                 string s = ((char)('0' + d)).ToString();
-                Bindings.InputboxInsert(_nickname, s, s.Length);
+                Bindings.InputboxInsert(_nickname, s);
             }
             if (input.GetKeyDown(Scancodes.Space))
-                Bindings.InputboxInsert(_nickname, " ", 1);
+                Bindings.InputboxInsert(_nickname, " ");
         }
 
         private void Confirm()
@@ -462,7 +462,7 @@ namespace JoyGame.Scenes
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
         {
             if (font == null) return;
-            Bindings.JtextPrintx(App.R2d, font, text, Encoding.UTF8.GetByteCount(text),
+            Bindings.JtextPrintx(App.R2d, font, text,
                 (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 
