@@ -87,7 +87,7 @@ namespace JoyGame.Scenes
 
         private static bool LevelMapAvailable(int level)
         {
-            return File.Exists(Path.Combine("levels", "level" + level + ".tmj"));
+            return File.Exists(AssetPaths.Resolve(Path.Combine("levels", "level" + level + ".tmj")));
         }
 
         private static int LevelEnemyTotal(int level) => 100;

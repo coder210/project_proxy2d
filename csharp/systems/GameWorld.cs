@@ -36,7 +36,8 @@ namespace JoyGame.Systems
             if (Cache[level] != null) return Cache[level];
 
             var w = new GameWorld { Level = level };
-            string path = Path.Combine("levels", "level" + level.ToString(CultureInfo.InvariantCulture) + ".tmj");
+            string path = AssetPaths.Resolve(
+                Path.Combine("levels", "level" + level.ToString(CultureInfo.InvariantCulture) + ".tmj"));
             if (!File.Exists(path))
             {
                 // 与模板 map_load_level 的 "missing" 分支一致：空网格、玩家出生 (0.5,0.5)

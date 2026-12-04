@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using JoyGame.Runtime;
 
 namespace JoyGame.Config
 {
@@ -33,8 +34,9 @@ namespace JoyGame.Config
             _loaded = true;
             try
             {
-                if (!File.Exists("data/weapons.json")) return;
-                using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText("data/weapons.json")))
+                string path = AssetPaths.Resolve("data/weapons.json");
+                if (!File.Exists(path)) return;
+                using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path)))
                 {
                     JsonElement weapons;
                     if (!doc.RootElement.TryGetProperty("weapons", out weapons)) return;

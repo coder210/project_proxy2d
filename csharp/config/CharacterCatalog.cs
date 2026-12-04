@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using JoyGame.Runtime;
 
 namespace JoyGame.Config
 {
@@ -61,8 +62,9 @@ namespace JoyGame.Config
             AddBuiltinDefault();
             try
             {
-                if (!File.Exists("data/characters.json")) return;
-                using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText("data/characters.json")))
+                string path = AssetPaths.Resolve("data/characters.json");
+                if (!File.Exists(path)) return;
+                using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path)))
                 {
                     var parsed = new List<CharacterDef>();
                     foreach (JsonProperty ch in doc.RootElement.EnumerateObject())

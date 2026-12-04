@@ -13,6 +13,9 @@ namespace JoyGame.Runtime
     {
         public const string FileName = "settings.cfg";
 
+        /// <summary>Android 的可写目录由宿主用 JOY_DATA_DIR 指定（CWD 通常是只读的 /）。</summary>
+        private static string FilePath => AssetPaths.Resolve(FileName);
+
         public string ServerIp = "192.168.2.28";
         public int ServerPort = 30000;
         public float BgmVolume = 0.5f;
@@ -25,7 +28,7 @@ namespace JoyGame.Runtime
         {
             try
             {
-                using (var w = new StreamWriter(FileName, false))
+                using (var w = new StreamWriter(FilePath, false))
                 {
                     w.Write("server_ip=" + ServerIp + "\n");
                     w.Write("server_port=" + ServerPort.ToString(CultureInfo.InvariantCulture) + "\n");
@@ -44,8 +47,8 @@ namespace JoyGame.Runtime
         {
             try
             {
-                if (!File.Exists(FileName)) return;
-                foreach (string raw in File.ReadAllLines(FileName))
+                if (!File.Exists(FilePath)) return;
+                foreach (string raw in File.ReadAllLines(FilePath))
                 {
                     int eq = raw.IndexOf('=');
                     if (eq <= 0) continue;

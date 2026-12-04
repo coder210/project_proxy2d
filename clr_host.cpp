@@ -13,6 +13,7 @@
 #  include <direct.h>
 #else
 #  include <unistd.h>
+#  include <sys/stat.h>   /* mkdir：Android 解包 levels/ data/ 时建目录 */
 #endif
 
 /* ---- C# 宿主状态（与 joy examples/csharp_host 同一套入口契约）---- */
@@ -107,6 +108,18 @@ static const char* const kAndroidClrLibs[] = {
     "System.Memory.dll", "System.Collections.Concurrent.dll",
     "System.Runtime.Serialization.Primitives.dll", "System.ComponentModel.Primitives.dll",
     "System.Runtime.CompilerServices.Unsafe.dll", "System.Console.dll",
+    /* JoyGame 的引用闭包：JSON 关卡/角色数据、设置页 IP 枚举、MD5 校验。
+     * 名单必须与 cmake/JoyBclWhitelist.cmake 的 JOY_BCL_KEEP 一致，
+     * 少一个就在第一次 JIT 到该类型时闪退。 */
+    "System.Text.Json.dll", "System.Text.Encodings.Web.dll",
+    "System.Runtime.Loader.dll",
+    "System.Reflection.Emit.ILGeneration.dll", "System.Reflection.Emit.Lightweight.dll",
+    "System.Numerics.Vectors.dll", "System.Runtime.Intrinsics.dll",
+    "System.Collections.NonGeneric.dll",
+    "System.Diagnostics.Tracing.dll", "System.Diagnostics.DiagnosticSource.dll",
+    "System.Net.Primitives.dll", "System.Net.NameResolution.dll",
+    "System.Security.Cryptography.dll", "System.Formats.Asn1.dll",
+    "System.Runtime.Numerics.dll",
     "Joy.Bindings.dll", "JoyGame.dll", NULL   /* TPA 也需要 JoyGame.dll 本体 */
 };
 
@@ -134,6 +147,25 @@ static bool copy_android_clr_lib(const char* dir, const char* name)
     SDL_free(data);
     return ok;
 }
+
+/* C# 侧（GameWorld / CharacterCatalog / WeaponCatalog / SettingsStore）走 System.IO
+ * 读 levels/*.tmj、data/*.json，而 APK 的 assets 不是文件系统目录，相对路径一定
+ * File.Exists == false（关卡会退化成 1x1 空地图）。这里按原相对路径解到内部存储，
+ * 再通过 JOY_DATA_DIR 把根目录告诉托管侧；桌面不设置该变量，行为保持不变。 */
+static bool copy_android_data_asset(const char* dir, const char* rel)
+{
+    char dst[512];
+    size_t size = 0;
+    void* data = SDL_LoadFile(rel, &size);
+    if (!data) return false;   /* 关卡文件不一定全部存在，缺了按"无地图"处理 */
+    std::snprintf(dst, sizeof(dst), "%s%s", dir, rel);
+    bool ok = SDL_SaveFile(dst, data, size);
+    if (!ok)
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                     "[cs] write %s failed: %s", dst, SDL_GetError());
+    SDL_free(data);
+    return ok;
+}
 #endif
 
 static bool setup_clr_dirs()
@@ -150,6 +182,28 @@ static bool setup_clr_dirs()
             SDL_free(pref);
             return false;
         }
+    }
+
+    /* 关卡与数据文件同样解到内部存储，托管侧用 JOY_DATA_DIR 定位。 */
+    {
+        char sub[512];
+        std::snprintf(sub, sizeof(sub), "%slevels", pref);
+        (void)mkdir(sub, 0755);
+        std::snprintf(sub, sizeof(sub), "%sdata", pref);
+        (void)mkdir(sub, 0755);
+
+        static const char* const kAndroidDataAssets[] = {
+            "levels/level1.tmj", "levels/level2.tmj", "levels/level3.tmj",
+            "levels/level4.tmj", "levels/level5.tmj", "levels/level6.tmj",
+            "levels/level7.tmj", "levels/level8.tmj",
+            "data/characters.json", "data/weapons.json", "data/resources.json",
+            NULL
+        };
+        int extracted = 0;
+        for (int i = 0; kAndroidDataAssets[i]; ++i)
+            if (copy_android_data_asset(pref, kAndroidDataAssets[i])) ++extracted;
+        SDL_Log("[cs] data assets extracted: %d", extracted);
+        setenv("JOY_DATA_DIR", pref, 1);
     }
     /* JOY_CLR_LIB_DIR 由 jcsx.c 的 Android mono embedding 读取，传给
      * mono_set_assemblies_path 定位 BCL/JoyGame.dll/Joy.Bindings.dll。 */
