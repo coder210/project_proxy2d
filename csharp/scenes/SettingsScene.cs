@@ -172,8 +172,7 @@ namespace JoyGame.Scenes
         /// <summary>返回本次点击是否被 IP 下拉框消费（选项点击不应穿透到下方控件）。</summary>
         private bool HandleIpInput(InputSnapshot input, float mx, float my, bool click)
         {
-            bool inRect = input.MouseX >= _ipX && input.MouseX <= _ipX + _ipW &&
-                          input.MouseY >= _ipY && input.MouseY <= _ipY + _ipH;
+            bool inRect = Bindings.Collision2dCheckPointRectangle(input.MouseX, input.MouseY, _ipX, _ipY, _ipW, _ipH);
             // 软键盘平台：点右侧箭头才展开候选列表（否则键盘会盖住列表），
             // 点文字区域直接进入编辑。桌面保持原行为：点一下就展开列表。
             // 箭头宽度按 joy 的换算：20 * 逻辑宽/480（宽屏下比设计稿更宽）。

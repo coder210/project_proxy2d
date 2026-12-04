@@ -1,4 +1,5 @@
 using System;
+using Joy.Api;
 using JoyGame.Net;
 using JoyGame.Runtime;
 
@@ -75,7 +76,7 @@ namespace JoyGame.Layers
             bool justReleased = !pressed && _prevMouseLeft;
 
             // 触屏暂停按钮：命中优先于攻击/摇杆，避免同一次点击既暂停又开火。
-            if (justPressed && InRect(mx, my, PauseX, PauseY, PauseSize, PauseSize))
+            if (justPressed && Bindings.Collision2dCheckPointRectangle(mx, my, PauseX, PauseY, PauseSize, PauseSize))
             {
                 ClearTouchState();
                 _prevMouseLeft = true;
@@ -85,12 +86,12 @@ namespace JoyGame.Layers
 
             if (justPressed)
             {
-                if (InRect(mx, my, AttackX, AttackY, AttackSize, AttackSize))
+                if (Bindings.Collision2dCheckPointRectangle(mx, my, AttackX, AttackY, AttackSize, AttackSize))
                 {
                     _attackHeld = true;
                     _input.SetTouchAttack(true);
                 }
-                else if (InCircle(mx, my, StickX, StickY, StickRadius))
+                else if (Bindings.Collision2dCheckPointCircle(mx, my, StickX, StickY, StickRadius))
                 {
                     _stickDragging = true;
                     UpdateStick(mx, my);
@@ -148,18 +149,6 @@ namespace JoyGame.Layers
             _input.SetStick(dx, dy, len);
         }
 
-        private static bool InRect(float x, float y, float rx, float ry, float w, float h)
-        {
-            return x >= rx && x <= rx + w && y >= ry && y <= ry + h;
-        }
-
-        private static bool InCircle(float x, float y, float cx, float cy, float radius)
-        {
-            float dx = x - cx;
-            float dy = y - cy;
-            return dx * dx + dy * dy <= radius * radius;
-        }
-
         public void Render()
         {
             float s = Scale;
@@ -196,7 +185,7 @@ namespace JoyGame.Layers
             }
             else
             {
-                DrawDisk(cx, cy, r, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 210, 2.5f * s);
+                DrawDisk(cx, cy, r, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 210);
                 DrawRing(cx, cy, r, UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB, 230);
                 DrawRing(cx, cy, r * 0.62f, UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 140);
                 Painter.Line(_app, cx - r * 0.55f, cy, cx + r * 0.55f, cy,
@@ -215,7 +204,7 @@ namespace JoyGame.Layers
             }
             else
             {
-                DrawDisk(nx, ny, nubR, UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 245, 3f * s);
+                DrawDisk(nx, ny, nubR, UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 245);
                 DrawRing(nx, ny, nubR, UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
             }
 
@@ -238,7 +227,7 @@ namespace JoyGame.Layers
                 DrawDisk(ax, ay, ar,
                          attackPressed ? UiPalette.ButtonPressedR : UiPalette.PaperR,
                          attackPressed ? UiPalette.ButtonPressedG : UiPalette.PaperG,
-                         attackPressed ? UiPalette.ButtonPressedB : UiPalette.PaperB, 245, 3f * s);
+                         attackPressed ? UiPalette.ButtonPressedB : UiPalette.PaperB, 245);
                 DrawRing(ax, ay, ar, UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 255);
                 DrawRing(ax, ay, ar - 3f * s,
                          UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB, 170);
@@ -249,7 +238,7 @@ namespace JoyGame.Layers
             float px = PauseX;
             float py = PauseY;
             float ps = PauseSize;
-            bool pauseHover = InRect(_app.Input.MouseX, _app.Input.MouseY, px, py, ps, ps);
+            bool pauseHover = Bindings.Collision2dCheckPointRectangle(_app.Input.MouseX, _app.Input.MouseY, px, py, ps, ps);
             bool pauseDown = pauseHover && _app.Input.MouseLeft;
             Painter.Fill(_app, px, py, ps, ps,
                          pauseDown ? UiPalette.ButtonPressedR : (pauseHover ? UiPalette.ButtonHoverR : UiPalette.CardR),
@@ -262,29 +251,26 @@ namespace JoyGame.Layers
                                r: UiPalette.InkR, g: UiPalette.InkG, b: UiPalette.InkB);
         }
 
+        // 圆的分段数：与原来手画折线一致（32 段），保证替换后外形不变。
+        private const int CircleSegments = 32;
+
         private void DrawDisk(float cx, float cy, float radius,
-                              int r, int g, int b, int a, float step)
+                              int r, int g, int b, int a)
         {
-            if (step <= 0f) step = 3f;
-            for (float rr = radius; rr > 0f; rr -= step)
-                DrawRing(cx, cy, rr, r, g, b, a);
+            SetColor(r, g, b, a);
+            Bindings.ShapeDrawCircle(_app.R2d, "fill", cx, cy, radius, CircleSegments);
         }
 
         private void DrawRing(float cx, float cy, float radius,
                               int r, int g, int b, int a)
         {
-            const int Segments = 32;
-            for (int i = 0; i < Segments; i++)
-            {
-                double a1 = i * 2.0 * Math.PI / Segments;
-                double a2 = (i + 1) * 2.0 * Math.PI / Segments;
-                Painter.Line(_app,
-                             cx + (float)(Math.Cos(a1) * radius),
-                             cy + (float)(Math.Sin(a1) * radius),
-                             cx + (float)(Math.Cos(a2) * radius),
-                             cy + (float)(Math.Sin(a2) * radius),
-                             r, g, b, a);
-            }
+            SetColor(r, g, b, a);
+            Bindings.ShapeDrawCircle(_app.R2d, "line", cx, cy, radius, CircleSegments);
+        }
+
+        private void SetColor(int r, int g, int b, int a)
+        {
+            Bindings.R2dSetColorf(_app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
         }
 
         public void Destroy()

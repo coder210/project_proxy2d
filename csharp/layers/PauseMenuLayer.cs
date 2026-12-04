@@ -28,7 +28,7 @@ namespace JoyGame.Layers
 
             public bool Contains(float x, float y)
             {
-                return x >= X && x <= X + W && y >= Y && y <= Y + H;
+                return Bindings.Collision2dCheckPointRectangle(x, y, X, Y, W, H);
             }
         }
 

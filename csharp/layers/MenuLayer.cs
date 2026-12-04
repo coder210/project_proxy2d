@@ -1,4 +1,5 @@
 using System;
+using Joy.Api;
 using JoyGame.Runtime;
 
 namespace JoyGame.Layers
@@ -51,8 +52,7 @@ namespace JoyGame.Layers
             for (int i = 0; i < Labels.Length; i++)
             {
                 Cell(i, out float x, out float y, out float w, out float h);
-                bool hover = input.MouseX >= x && input.MouseX <= x + w &&
-                             input.MouseY >= y && input.MouseY <= y + h;
+                bool hover = Bindings.Collision2dCheckPointRectangle(input.MouseX, input.MouseY, x, y, w, h);
 
                 if (justPressed && hover)
                 {
@@ -71,8 +71,7 @@ namespace JoyGame.Layers
             {
                 Cell(i, out float x, out float y, out float w, out float h);
 
-                bool hover = _app.Input.MouseX >= x && _app.Input.MouseX <= x + w &&
-                             _app.Input.MouseY >= y && _app.Input.MouseY <= y + h;
+                bool hover = Bindings.Collision2dCheckPointRectangle(_app.Input.MouseX, _app.Input.MouseY, x, y, w, h);
                 bool down = hover && _app.Input.MouseLeft;
 
                 int r = down ? UiPalette.ButtonPressedR : (hover ? UiPalette.ButtonHoverR : UiPalette.CardR);
