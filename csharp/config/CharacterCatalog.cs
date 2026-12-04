@@ -122,11 +122,16 @@ namespace JoyGame.Config
                 Name = "战士",
                 MaxHp = 140,
                 MoveSpeed = 2.4f,
-                SpriteDir = "sprites/characters/green/",
+                SpriteDir = "sprites/characters/survivor_a/",
                 Weapon = "sword",
                 Color = 0xFF4394,
             };
             d.Anims["idle"] = "idle";
+            d.Anims["walk"] = "run";
+            d.Anims["attack"] = "";
+            d.Anims["hit"] = "hit";
+            d.Anims["death"] = "death";
+            d.Anims["knocked"] = "knocked";
             _defs.Add(d);
         }
     }

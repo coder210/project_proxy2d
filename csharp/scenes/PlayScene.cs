@@ -50,6 +50,12 @@ namespace JoyGame.Scenes
         // 语义：1 格 = 1 米。玩家碰撞盒与"可见本体"都取 0.8 格，共用同一个常量，
         // 避免以后只改视觉或只改碰撞导致两者错位。
         private const float PlayerSizeCells = 0.8f;
+
+        // 玩家序列帧动画（模板 passes/draw_player_pass.h 的移植）：纯渲染，不进逻辑/快照。
+        // _faceDir 沿用模板 input_to_dir：0=下 1=左 2=右 3=上；图集朝左，默认朝左。
+        private PlayerAnimator _playerAnim;
+        private int _faceDir = 1;
+        private bool _prevAttack;
         private static readonly long PlayerBoxW = Fixed.FromFloat(PlayerSizeCells);
         private static readonly long PlayerBoxH = Fixed.FromFloat(PlayerSizeCells);
         private static readonly long PlayerHalfW = Fixed.FromFloat(PlayerSizeCells * 0.5f);
@@ -59,6 +65,7 @@ namespace JoyGame.Scenes
         // 玩家贴图是 64x64，不透明本体只有 43x42（约占画布 0.67），四周是透明留白。
         // 目标：可见本体 = 一格宽度的 80%（0.8 * 16 = 12.8 px），
         // 所以绘制尺寸要按 "目标占比 / 本体占比" 反推，而不是直接用 0.8 格去画。
+        // 这段只服务于"没有序列帧素材时"的占位画法（见 DrawMap）。
         private const float PlayerBodyRatio = 43.0f / 64.0f;
         private const float PlayerVisibleCells = PlayerSizeCells;
         private const float PlayerDrawCells = PlayerVisibleCells / PlayerBodyRatio;   // ≈ 1.19 格
@@ -106,6 +113,12 @@ namespace JoyGame.Scenes
 
             CharacterDef def = CharacterCatalog.Get(App.SelectedCharId);
             _playerHp = def.MaxHp > 0 ? def.MaxHp : 1;
+
+            // 玩家动画：模板在渲染阶段按角色 id 建一次定义并缓存；这里每次进关卡建一份，
+            // 角色/素材变了自然重建。纯渲染状态，不参与逻辑与快照。
+            _playerAnim = new PlayerAnimator(App, def);
+            _faceDir = 1;
+            _prevAttack = false;
             _kills = 0;
             _aliveEnemies = _world.EnemyCount;
             _observedResult = GameResultKind.None;
@@ -188,6 +201,8 @@ namespace JoyGame.Scenes
             if (simPaused) _accumulator = 0f;
             else _accumulator += dt;
 
+            if (!simPaused) UpdatePlayerAnimation(dt);
+
             int guard = 0;
             while (_accumulator >= GameConfig.FixedTimestep && guard++ < 8)
             {
@@ -201,6 +216,27 @@ namespace JoyGame.Scenes
             _logicTicks++;
             MovePlayer();
             UpdateResultDetection(GameConfig.FixedTimestep);
+        }
+
+        /// <summary>
+        /// 模板 player_render_pass 里的动画推进：参数只取"是否在移动 / 朝向 / 攻击沿"，
+        /// 用渲染帧 dt 推进（12 FPS 取帧），不写回任何逻辑状态。
+        /// 攻击 trigger 取按键/触屏的按下沿（松开再按才算一次），避免按住时反复重置。
+        /// </summary>
+        private void UpdatePlayerAnimation(float dt)
+        {
+            if (_playerAnim == null) return;
+
+            int mask = _inputState != null ? (_inputState.Mask & Protocol.InputDirMask) : 0;
+            // 只按左右改变朝向；上下沿用上一次朝向，避免上下走时左右抖动（与模板一致）。
+            if ((mask & Protocol.InputRight) != 0) _faceDir = 2;
+            else if ((mask & Protocol.InputLeft) != 0) _faceDir = 1;
+
+            bool attackHeld = _inputState != null && (_inputState.Mask & Protocol.InputAttack) != 0;
+            bool attackTrigger = attackHeld && !_prevAttack;
+            _prevAttack = attackHeld;
+
+            _playerAnim.Update(dt, mask != 0, _faceDir, attackTrigger, false, _playerHp <= 0);
         }
 
         /// <summary>供后续战斗系统扣血；非权威端在帧同步写入 HP 后调用同一路径。</summary>
@@ -410,8 +446,17 @@ namespace JoyGame.Scenes
             // 玩家当前位置 + 敌人出生格（敌人尚无实体玩法，仅作静态示意）
             float playerPx = Fixed.ToFloat(PlayerCenterX) * cell - _camX;
             float playerPy = Fixed.ToFloat(PlayerCenterY) * cell - _camY;
-            Painter.Sprite(App, App.Assets.PlayerImage, playerPx, playerPy,
-                           cell * PlayerDrawCells, UiPalette.PlayerR, UiPalette.PlayerG, UiPalette.PlayerB);
+            if (_playerAnim != null && _playerAnim.Available)
+            {
+                // 模板 draw_player_pass：帧高 = 1 格，绕帧中心绘制，朝右时水平翻转
+                _playerAnim.Draw(playerPx, playerPy, cell);
+            }
+            else
+            {
+                // 序列帧素材缺失时才退回旧的静态色块/整图绘制
+                Painter.Sprite(App, App.Assets.PlayerImage, playerPx, playerPy,
+                               cell * PlayerDrawCells, UiPalette.PlayerR, UiPalette.PlayerG, UiPalette.PlayerB);
+            }
 
             for (int i = 0; i < _aliveEnemies; i++)
             {

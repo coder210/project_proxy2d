@@ -1,11 +1,11 @@
 {
   "warrior": {
     "name": "战士",
-    "sprite_dir": "sprites/characters/green/",
+    "sprite_dir": "sprites/characters/survivor_a/",
     "color": "0x37D98C",
     "weapon": "sword",
     "stats": { "hp": 140, "speed": 2.4 },
-    "anims": { "idle": "idle" }
+    "anims": { "idle": "idle", "walk": "run", "attack": "", "hit": "hit", "death": "death", "knocked": "knocked" }
   },
   "rogue": {
     "name": "盗贼",
