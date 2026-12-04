@@ -215,6 +215,7 @@ static bool setup_clr_dirs()
             "levels/level4.tmj", "levels/level5.tmj", "levels/level6.tmj",
             "levels/level7.tmj", "levels/level8.tmj",
             "data/characters.json", "data/weapons.json", "data/resources.json",
+            "tilesheet.png",
             NULL
         };
         int extracted = 0;

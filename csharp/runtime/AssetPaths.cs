@@ -18,5 +18,13 @@ namespace JoyGame.Runtime
         {
             return Root.Length == 0 ? relative : Path.Combine(Root, relative);
         }
+
+        /// <summary>
+        /// tilemap 渲染器的资源前缀。.tmj 里 tileset 图片写的是 "../tilesheet.png"，
+        /// joy 渲染器会先把路径清洗成 "tilesheet.png" 再直接拼这个前缀（不做分隔符处理）。
+        /// 资源根的相对布局在两端一致：桌面是 exe 同目录、Android 是解包目录，
+        /// 代码里的路径都不带 "assets/" 前缀，因此桌面直接用空串（Root 为空）。
+        /// </summary>
+        public static string TileBase => Root;
     }
 }

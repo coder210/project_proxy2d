@@ -34,6 +34,12 @@ namespace JoyGame.Systems
 
         private static readonly GameWorld[] Cache = new GameWorld[LevelCount + 1];
 
+        /// <summary>joy 解析出的 tilemap：保留给瓦片层渲染用（关卡常驻缓存，不显式 destroy）。</summary>
+        public Jtilemap Tilemap { get; private set; }
+
+        /// <summary>图集文件是否就位。缺图时 joy 会画洋红占位块，这种情况下退回字符格网绘制。</summary>
+        public bool TileArtAvailable { get; private set; }
+
         public static GameWorld Load(int level)
         {
             if (level < 1 || level > LevelCount) level = 1;
@@ -67,24 +73,22 @@ namespace JoyGame.Systems
                 return w;
             }
 
-            try
-            {
-                w.Width = Bindings.JtilemapGetWidth(tm);
-                w.Height = Bindings.JtilemapGetHeight(tm);
-                int tileW = Bindings.JtilemapGetTilewidth(tm);
-                int tileH = Bindings.JtilemapGetTileheight(tm);
-                int total = w.Width * w.Height;
-                for (int i = 0; i < total && i < MaxCells; i++) w.Grid[i] = '.';
+            w.Width = Bindings.JtilemapGetWidth(tm);
+            w.Height = Bindings.JtilemapGetHeight(tm);
+            int tileW = Bindings.JtilemapGetTilewidth(tm);
+            int tileH = Bindings.JtilemapGetTileheight(tm);
+            int total = w.Width * w.Height;
+            for (int i = 0; i < total && i < MaxCells; i++) w.Grid[i] = '.';
 
-                w.Rasterize(FindObjectLayer(tm, "Collision", "Collsion", "collision"), tileW, tileH);
-                w.ParseSpawns(FindObjectLayer(tm, "Player", "player", "spawn"), tileW, tileH, false);
-                // 本仓库关卡沿用模板的拼写 "Emeny"；把它放第一位，命中即不产生失败日志。
-                w.ParseSpawns(FindObjectLayer(tm, "Emeny", "Enemy", "enemy"), tileW, tileH, true);
-            }
-            finally
-            {
-                Bindings.JtilemapDestroy(tm);
-            }
+            w.Rasterize(FindObjectLayer(tm, "Collision", "Collsion", "collision"), tileW, tileH);
+            w.ParseSpawns(FindObjectLayer(tm, "Player", "player", "spawn"), tileW, tileH, false);
+            // 本仓库关卡沿用模板的拼写 "Emeny"；把它放第一位，命中即不产生失败日志。
+            w.ParseSpawns(FindObjectLayer(tm, "Emeny", "Enemy", "enemy"), tileW, tileH, true);
+
+            // 句柄留给渲染器（PlayScene 用 JtilemapRenderLayer 画 Background/Foreground）。
+            w.Tilemap = tm;
+            // 本工程的关卡都引用 ../tilesheet.png（渲染器清洗后是 tilesheet.png）。
+            w.TileArtAvailable = File.Exists(AssetPaths.Resolve("tilesheet.png"));
 
             Cache[level] = w;
             return w;

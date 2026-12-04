@@ -36,6 +36,11 @@ namespace JoyGame.Scenes
         private float _camX;
         private float _camY;
 
+        // joy tilemap 瓦片层渲染器（懒建）：Background 画在角色下、Foreground 画在角色上。
+        private JtilemapRender _tileRender;
+        private bool _tileRenderFailed;
+        private float _elapsedSeconds;   // 传给渲染器，用于动画瓦片取帧
+
         // 定点逻辑坐标：与模板 LogicPositionComponent 一致，存碰撞盒左上角。
         private long _playerX;
         private long _playerY;
@@ -175,6 +180,7 @@ namespace JoyGame.Scenes
 
         public override void Update(float dt)
         {
+            _elapsedSeconds += dt;
             UpdateCamera();
 
             // 模板：仅单机暂停时跳过固定步模拟；联机暂停会让双端帧号发散。
@@ -396,6 +402,64 @@ namespace JoyGame.Scenes
 
             if (_world == null) return;
 
+            // 有图集时由 joy 的 tilemap 渲染器画瓦片层（动画瓦片按 _elapsedSeconds 取帧）；
+            // 缺图时退回“碰撞格涂墨 + 网格线”的占位画法，避免渲染器退化成洋红占位块。
+            bool tiles = DrawTileLayer("Background", cell);
+            if (!tiles) DrawGridPlaceholder(cell);
+
+            // 玩家当前位置 + 敌人出生格（敌人尚无实体玩法，仅作静态示意）
+            float playerPx = Fixed.ToFloat(PlayerCenterX) * cell - _camX;
+            float playerPy = Fixed.ToFloat(PlayerCenterY) * cell - _camY;
+            Painter.Sprite(App, App.Assets.PlayerImage, playerPx, playerPy,
+                           cell * PlayerDrawCells, UiPalette.PlayerR, UiPalette.PlayerG, UiPalette.PlayerB);
+
+            for (int i = 0; i < _aliveEnemies; i++)
+            {
+                int cellIndex = _world.EnemyCells[i];
+                int egx = cellIndex % _world.Width;
+                int egy = cellIndex / _world.Width;
+                float ex = (egx + 0.5f) * cell - _camX;
+                float ey = (egy + 0.5f) * cell - _camY;
+                Painter.Fill(App, ex - cell * 0.18f, ey - cell * 0.18f,
+                             cell * 0.36f, cell * 0.36f,
+                             UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB);
+            }
+
+            // 前景瓦片（树冠、栅栏等遮挡物）画在角色之上
+            if (tiles) DrawTileLayer("Foreground", cell);
+        }
+
+        /// <summary>
+        /// 借 joy 的 tilemap 渲染器画一层瓦片。返回 false 表示这一帧画不了瓦片
+        /// （无图集 / 渲染器建不出来 / 该层不存在），调用方据此退回占位画法。
+        /// </summary>
+        private bool DrawTileLayer(string layerName, float cell)
+        {
+            if (_tileRenderFailed || _world == null || _world.Tilemap == null || !_world.TileArtAvailable)
+                return false;
+
+            if (_tileRender == null)
+            {
+                try
+                {
+                    _tileRender = Bindings.JtilemapRenderCreate(App.R2d, AssetPaths.TileBase, null, null);
+                }
+                catch (InvalidOperationException)
+                {
+                    _tileRenderFailed = true;
+                    return false;
+                }
+            }
+
+            // 每格画布像素随窗口缩放变化，逐帧同步；相机是画布像素偏移。
+            Bindings.JtilemapRenderSetTilePx(_tileRender, cell);
+            return Bindings.JtilemapRenderLayer(_tileRender, _world.Tilemap, layerName,
+                                                _camX, _camY, (uint)(_elapsedSeconds * 1000f));
+        }
+
+        /// <summary>没有瓦片图时的占位画法：碰撞格涂墨 + 淡色网格线。</summary>
+        private void DrawGridPlaceholder(float cell)
+        {
             int gx0 = Math.Max(0, (int)Math.Floor(_camX / cell));
             int gy0 = Math.Max(0, (int)Math.Floor(_camY / cell));
             int gx1 = Math.Min(_world.Width - 1, (int)Math.Ceiling((_camX + App.Width) / cell));
@@ -431,24 +495,6 @@ namespace JoyGame.Scenes
                 Painter.Line(App, Math.Max(0f, -_camX), py,
                              Math.Min(App.Width, mapW - _camX), py,
                              UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 150);
-            }
-
-            // 玩家当前位置 + 敌人出生格（敌人尚无实体玩法，仅作静态示意）
-            float playerPx = Fixed.ToFloat(PlayerCenterX) * cell - _camX;
-            float playerPy = Fixed.ToFloat(PlayerCenterY) * cell - _camY;
-            Painter.Sprite(App, App.Assets.PlayerImage, playerPx, playerPy,
-                           cell * PlayerDrawCells, UiPalette.PlayerR, UiPalette.PlayerG, UiPalette.PlayerB);
-
-            for (int i = 0; i < _aliveEnemies; i++)
-            {
-                int cellIndex = _world.EnemyCells[i];
-                int egx = cellIndex % _world.Width;
-                int egy = cellIndex / _world.Width;
-                float ex = (egx + 0.5f) * cell - _camX;
-                float ey = (egy + 0.5f) * cell - _camY;
-                Painter.Fill(App, ex - cell * 0.18f, ey - cell * 0.18f,
-                             cell * 0.36f, cell * 0.36f,
-                             UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB);
             }
         }
 
