@@ -27,6 +27,38 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      # Maven Central 会按出口 IP 限流：runner 拉 AGP 的 buildscript classpath 时
+      # 大量并发请求直接返回 429（Too Many Requests），配置阶段就失败。
+      # 用 Google 官方托管的 Central 镜像打头，google() 紧跟其后拿 AGP 本体，
+      # 项目自己声明的 mavenCentral() 保留作兜底。
+      - name: Prefer Maven Central mirror (avoid HTTP 429)
+        run: |
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/init.gradle << 'EOF'
+          def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          allprojects {
+              buildscript.repositories {
+                  google()
+                  maven { url centralMirror; name 'centralMirror' }
+              }
+              repositories {
+                  google()
+                  maven { url centralMirror; name 'centralMirror' }
+              }
+          }
+          EOF
+
+      # Gradle 缓存跨运行复用：命中后不再重复下载 AGP/依赖，既快也避开限流。
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('third_party/joy/SDL/android-project/**/*.gradle', 'third_party/joy/SDL/android-project/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Copy build.gradle to SDL project
         run: cp build.gradle third_party/joy/SDL/android-project/app/
 
