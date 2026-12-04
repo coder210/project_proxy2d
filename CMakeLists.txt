@@ -295,13 +295,21 @@ if(JOY_MODULE_CS AND TARGET joy_module_cs AND NOT EMSCRIPTEN)
     set(_cs_proj "${CMAKE_CURRENT_SOURCE_DIR}/csharp/JoyGame.csproj")
     set(_cs_out  "${CMAKE_BINARY_DIR}/csharp")
 
+    # VS 的 MSBuild 跑在 .NET Framework 上，按系统 ANSI 代码页（中文环境为 936）解码
+    # 子进程 stdout；而 dotnet CLI 在 Windows 上输出 UTF-8，于是“正在确定要还原的项目…”
+    # 这类中文在 VS「输出」窗口必然变成乱码（终端里反而正常）。让 dotnet 只说 ASCII
+    # 英文即可根除，且随仓库生效，不依赖本机环境变量。
+    set(_cs_dotnet "${CMAKE_COMMAND}" -E env DOTNET_CLI_UI_LANGUAGE=en dotnet)
+    # 同一个语言设置传给 joy 的 self-contained publish 目标（见 JoySelfContained.cmake）。
+    set(JOY_DOTNET_UI_LANGUAGE "en")
+
     # 干净 checkout 没有 obj/：命令行 MSBuild 不隐式 restore，显式还原并串进依赖链。
     add_custom_target(project_proxy2d_cs_restore
-        COMMAND dotnet restore "${_cs_proj}"
+        COMMAND ${_cs_dotnet} restore "${_cs_proj}"
         COMMENT "dotnet restore csharp (+ Joy.Bindings)"
         VERBATIM)
     add_custom_target(project_proxy2d_cs_managed
-        COMMAND dotnet build "${_cs_proj}" -c $<IF:$<CONFIG:Debug>,Debug,Release> -o "${_cs_out}"
+        COMMAND ${_cs_dotnet} build "${_cs_proj}" -c $<IF:$<CONFIG:Debug>,Debug,Release> -o "${_cs_out}"
         BYPRODUCTS
             "${_cs_out}/JoyGame.dll"
             "${_cs_out}/Joy.Bindings.dll"
