@@ -63,8 +63,14 @@ namespace JoyGame.Game
                                 Fixed.FromFloat(GameConfig.FixedTimestep));
         }
 
-        /// <summary>快照恢复：位置/血量/AI 状态按服务端下发；路径在下一逻辑帧按同一状态重算。</summary>
-        public void RestoreState(long x, long y, int hp, int aiState, int aiTimer, long targetX, long targetY)
+        /// <summary>
+        /// 快照恢复：位置/血量/AI 状态与寻路状态都按服务端下发。
+        /// 路径必须一并恢复，否则客户端会在 loading 后按不同时刻重新寻路，造成永久位置偏移。
+        /// </summary>
+        public void RestoreState(long x, long y, int hp, int aiState, int aiTimer,
+                                 long targetX, long targetY, int attackTimer,
+                                 int targetGx, int targetGy, int pathIndex,
+                                 bool pathDirty, int repathCooldown, int[] path)
         {
             X = x;
             Y = y;
@@ -73,14 +79,17 @@ namespace JoyGame.Game
             if (hp > 0) Hp = hp;
             AiState = aiState;
             AiTimer = aiTimer;
+            AttackTimer = attackTimer;
             TargetX = targetX;
             TargetY = targetY;
-            TargetGx = Fixed.FloorToInt(targetX);
-            TargetGy = Fixed.FloorToInt(targetY);
+            TargetGx = targetGx;
+            TargetGy = targetGy;
+
             Path.Clear();
-            PathIndex = 0;
-            PathDirty = false;
-            RepathCooldown = 0;
+            if (path != null && path.Length > 0) Path.AddRange(path);
+            PathIndex = pathIndex;
+            PathDirty = pathDirty;
+            RepathCooldown = repathCooldown;
         }
 
         public void Tick(BattleWorld world)

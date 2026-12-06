@@ -81,6 +81,14 @@ namespace JoyGame.Net
             public long AiTargetX;
             public long AiTargetY;
             public int AiShootCooldown;
+            // 寻路内部状态：只在 loading 快照里下发，保证客户端从同一帧继续模拟。
+            public int AiAttackTimer;
+            public int TargetGx;
+            public int TargetGy;
+            public int PathIndex;
+            public int PathDirty;
+            public int RepathCooldown;
+            public int[] Path;
         }
 
         // ======================== 辅助函数 ========================
@@ -112,7 +120,8 @@ namespace JoyGame.Net
 
         private static void PackEntity(MsgPackWriter pk, Entity e)
         {
-            pk.WriteArrayHeader(15);
+            int pathLen = e.Path != null ? e.Path.Length : 0;
+            pk.WriteArrayHeader(22);
             pk.WriteInt(e.Id);
             pk.WriteInt(e.Type);
             pk.WriteInt64(e.PositionX);
@@ -128,6 +137,14 @@ namespace JoyGame.Net
             pk.WriteInt64(e.AiTargetX);
             pk.WriteInt64(e.AiTargetY);
             pk.WriteInt(e.AiShootCooldown);
+            pk.WriteInt(e.AiAttackTimer);
+            pk.WriteInt(e.TargetGx);
+            pk.WriteInt(e.TargetGy);
+            pk.WriteInt(e.PathIndex);
+            pk.WriteInt(e.PathDirty);
+            pk.WriteInt(e.RepathCooldown);
+            pk.WriteArrayHeader(pathLen);
+            for (int i = 0; i < pathLen; i++) pk.WriteInt(e.Path[i]);
         }
 
         private static void PackJoin(MsgPackWriter pk, PlayerJoin j)
@@ -280,6 +297,23 @@ namespace JoyGame.Net
             e.AiTargetX = IntAt(o, 12);
             e.AiTargetY = IntAt(o, 13);
             e.AiShootCooldown = (int)IntAt(o, 14);
+            e.AiAttackTimer = (int)IntAt(o, 15);
+            e.TargetGx = (int)IntAt(o, 16);
+            e.TargetGy = (int)IntAt(o, 17);
+            e.PathIndex = (int)IntAt(o, 18);
+            e.PathDirty = (int)IntAt(o, 19);
+            e.RepathCooldown = (int)IntAt(o, 20);
+
+            MsgPackValue pathVal = o.Count > 21 ? o.At(21) : null;
+            if (pathVal != null && pathVal.IsArray && pathVal.Count > 0)
+            {
+                e.Path = new int[pathVal.Count];
+                for (int i = 0; i < pathVal.Count; i++) e.Path[i] = (int)IntAt(pathVal, i);
+            }
+            else
+            {
+                e.Path = null;
+            }
         }
 
         /// <summary>解包 S2C 世界快照: [eid, [entity...]]，返回实体数。</summary>

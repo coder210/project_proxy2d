@@ -142,6 +142,13 @@ namespace JoyGame.Game
                     AiState = e.AiState,
                     AiTargetX = e.TargetX,
                     AiTargetY = e.TargetY,
+                    AiAttackTimer = e.AttackTimer,
+                    TargetGx = e.TargetGx,
+                    TargetGy = e.TargetGy,
+                    PathIndex = e.PathIndex,
+                    PathDirty = e.PathDirty ? 1 : 0,
+                    RepathCooldown = e.RepathCooldown,
+                    Path = e.Path.ToArray(),
                 });
             }
 

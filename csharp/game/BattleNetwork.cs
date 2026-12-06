@@ -180,13 +180,48 @@ namespace JoyGame.Game
             var inputs = new List<Protocol.PlayerInput>(_inputsByConv.Count);
             foreach (Protocol.PlayerInput input in _inputsByConv.Values) inputs.Add(input);
 
-            byte[] data = Protocol.PackS2CCommand(frameId, _pendingJoins, _pendingLeaves, inputs, "");
+            // 模板：打包命令帧时对模拟前的世界状态取指纹，客户端在 ApplyFrame 前比对。
+            string checksum = _server != null
+                ? StateChecksum.Compute(CollectChecksumEntries())
+                : string.Empty;
+            byte[] data = Protocol.PackS2CCommand(frameId, _pendingJoins, _pendingLeaves, inputs, checksum);
             _pendingJoins.Clear();
             _pendingLeaves.Clear();
 
             _commands[frameId] = data;
             if (_commands.Count > MaxHistory) EvictCommands();
             _recvCommands.Enqueue(data);
+        }
+
+        /// <summary>与模板 CollectEntries 一致：玩家/敌人/子弹的 Id + 左上角坐标。</summary>
+        private List<ChecksumEntry> CollectChecksumEntries()
+        {
+            var entries = new List<ChecksumEntry>(
+                _world.Players.Count + _world.Enemies.Count + _world.Bullets.Count);
+            for (int i = 0; i < _world.Players.Count; i++)
+                entries.Add(new ChecksumEntry(_world.Players[i].Id,
+                                              _world.Players[i].X,
+                                              _world.Players[i].Y));
+            for (int i = 0; i < _world.Enemies.Count; i++)
+                entries.Add(new ChecksumEntry(_world.Enemies[i].Id,
+                                              _world.Enemies[i].X,
+                                              _world.Enemies[i].Y));
+            for (int i = 0; i < _world.Bullets.Count; i++)
+                entries.Add(new ChecksumEntry(_world.Bullets[i].Id,
+                                              _world.Bullets[i].X,
+                                              _world.Bullets[i].Y));
+            return entries;
+        }
+
+        /// <summary>模板 VerifyFrameSync：在模拟该帧之前用同一公式比对，不一致只记录日志。</summary>
+        private void VerifyChecksum(int frameId, string serverChecksum)
+        {
+            string local = StateChecksum.Compute(CollectChecksumEntries());
+            if (local != serverChecksum)
+            {
+                Joy.Host.log("[CHECKSUM] frame=" + frameId + " MISMATCH server=" +
+                             serverChecksum + " local=" + local);
+            }
         }
 
         private void EvictCommands()
@@ -258,11 +293,15 @@ namespace JoyGame.Game
             byte[] data = _recvCommands.Dequeue();
             int frameId = Protocol.UnpackCommand(data, _frameJoins, MaxJoins,
                                                  _frameLeaves, MaxLeaves, _frameInputs, MaxInputs,
-                                                 out _);
+                                                 out string checksum);
             if (frameId < 0) return false;
 
             // 客户端丢弃 loading 快照帧及更早的命令帧
             if (!_cfg.Authoritative && frameId <= ServerFrameId) return false;
+
+            // 模拟前校验：客户端世界此时应与服务端打包该帧时的状态完全一致。
+            if (!_cfg.Authoritative && _cfg.VerifyChecksum)
+                VerifyChecksum(frameId, checksum);
 
             FrameId = frameId;
             return true;
@@ -337,12 +376,25 @@ namespace JoyGame.Game
             _client.Send(Protocol.PackC2S(Protocol.CmdPlayerInput, 0, 0, dir, attack, 0, yaw));
         }
 
+        /// <summary>
+        /// 清空输入去重缓存。服务端断开时会移除该 conv 的输入，重连后若玩家保持
+        /// 与断线前相同的按键，不重置哨兵就不会重发，角色会一直不动。
+        /// </summary>
+        private void ResetInputCache()
+        {
+            _lastSentDir = -1;
+            _lastSentAttack = -1;
+            _lastSentYaw = -1;
+        }
+
         private void ClientReceive()
         {
             while (_client.Poll(out NetEvent ev))
             {
                 if (ev.Type == NetEventType.Connected)
                 {
+                    // 新连接（含断线重连）：清掉旧会话的去重缓存，保证下一帧重发当前输入。
+                    ResetInputCache();
                     Joy.Host.log("[net] connected, request loading");
                     _client.Send(Protocol.PackC2S(Protocol.CmdLoading, 0, 0, 0, 0));
                 }
@@ -390,6 +442,7 @@ namespace JoyGame.Game
             LocalConv = conv;
             ServerFrameId = frameId;
             _recvCommands.Clear();
+            ResetInputCache();   // 服务端此刻没有本 conv 的输入，必须重发一次
 
             _world.ResetForLoading();
             _world.NextEntityId = eid;
@@ -423,7 +476,9 @@ namespace JoyGame.Game
                     if (idx < 0 || idx >= enemyDefs.Length) idx = 0;
                     var enemy = new Enemy(e.Id, enemyDefs[idx], idx);
                     enemy.RestoreState(e.PositionX, e.PositionY, (int)e.Hp,
-                                       e.AiState, e.AiTimer, e.AiTargetX, e.AiTargetY);
+                                       e.AiState, e.AiTimer, e.AiTargetX, e.AiTargetY,
+                                       e.AiAttackTimer, e.TargetGx, e.TargetGy,
+                                       e.PathIndex, e.PathDirty != 0, e.RepathCooldown, e.Path);
                     _world.Enemies.Add(enemy);
                 }
                 // S2C_TYPE_NORMAL（子弹）不进客户端：双方由同一输入确定性生成。
