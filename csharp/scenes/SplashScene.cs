@@ -15,8 +15,6 @@ namespace JoyGame.Scenes
         private Image _logo;
         private float _elapsed;
         private float _alpha;
-        private bool _fadedIn;
-        private bool _fadingOut;
 
         public SplashScene(GameHost app) : base(app, "Splash") { }
 
@@ -46,12 +44,10 @@ namespace JoyGame.Scenes
             else if (_elapsed < 2.5f)
             {
                 _alpha = 1.0f;
-                _fadedIn = true;
             }
             else if (_elapsed < 3.0f)
             {
                 _alpha = 1.0f - (_elapsed - 2.5f) / 0.5f;
-                _fadingOut = true;
             }
             else
             {

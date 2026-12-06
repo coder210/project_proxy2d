@@ -73,7 +73,6 @@ namespace JoyGame.Game
         public int LocalConv = 1;
         /// <summary>客户端最后一次 loading 快照帧号（用于丢弃过期命令帧）。</summary>
         public int ServerFrameId;
-        public bool Ready;
 
         private int _nextFrameId = 1;
         private int _lastSentDir = -1;
@@ -348,10 +347,11 @@ namespace JoyGame.Game
 
             while (_snapshots.Count > MaxHistory)
             {
-                int oldest = int.MaxValue;
+                // SortedDictionary 的键按帧号有序，枚举器第一个键就是最老的快照。
+                int oldest = 0;
                 foreach (int key in _snapshots.Keys)
                 {
-                    if (key < oldest) oldest = key;
+                    oldest = key;
                     break;
                 }
                 _snapshots.Remove(oldest);
@@ -400,7 +400,6 @@ namespace JoyGame.Game
                 }
                 else if (ev.Type == NetEventType.Disconnected)
                 {
-                    Ready = false;
                     Joy.Host.log("[net] disconnected conv=" + ev.Conv);
                 }
                 else if (ev.Type == NetEventType.Message && ev.Data != null)
@@ -438,7 +437,6 @@ namespace JoyGame.Game
                                    int quota, int nextIdx, int kills,
                                    List<Protocol.Entity> entities)
         {
-            Ready = true;
             LocalConv = conv;
             ServerFrameId = frameId;
             _recvCommands.Clear();

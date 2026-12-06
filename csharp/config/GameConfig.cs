@@ -65,8 +65,5 @@ namespace JoyGame.Config
         public const float SmokeEnemyNear = 5.625f;
         public const float SmokeEnemyDiag = 3.875f;
         public const int SmokeEnemyHp = 2;
-
-        public const int KillsPerWave = 8;
-        public const float HpBarWidth = 120f;
     }
 }

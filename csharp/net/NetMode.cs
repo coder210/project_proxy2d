@@ -26,7 +26,6 @@ namespace JoyGame.Net
         public bool LocalPlayer;
         public NetTransport Transport;
         public bool VerifyChecksum;
-        public bool DrawCollisionDebug;
         /// <summary>
         /// 本地玩家阵亡是否判负。只有单机成立：联机是多人共享一局，
         /// 单个角色死亡只进入重生倒计时（模板 player_death_system），不能结束整局。
@@ -40,28 +39,28 @@ namespace JoyGame.Net
             new NetModeConfig
             {
                 Authoritative = true, LocalPlayer = true, Transport = NetTransport.None,
-                VerifyChecksum = true, DrawCollisionDebug = false, EndOnLocalDeath = true,
+                VerifyChecksum = true, EndOnLocalDeath = true,
                 LogTag = "checksum_log.txt",
             },
             // MODE_HOST
             new NetModeConfig
             {
                 Authoritative = true, LocalPlayer = true, Transport = NetTransport.Server,
-                VerifyChecksum = false, DrawCollisionDebug = false, EndOnLocalDeath = false,
+                VerifyChecksum = false, EndOnLocalDeath = false,
                 LogTag = "checksum_log_server.txt",
             },
             // MODE_CLIENT
             new NetModeConfig
             {
                 Authoritative = false, LocalPlayer = true, Transport = NetTransport.Client,
-                VerifyChecksum = true, DrawCollisionDebug = false, EndOnLocalDeath = false,
+                VerifyChecksum = true, EndOnLocalDeath = false,
                 LogTag = "checksum_log.txt",
             },
             // MODE_SERVER
             new NetModeConfig
             {
                 Authoritative = true, LocalPlayer = false, Transport = NetTransport.Server,
-                VerifyChecksum = false, DrawCollisionDebug = false, EndOnLocalDeath = false,
+                VerifyChecksum = false, EndOnLocalDeath = false,
                 LogTag = "checksum_log_server.txt",
             },
         };

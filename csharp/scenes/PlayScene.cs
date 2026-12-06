@@ -30,7 +30,7 @@ namespace JoyGame.Scenes
         public const int VictoryTriggered = GameResultTriggered;
 
         private readonly NetModeConfig _cfg;
-        private GameWorld _world;
+        private GameWorld _map;
         private BattleWorld _battle;
         private Player _player;
         private float _accumulator;
@@ -65,7 +65,7 @@ namespace JoyGame.Scenes
             Joy.Host.log("[play scene] start level=" + App.SelectedLevel +
                          " mode=" + App.Mode + " cfg=" + _cfg.LogTag);
             _battle = new BattleWorld(App.SelectedLevel, SeedForLevel(App.SelectedLevel));
-            _world = _battle.Map;
+            _map = _battle.Map;
             _accumulator = 0f;
             _logicTicks = 0;
             _renderAlpha = 1f;
@@ -123,7 +123,7 @@ namespace JoyGame.Scenes
                 _gcl = new GameplayControlsLayer(App, _inputState, () => _pauseLayer.Open());
             }
             // 首帧直接对齐到当前逻辑帧，避免从上一帧位置滑入。
-            _renderer.UpdateCamera(_world, _battle, _player, _renderAlpha);
+            _renderer.UpdateCamera(_map, _battle, _player, _renderAlpha);
 
             // 冒烟夹具：跳过战斗直接验证事件 → GameOverScene → 按钮路由。
             GameResultKind forced = ReadForcedResult();
@@ -211,7 +211,7 @@ namespace JoyGame.Scenes
             // 暂停时余量被清零，强制取 1 冻结在当前逻辑帧，避免画面回退一帧。
             _renderAlpha = simPaused ? 1f
                 : Clamp(_accumulator / GameConfig.FixedTimestep, 0f, 1f);
-            _renderer.UpdateCamera(_world, _battle, _player, _renderAlpha);
+            _renderer.UpdateCamera(_map, _battle, _player, _renderAlpha);
         }
 
         private void LogicTick()
@@ -277,13 +277,6 @@ namespace JoyGame.Scenes
             return (deg * 255) / 360;
         }
 
-        /// <summary>供后续战斗系统扣血；非权威端在帧同步写入 HP 后调用同一路径。</summary>
-        internal void ApplyLocalPlayerDamage(int amount)
-        {
-            if (amount <= 0 || _results.Posted || _player == null) return;
-            _player.TakeDamage(amount);
-        }
-
         // 单机临时种子；P3 联机时改由服务端 loading 快照下发。
         private static int SeedForLevel(int level)
         {
@@ -314,7 +307,7 @@ namespace JoyGame.Scenes
 
         public override void Render()
         {
-            _renderer.Render(_world, _battle, _player, _renderAlpha, _logicTicks);
+            _renderer.Render(_map, _battle, _player, _renderAlpha, _logicTicks);
             // 暂停菜单打开时不再画右上角「||」，避免和模板一样在菜单后残留一个暂停按钮。
             if (_gcl != null) _gcl.Render(_pauseLayer == null || !_pauseLayer.IsOpen);
             if (_pauseLayer != null) _pauseLayer.Render();   // 暂停菜单在最上层
@@ -352,7 +345,7 @@ namespace JoyGame.Scenes
             _net?.Dispose();
             _net = null;
             _battle = null;
-            _world = null;
+            _map = null;
         }
     }
 }

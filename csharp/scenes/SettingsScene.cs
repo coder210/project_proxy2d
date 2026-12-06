@@ -337,7 +337,10 @@ namespace JoyGame.Scenes
                     outItems[n++] = addr.ToString();
                 }
             }
-            catch (Exception) { }
+            catch (Exception ex)
+            {
+                Joy.Host.log("[settings] local ip lookup failed: " + ex.Message);
+            }
             if (n == 0) { outItems[0] = "127.0.0.1"; n = 1; }
             return n;
         }
