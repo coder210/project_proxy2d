@@ -413,7 +413,9 @@ namespace JoyGame.Scenes
         }
 
         /// <summary>
-        /// 单机/Host/Client 用同一份逻辑状态判定结果：HP&lt;=0 失败，当前敌人槽位清零胜利。
+        /// 用同一份逻辑状态判定结果：清空敌人必判胜利；单机本地玩家死亡判负。
+        /// 是否"死亡即判负"由模式能力 EndOnLocalDeath 决定，场景不自行推导传输类型：
+        /// 联机（Host/Client）共享一局，单个角色死亡只进入重生倒计时，不结束整局。
         /// Dedicated Server（cfg.localPlayer=false）不登记结算、不切场景，保持权威帧循环。
         /// </summary>
         private void UpdateResultDetection(float dt)
@@ -421,7 +423,8 @@ namespace JoyGame.Scenes
             if (_resultPosted || !_cfg.LocalPlayer) return;
 
             GameResultKind observed = GameResultKind.None;
-            if (_player != null && _player.Dead) observed = GameResultKind.Defeat;
+            if (_cfg.EndOnLocalDeath && _player != null && _player.Dead)
+                observed = GameResultKind.Defeat;
             else if (_battle != null && _battle.Result == BattleResult.Victory)
                 observed = GameResultKind.Victory;
 

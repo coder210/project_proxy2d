@@ -27,6 +27,11 @@ namespace JoyGame.Net
         public NetTransport Transport;
         public bool VerifyChecksum;
         public bool DrawCollisionDebug;
+        /// <summary>
+        /// 本地玩家阵亡是否判负。只有单机成立：联机是多人共享一局，
+        /// 单个角色死亡只进入重生倒计时（模板 player_death_system），不能结束整局。
+        /// </summary>
+        public bool EndOnLocalDeath;
         public string LogTag;
 
         private static readonly NetModeConfig[] s_table =
@@ -35,25 +40,29 @@ namespace JoyGame.Net
             new NetModeConfig
             {
                 Authoritative = true, LocalPlayer = true, Transport = NetTransport.None,
-                VerifyChecksum = true, DrawCollisionDebug = false, LogTag = "checksum_log.txt",
+                VerifyChecksum = true, DrawCollisionDebug = false, EndOnLocalDeath = true,
+                LogTag = "checksum_log.txt",
             },
             // MODE_HOST
             new NetModeConfig
             {
                 Authoritative = true, LocalPlayer = true, Transport = NetTransport.Server,
-                VerifyChecksum = false, DrawCollisionDebug = false, LogTag = "checksum_log_server.txt",
+                VerifyChecksum = false, DrawCollisionDebug = false, EndOnLocalDeath = false,
+                LogTag = "checksum_log_server.txt",
             },
             // MODE_CLIENT
             new NetModeConfig
             {
                 Authoritative = false, LocalPlayer = true, Transport = NetTransport.Client,
-                VerifyChecksum = true, DrawCollisionDebug = false, LogTag = "checksum_log.txt",
+                VerifyChecksum = true, DrawCollisionDebug = false, EndOnLocalDeath = false,
+                LogTag = "checksum_log.txt",
             },
             // MODE_SERVER
             new NetModeConfig
             {
                 Authoritative = true, LocalPlayer = false, Transport = NetTransport.Server,
-                VerifyChecksum = false, DrawCollisionDebug = false, LogTag = "checksum_log_server.txt",
+                VerifyChecksum = false, DrawCollisionDebug = false, EndOnLocalDeath = false,
+                LogTag = "checksum_log_server.txt",
             },
         };
 
