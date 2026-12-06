@@ -90,7 +90,13 @@ namespace JoyGame
         public static void OnShutdownMono()
         {
             Joy.Host.log("[host] shutdown frames=" + (_app != null ? _app.Frame : 0));
-            if (_app != null) _app.Audio.Shutdown();
+            if (_app != null)
+            {
+                // 模板 game_scene 析构时才落盘 checksum 记录；这里先拆场景再关音频，
+                // 保证退出/冒烟结束时 PlayScene::Destroy → BattleNetwork::Dispose 会执行。
+                _app.Scenes.Reset();
+                _app.Audio.Shutdown();
+            }
             Joy.Api.Bindings.SysReleaseNetenv();
         }
     }

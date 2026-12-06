@@ -73,6 +73,18 @@ namespace JoyGame.Game
         private readonly List<Protocol.PlayerLeave> _frameLeaves = new List<Protocol.PlayerLeave>();
         private readonly List<Protocol.PlayerInput> _frameInputs = new List<Protocol.PlayerInput>();
 
+        // 20Hz 热路径复用缓冲，避免每帧分配 List。
+        private readonly List<Protocol.PlayerInput> _packInputs =
+            new List<Protocol.PlayerInput>(MaxInputs);
+        private readonly List<ChecksumEntry> _checksumEntries =
+            new List<ChecksumEntry>(MaxEntities);
+        private readonly List<Protocol.Entity> _snapshotEntities =
+            new List<Protocol.Entity>(MaxEntities);
+        private readonly List<Protocol.Entity> _loadingEntities =
+            new List<Protocol.Entity>(MaxEntities);
+        /// <summary>帧同步校验记录，退出时按模板格式落盘。</summary>
+        private readonly List<ChecksumRecord> _checksumRecords = new List<ChecksumRecord>();
+
         /// <summary>本地玩家连接槽位；单机/房主固定 1，客户端由 loading 下发。</summary>
         public int LocalConv = 1;
         /// <summary>客户端最后一次 loading 快照帧号（用于丢弃过期命令帧）。</summary>
@@ -231,46 +243,75 @@ namespace JoyGame.Game
 
         private void CollectInput(int frameId)
         {
-            var inputs = new List<Protocol.PlayerInput>(_inputsByConv.Count);
-            foreach (Protocol.PlayerInput input in _inputsByConv.Values) inputs.Add(input);
+            _packInputs.Clear();
+            foreach (Protocol.PlayerInput input in _inputsByConv.Values) _packInputs.Add(input);
 
             // 模板：打包命令帧时对模拟前的世界状态取指纹，客户端在 ApplyFrame 前比对。
-            string checksum = _server != null
-                ? StateChecksum.Compute(CollectChecksumEntries())
-                : string.Empty;
-            byte[] data = Protocol.PackS2CCommand(frameId, _pendingJoins, _pendingLeaves, inputs, checksum);
+            string checksum = string.Empty;
+            string entities = string.Empty;
+            List<ChecksumEntry> entries = null;
+            if (_server != null)
+            {
+                entries = CollectChecksumEntries();
+                checksum = StateChecksum.Compute(entries);
+                entities = StateChecksum.EntriesString(entries);
+            }
+            byte[] data = Protocol.PackS2CCommand(frameId, _pendingJoins, _pendingLeaves,
+                                                  _packInputs, checksum);
             _pendingJoins.Clear();
             _pendingLeaves.Clear();
 
             _commands[frameId] = data;
             if (_commands.Count > MaxHistory) EvictCommands();
             _recvCommands.Enqueue(data);
+
+            // 与服务端 checksum_log_server.txt 对称：记录本帧权威指纹与实际输入。
+            if (entries != null)
+            {
+                _checksumRecords.Add(new ChecksumRecord
+                {
+                    FrameId = frameId,
+                    Checksum = checksum,
+                    Inputs = StateChecksum.ServerInputFingerprint(_packInputs),
+                    Entities = entities,
+                });
+            }
         }
 
         /// <summary>与模板 CollectEntries 一致：玩家/敌人/子弹的 Id + 左上角坐标。</summary>
         private List<ChecksumEntry> CollectChecksumEntries()
         {
-            var entries = new List<ChecksumEntry>(
-                _world.Players.Count + _world.Enemies.Count + _world.Bullets.Count);
+            _checksumEntries.Clear();
             for (int i = 0; i < _world.Players.Count; i++)
-                entries.Add(new ChecksumEntry(_world.Players[i].Id,
-                                              _world.Players[i].X,
-                                              _world.Players[i].Y));
+                _checksumEntries.Add(new ChecksumEntry(_world.Players[i].Id,
+                                                       _world.Players[i].X,
+                                                       _world.Players[i].Y));
             for (int i = 0; i < _world.Enemies.Count; i++)
-                entries.Add(new ChecksumEntry(_world.Enemies[i].Id,
-                                              _world.Enemies[i].X,
-                                              _world.Enemies[i].Y));
+                _checksumEntries.Add(new ChecksumEntry(_world.Enemies[i].Id,
+                                                       _world.Enemies[i].X,
+                                                       _world.Enemies[i].Y));
             for (int i = 0; i < _world.Bullets.Count; i++)
-                entries.Add(new ChecksumEntry(_world.Bullets[i].Id,
-                                              _world.Bullets[i].X,
-                                              _world.Bullets[i].Y));
-            return entries;
+                _checksumEntries.Add(new ChecksumEntry(_world.Bullets[i].Id,
+                                                       _world.Bullets[i].X,
+                                                       _world.Bullets[i].Y));
+            return _checksumEntries;
         }
 
         /// <summary>模板 VerifyFrameSync：在模拟该帧之前用同一公式比对，不一致只记录日志。</summary>
         private void VerifyChecksum(int frameId, string serverChecksum)
         {
-            string local = StateChecksum.Compute(CollectChecksumEntries());
+            List<ChecksumEntry> entries = CollectChecksumEntries();
+            string local = StateChecksum.Compute(entries);
+
+            // 客户端落盘的是本地重算值，与服务端记录同帧 diff。
+            _checksumRecords.Add(new ChecksumRecord
+            {
+                FrameId = frameId,
+                Checksum = local,
+                Inputs = StateChecksum.ClientInputFingerprint(_frameInputs),
+                Entities = StateChecksum.EntriesString(entries),
+            });
+
             if (local != serverChecksum)
             {
                 Joy.Host.log("[CHECKSUM] frame=" + frameId + " MISMATCH server=" +
@@ -323,17 +364,16 @@ namespace JoyGame.Game
             if (key < 0) return;   // 还没有快照，下个逻辑帧再试
 
             WorldSnapshot snap = _snapshots[key];
-            var entities = new List<Protocol.Entity>(MaxEntities);
-            Protocol.UnpackWorld(snap.Data, out int eid, entities, MaxEntities);
+            Protocol.UnpackWorld(snap.Data, out int eid, _loadingEntities, MaxEntities);
 
             _server.Send(conn.Conv, Protocol.PackS2CLoading(
-                conn.Conv, key, eid, entities, snap.Seed, snap.RandomState,
+                conn.Conv, key, eid, _loadingEntities, snap.Seed, snap.RandomState,
                 snap.EnemyQuota, snap.NextSpawnIdx, snap.Kills));
 
             conn.Loaded = true;
             conn.FrameId = key + 1;
             Joy.Host.log("[net] send loading conv=" + conn.Conv + " frame=" + key +
-                         " entities=" + entities.Count);
+                         " entities=" + _loadingEntities.Count);
         }
 
         // ============================================================
@@ -386,10 +426,12 @@ namespace JoyGame.Game
         /// <summary>模板 snapshot_system::PostUpdate（仅权威端需要给后加入的客户端回放）。</summary>
         public void AfterStep()
         {
-            if (_server == null) return;
+            // 没有已连接客户端时没人消费快照，不必每帧分配；客户端连上后
+            // 下一帧就会重新开始记录，加载请求最多晚一个逻辑帧。
+            if (_server == null || _server.ConnectionCount == 0) return;
 
             int frame = _nextFrameId - 1;
-            List<Protocol.Entity> entities = _world.CaptureSnapshot();
+            List<Protocol.Entity> entities = _world.CaptureSnapshot(_snapshotEntities);
             _snapshots[frame] = new WorldSnapshot
             {
                 Data = Protocol.PackWorld(_world.NextEntityId, entities, entities.Count),
@@ -490,10 +532,8 @@ namespace JoyGame.Game
 
         private static int S2CKind(byte[] data)
         {
-            MsgPackValue root = MsgPack.Parse(data);
-            if (root == null || !root.IsArray || root.Count < 2) return -1;
-            MsgPackValue first = root.At(0);
-            return first == null ? -1 : (int)first.AsInt();
+            // 只窥探首元素，避免为分派命令码把整个命令帧解析成一棵值树。
+            return MsgPack.TryPeekFirstInt(data, out int kind) ? kind : -1;
         }
 
         /// <summary>模板 handle_loading：按快照重建世界，再告知服务端本地玩家加入。</summary>
@@ -645,6 +685,8 @@ namespace JoyGame.Game
         public void Dispose()
         {
             _disposed = true;
+            // 模板退出场景时统一落盘帧同步校验记录（只写有记录的端）。
+            WriteChecksumLog();
             _client?.Dispose();
             _server?.Dispose();
             _client = null;
@@ -656,6 +698,36 @@ namespace JoyGame.Game
             _commands.Clear();
             _snapshots.Clear();
             _recvCommands.Clear();
+        }
+
+        /// <summary>
+        /// 与模板 game_scene.cpp 的退出逻辑一致：
+        /// 表头 frame/checksum/inputs/entities，Tab 分隔；没有记录则不生成文件。
+        /// 联调后可直接 diff checksum_log_server.txt 与 checksum_log.txt。
+        /// </summary>
+        private void WriteChecksumLog()
+        {
+            if (_checksumRecords.Count == 0) return;
+            try
+            {
+                var sb = new System.Text.StringBuilder(_checksumRecords.Count * 96);
+                sb.Append("frame\tchecksum\tinputs\tentities\n");
+                for (int i = 0; i < _checksumRecords.Count; i++)
+                {
+                    ChecksumRecord r = _checksumRecords[i];
+                    sb.Append(r.FrameId).Append('\t')
+                      .Append(r.Checksum).Append('\t')
+                      .Append(r.Inputs).Append('\t')
+                      .Append(r.Entities).Append('\n');
+                }
+                System.IO.File.WriteAllText(_cfg.LogTag, sb.ToString());
+                Joy.Host.log("[net] checksum log written: " + _cfg.LogTag +
+                             " records=" + _checksumRecords.Count);
+            }
+            catch (Exception ex)
+            {
+                Joy.Host.log("[net] checksum log FAILED: " + ex.Message);
+            }
         }
     }
 }

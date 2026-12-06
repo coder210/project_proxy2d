@@ -35,6 +35,9 @@ namespace JoyGame.Game
         public BattleResult Result = BattleResult.None;
         public bool Started { get; private set; }
 
+        // 20Hz 逻辑内的复用缓冲，避免每帧分配临时 List。
+        private readonly List<Enemy> _aliveEnemies = new List<Enemy>();
+
         public BattleWorld(int level, int seed)
         {
             Level = level;
@@ -104,9 +107,11 @@ namespace JoyGame.Game
         }
 
         /// <summary>模板 snapshot_system：把玩家/敌人/子弹打包成实体快照。</summary>
-        public List<Protocol.Entity> CaptureSnapshot()
+        public List<Protocol.Entity> CaptureSnapshot(List<Protocol.Entity> reuse = null)
         {
-            var list = new List<Protocol.Entity>(Players.Count + Enemies.Count + Bullets.Count);
+            List<Protocol.Entity> list = reuse ??
+                new List<Protocol.Entity>(Players.Count + Enemies.Count + Bullets.Count);
+            list.Clear();
 
             for (int i = 0; i < Players.Count; i++)
             {
@@ -305,19 +310,19 @@ namespace JoyGame.Game
         /// <summary>模板 separation_system：两两 AABB，沿渗透更浅的轴对半推开。</summary>
         private void SeparateEnemies()
         {
-            var alive = new List<Enemy>();
+            _aliveEnemies.Clear();
             for (int i = 0; i < Enemies.Count; i++)
             {
-                if (!Enemies[i].Dead) alive.Add(Enemies[i]);
+                if (!Enemies[i].Dead) _aliveEnemies.Add(Enemies[i]);
             }
 
             long two = Fixed.FromInt(2);
-            for (int i = 0; i < alive.Count; i++)
+            for (int i = 0; i < _aliveEnemies.Count; i++)
             {
-                for (int j = i + 1; j < alive.Count; j++)
+                for (int j = i + 1; j < _aliveEnemies.Count; j++)
                 {
-                    Enemy a = alive[i];
-                    Enemy b = alive[j];
+                    Enemy a = _aliveEnemies[i];
+                    Enemy b = _aliveEnemies[j];
 
                     long ox = Fixed.Sub(
                         Fixed.Min(Fixed.Add(a.X, a.Width), Fixed.Add(b.X, b.Width)),

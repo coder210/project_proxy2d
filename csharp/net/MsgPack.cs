@@ -247,6 +247,113 @@ namespace JoyGame.Net
             }
         }
 
+        /// <summary>
+        /// 只读取数组首元素的整数（命令码分派用），不构建整棵值树。
+        /// 数据不是"首元素为整数的数组"时返回 false。
+        /// </summary>
+        public static bool TryPeekFirstInt(byte[] data, out int value)
+        {
+            value = 0;
+            if (data == null || data.Length == 0) return false;
+            int pos = 0;
+            byte b = data[pos++];
+
+            int count;
+            if (b >= 0x90 && b <= 0x9f)
+            {
+                count = b & 0x0f;
+            }
+            else if (b == 0xdc && data.Length >= pos + 2)
+            {
+                count = (data[pos] << 8) | data[pos + 1];
+                pos += 2;
+            }
+            else if (b == 0xdd && data.Length >= pos + 4)
+            {
+                count = (data[pos] << 24) | (data[pos + 1] << 16) |
+                        (data[pos + 2] << 8) | data[pos + 3];
+                pos += 4;
+            }
+            else
+            {
+                return false;
+            }
+
+            if (count < 1 || pos >= data.Length) return false;
+            return ReadIntAt(data, ref pos, out value);
+        }
+
+        /// <summary>从当前位置读一个整数；越界或类型不符返回 false。</summary>
+        private static bool ReadIntAt(byte[] d, ref int pos, out int value)
+        {
+            value = 0;
+            if (pos >= d.Length) return false;
+            byte b = d[pos++];
+
+            if (b <= 0x7f) { value = b; return true; }
+            if (b >= 0xe0) { value = (sbyte)b; return true; }
+
+            switch (b)
+            {
+                case 0xcc:
+                    if (pos + 1 > d.Length) return false;
+                    value = d[pos];
+                    pos += 1;
+                    return true;
+                case 0xcd:
+                    if (pos + 2 > d.Length) return false;
+                    value = (d[pos] << 8) | d[pos + 1];
+                    pos += 2;
+                    return true;
+                case 0xce:
+                    if (pos + 4 > d.Length) return false;
+                    value = (int)ReadU32At(d, pos);
+                    pos += 4;
+                    return true;
+                case 0xcf:
+                    if (pos + 8 > d.Length) return false;
+                    value = unchecked((int)ReadU64At(d, pos));
+                    pos += 8;
+                    return true;
+                case 0xd0:
+                    if (pos + 1 > d.Length) return false;
+                    value = (sbyte)d[pos];
+                    pos += 1;
+                    return true;
+                case 0xd1:
+                    if (pos + 2 > d.Length) return false;
+                    value = (short)((d[pos] << 8) | d[pos + 1]);
+                    pos += 2;
+                    return true;
+                case 0xd2:
+                    if (pos + 4 > d.Length) return false;
+                    value = (int)ReadU32At(d, pos);
+                    pos += 4;
+                    return true;
+                case 0xd3:
+                    if (pos + 8 > d.Length) return false;
+                    value = unchecked((int)ReadU64At(d, pos));
+                    pos += 8;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static uint ReadU32At(byte[] d, int pos)
+        {
+            return ((uint)d[pos] << 24) | ((uint)d[pos + 1] << 16) |
+                   ((uint)d[pos + 2] << 8) | d[pos + 3];
+        }
+
+        private static ulong ReadU64At(byte[] d, int pos)
+        {
+            return ((ulong)d[pos] << 56) | ((ulong)d[pos + 1] << 48) |
+                   ((ulong)d[pos + 2] << 40) | ((ulong)d[pos + 3] << 32) |
+                   ((ulong)d[pos + 4] << 24) | ((ulong)d[pos + 5] << 16) |
+                   ((ulong)d[pos + 6] << 8) | d[pos + 7];
+        }
+
         private static MsgPackValue ReadValue(byte[] d, ref int pos, int depth)
         {
             if (depth > MaxDepth || pos >= d.Length) return null;

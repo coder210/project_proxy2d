@@ -40,6 +40,7 @@ namespace JoyGame.Scenes
         private readonly GameHost _app;
         private readonly Dictionary<int, PlayerVisual> _visuals =
             new Dictionary<int, PlayerVisual>();
+        private readonly List<int> _staleIds = new List<int>();
 
         private int _faceDir = 1;
         private bool _prevAttack;
@@ -208,6 +209,18 @@ namespace JoyGame.Scenes
             return visual;
         }
 
+        /// <summary>清理已离场玩家的动画缓存，避免长时间房间内字典无限增长。</summary>
+        private void RemoveStaleVisuals(BattleWorld battle)
+        {
+            if (_visuals.Count == 0) return;
+            _staleIds.Clear();
+            foreach (KeyValuePair<int, PlayerVisual> kv in _visuals)
+            {
+                if (battle.FindPlayer(kv.Key) == null) _staleIds.Add(kv.Key);
+            }
+            for (int i = 0; i < _staleIds.Count; i++) _visuals.Remove(_staleIds[i]);
+        }
+
         private void DrawMap(GameWorld map, BattleWorld battle, float renderAlpha)
         {
             float s = Scale;
@@ -232,6 +245,8 @@ namespace JoyGame.Scenes
             }
 
             if (battle == null) return;
+
+            RemoveStaleVisuals(battle);
 
             // 玩家实体（本地 + 远端）都按各自插值后的位置绘制。
             for (int i = 0; i < battle.Players.Count; i++)
