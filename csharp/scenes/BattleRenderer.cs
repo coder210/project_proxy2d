@@ -1,0 +1,466 @@
+using System;
+using System.Collections.Generic;
+using Joy.Api;
+using JoyGame.Config;
+using JoyGame.Game;
+using JoyGame.Net;
+using JoyGame.Runtime;
+using JoyGame.Systems;
+
+namespace JoyGame.Scenes
+{
+    /// <summary>
+    /// PlayScene 的战场绘制与相机（模板 draw_map_pass / draw_player_pass / draw_enemy_pass /
+    /// draw_bullet_pass / frame_display_pass 的移植）：
+    /// 瓦片地图、玩家/敌人/箭、HUD、调试文字，以及 20Hz 逻辑帧之间的位置插值。
+    /// 只读 BattleWorld / GameWorld，不修改任何逻辑状态。
+    /// </summary>
+    internal sealed class BattleRenderer
+    {
+        // 玩家序列帧动画：纯渲染，不进逻辑/快照。每个玩家（本地 + 远端）各一份，按实体 Id 缓存。
+        private sealed class PlayerVisual
+        {
+            public PlayerAnimator Anim;
+            public HeldWeaponRenderer Weapon;
+            public bool PrevAttack;
+        }
+
+        // 语义：1 格 = 1 米。玩家可见本体与碰撞盒都取 0.8 格，
+        // 避免以后只改视觉或只改碰撞导致两者错位。
+        private const float PlayerSizeCells = 0.8f;
+        // 玩家贴图是 64x64，不透明本体只有 43x42（约占画布 0.67），四周是透明留白。
+        // 目标：可见本体 = 一格宽度的 80%（0.8 * 16 = 12.8 px），
+        // 所以绘制尺寸要按 "目标占比 / 本体占比" 反推，而不是直接用 0.8 格去画。
+        // 这段只服务于"没有序列帧素材时"的占位画法。
+        private const float PlayerBodyRatio = 43.0f / 64.0f;
+        private const float PlayerVisibleCells = PlayerSizeCells;
+        private const float PlayerDrawCells = PlayerVisibleCells / PlayerBodyRatio;   // ≈ 1.19 格
+        private const float EnemyDrawCells = 1.0f;
+
+        private readonly GameHost _app;
+        private readonly Dictionary<int, PlayerVisual> _visuals =
+            new Dictionary<int, PlayerVisual>();
+
+        private int _faceDir = 1;
+        private bool _prevAttack;
+        private float _elapsedSeconds;   // 传给渲染器，用于动画瓦片取帧
+
+        // joy tilemap 瓦片层渲染器（懒建）：模板 draw_map_pass 一次性画完整张地图，
+        // Background/Foreground 都在角色之下，实体永远盖住草、栅栏等点缀。
+        private JtilemapRender _tileRender;
+        private bool _tileRenderFailed;
+
+        // 飞行中的箭贴图：tilesheet.png row9 col7（448,576,64x64），懒加载失败则退回线段画法。
+        private Image _arrowImage;
+        private bool _arrowImageTried;
+
+        private float _camX;
+        private float _camY;
+
+        /// <summary>模板 ctx->show_debug_hud：默认关闭，F1 切换；关闭时只保留右上角剩余敌人纸片。</summary>
+        public bool ShowDebugHud;
+
+        private float Scale => _app.Height / 320.0f;
+
+        public BattleRenderer(GameHost app)
+        {
+            _app = app;
+        }
+
+        /// <summary>每次进关卡重置纯渲染状态；不动逻辑世界。</summary>
+        public void Reset()
+        {
+            _visuals.Clear();
+            _tileRender = null;
+            _tileRenderFailed = false;
+            _arrowImage = null;
+            _arrowImageTried = false;
+            _faceDir = 1;
+            _prevAttack = false;
+            _elapsedSeconds = 0f;
+            _camX = 0f;
+            _camY = 0f;
+        }
+
+        /// <summary>动画瓦片计时；暂停时也继续走，与旧实现一致。</summary>
+        public void AdvanceTime(float dt)
+        {
+            _elapsedSeconds += dt;
+        }
+
+        /// <summary>
+        /// 模板 player_render_pass 里的动画推进：参数只取"是否在移动 / 朝向 / 攻击沿"，
+        /// 用渲染帧 dt 推进（12 FPS 取帧），不写回任何逻辑状态。
+        /// 攻击 trigger 取按键/触屏的按下沿（松开再按才算一次），避免按住时反复重置。
+        /// </summary>
+        public void UpdateAnimation(float dt, BattleWorld battle, Player localPlayer, int localMask)
+        {
+            if (battle == null) return;
+
+            int moveMask = localMask & Protocol.InputDirMask;
+            // 只按左右改变朝向；上下沿用上一次朝向，避免上下走时左右抖动（与模板一致）。
+            if ((moveMask & Protocol.InputRight) != 0) _faceDir = 2;
+            else if ((moveMask & Protocol.InputLeft) != 0) _faceDir = 1;
+
+            bool localAttackHeld = (localMask & Protocol.InputAttack) != 0;
+            bool localAttackTrigger = localAttackHeld && !_prevAttack;
+            _prevAttack = localAttackHeld;
+
+            for (int i = 0; i < battle.Players.Count; i++)
+            {
+                Player p = battle.Players[i];
+                PlayerVisual visual = EnsureVisual(p);
+                if (visual?.Anim == null) continue;
+
+                if (p == localPlayer)
+                {
+                    visual.Anim.Update(dt, moveMask != 0, _faceDir,
+                                       localAttackTrigger, false, p.Dead);
+                }
+                else
+                {
+                    // 远端玩家：用命令帧写入的逻辑状态驱动动画。
+                    bool attacking = p.AttackTimer > 0 && !p.Dead;
+                    bool trigger = attacking && !visual.PrevAttack;
+                    visual.PrevAttack = attacking;
+                    visual.Anim.Update(dt, p.MoveBits != 0, p.FaceDir, trigger, false, p.Dead);
+                }
+            }
+        }
+
+        /// <summary>相机跟随"插值后"的玩家；客户端在 loading/join 完成前先把地图摆到中间。</summary>
+        public void UpdateCamera(GameWorld map, BattleWorld battle, Player localPlayer, float renderAlpha)
+        {
+            if (map == null) return;
+            float cell = GameConfig.PixelsPerCell * Scale;
+            float mapW = map.Width * cell;
+            float mapH = map.Height * cell;
+
+            Actor focus = localPlayer;
+            if (focus == null && battle != null && battle.Players.Count > 0)
+                focus = battle.Players[0];
+            if (focus == null)
+            {
+                _camX = mapW > _app.Width ? (mapW - _app.Width) * 0.5f : 0f;
+                _camY = mapH > _app.Height ? (mapH - _app.Height) * 0.5f : 0f;
+                return;
+            }
+
+            // 相机跟随"插值后"的玩家位置，避免整张地图以 20Hz 一起跳。
+            float px = RenderCenterX(focus, renderAlpha) * cell;
+            float py = RenderCenterY(focus, renderAlpha) * cell;
+
+            _camX = mapW > _app.Width ? Clamp(px - _app.Width * 0.5f, 0f, mapW - _app.Width)
+                                     : (mapW - _app.Width) * 0.5f;
+            _camY = mapH > _app.Height ? Clamp(py - _app.Height * 0.5f, 0f, mapH - _app.Height)
+                                      : (mapH - _app.Height) * 0.5f;
+        }
+
+        public void Render(GameWorld map, BattleWorld battle, Player localPlayer,
+                           float renderAlpha, int logicTicks)
+        {
+            DrawMap(map, battle, renderAlpha);
+            DrawHud(battle, localPlayer, logicTicks);
+        }
+
+        /// <summary>释放纯渲染缓存（不动原生 tilemap/贴图句柄，生命周期与原实现一致）。</summary>
+        public void Destroy()
+        {
+            _visuals.Clear();
+        }
+
+        /// <summary>
+        /// 逻辑 20Hz、渲染 60Hz：用 joy 的 JmathFtLerp 在上一逻辑帧与当前逻辑帧之间插值，
+        /// 把离散步进补成连续移动。只影响绘制，逻辑/帧同步仍使用定点真值。
+        /// 箭/子弹不参与（匀速弹道插值会产生滞后），仍按逻辑坐标直接绘制。
+        /// </summary>
+        private float RenderCenterX(Actor actor, float renderAlpha)
+        {
+            // 插值碰撞盒中心 = 插值左上角 + 半宽（宽高在逻辑帧间不变）
+            float x = Bindings.JmathFtLerp(Fixed.ToFloat(actor.PrevX),
+                                           Fixed.ToFloat(actor.X), renderAlpha);
+            return x + Fixed.ToFloat(actor.Width) * 0.5f;
+        }
+
+        private float RenderCenterY(Actor actor, float renderAlpha)
+        {
+            float y = Bindings.JmathFtLerp(Fixed.ToFloat(actor.PrevY),
+                                           Fixed.ToFloat(actor.Y), renderAlpha);
+            return y + Fixed.ToFloat(actor.Height) * 0.5f;
+        }
+
+        private static float Clamp(float v, float lo, float hi)
+        {
+            return v < lo ? lo : (v > hi ? hi : v);
+        }
+
+        private PlayerVisual EnsureVisual(Player p)
+        {
+            if (_visuals.TryGetValue(p.Id, out PlayerVisual visual)) return visual;
+
+            CharacterDef def = CharacterCatalog.Get(p.CharId);
+            visual = new PlayerVisual
+            {
+                Anim = new PlayerAnimator(_app, def),
+                Weapon = new HeldWeaponRenderer(_app, def),
+            };
+            _visuals[p.Id] = visual;
+            return visual;
+        }
+
+        private void DrawMap(GameWorld map, BattleWorld battle, float renderAlpha)
+        {
+            float s = Scale;
+            float cell = GameConfig.PixelsPerCell * s;
+            // 模板 draw_map_pass：画瓦片前先整屏铺纯白作为地面底色，
+            // Background 层的空瓦片透明处透出的就是这层白色（不是 UI 的米白纸色）。
+            Painter.Fill(_app, 0f, 0f, _app.Width, _app.Height, 255, 255, 255, 255);
+
+            if (map == null) return;
+
+            // 有图集时由 joy 的 tilemap 渲染器画瓦片层（动画瓦片按 _elapsedSeconds 取帧）；
+            // 缺图时退回“碰撞格涂墨 + 网格线”的占位画法，避免渲染器退化成洋红占位块。
+            // 模板 draw_map_pass 是整张地图一次画完，因此 Foreground 也必须在实体之前。
+            bool tiles = DrawTileLayer(map, "Background", cell);
+            if (tiles)
+            {
+                DrawTileLayer(map, "Foreground", cell);
+            }
+            else
+            {
+                DrawGridPlaceholder(map, cell);
+            }
+
+            if (battle == null) return;
+
+            // 玩家实体（本地 + 远端）都按各自插值后的位置绘制。
+            for (int i = 0; i < battle.Players.Count; i++)
+            {
+                Player player = battle.Players[i];
+                PlayerVisual visual = EnsureVisual(player);
+                if (visual?.Anim == null) continue;
+
+                float playerPx = RenderCenterX(player, renderAlpha) * cell - _camX;
+                float playerPy = RenderCenterY(player, renderAlpha) * cell - _camY;
+                bool hasSprite = visual.Anim.Available;
+                float roleScale = hasSprite ? visual.Anim.RoleScale(cell) : cell / 64f;
+
+                // 模板绘制顺序：攻击必在身前；待机时近战垫在身后（肩后竖举），
+                // 远程(弓)持于身前画在身前，保证不同角色的武器始终可见。
+                bool attacking = player.AttackTimer > 0 && !player.Dead;
+                bool weaponFront = attacking || player.WeaponKind == 0;
+                if (hasSprite && visual.Weapon != null && !weaponFront)
+                    visual.Weapon.Draw(player, playerPx, playerPy, roleScale, cell,
+                                       visual.Anim.FlipH);
+
+                if (hasSprite)
+                {
+                    // 模板 draw_player_pass：帧高 = 1 格，绕帧中心绘制，朝右时水平翻转
+                    visual.Anim.Draw(playerPx, playerPy, cell);
+                }
+                else
+                {
+                    // 序列帧素材缺失时才退回旧的静态色块/整图绘制
+                    Painter.Sprite(_app, _app.Assets.PlayerImage, playerPx, playerPy,
+                                   cell * PlayerDrawCells,
+                                   UiPalette.PlayerR, UiPalette.PlayerG, UiPalette.PlayerB);
+                }
+
+                if (hasSprite && visual.Weapon != null && weaponFront)
+                    visual.Weapon.Draw(player, playerPx, playerPy, roleScale, cell,
+                                       visual.Anim.FlipH);
+            }
+
+            // 敌人实体：模板 draw_enemy_pass 的占位表现（贴图缺失时退回墨色方块）。
+            for (int i = 0; i < battle.Enemies.Count; i++)
+            {
+                Enemy enemy = battle.Enemies[i];
+                if (enemy.Dead) continue;
+
+                // 敌人同样使用插值后的位置，消除 20Hz 逻辑步进的顿挫。
+                float ex = RenderCenterX(enemy, renderAlpha) * cell - _camX;
+                float ey = RenderCenterY(enemy, renderAlpha) * cell - _camY;
+                Painter.Sprite(_app, _app.Assets.EnemyImage, ex, ey,
+                               cell * EnemyDrawCells, 40, 40, 45);
+
+                float ratio = enemy.MaxHp > 0 ? (float)enemy.Hp / enemy.MaxHp : 0f;
+                float bw = cell * 0.5f;
+                float bh = cell * 0.06f;
+                float bx = ex - bw * 0.5f;
+                float by = ey - cell * 0.55f;
+                Painter.Fill(_app, bx, by, bw, bh, 40, 40, 45, 220);
+                if (ratio > 0f)
+                {
+                    Painter.Fill(_app, bx + 1f, by + 1f,
+                                 (bw - 2f) * ratio, bh - 2f, 200, 60, 50, 255);
+                }
+            }
+
+            // 飞行中的箭：模板 draw_bullet_pass 的 tilesheet row9 col7 箭贴图，
+            // 按速度方向旋转（贴图箭尖朝上，旋转角 = 速度角 + 90°）。
+            Image arrow = GetArrowImage();
+            for (int i = 0; i < battle.Bullets.Count; i++)
+            {
+                Bullet bullet = battle.Bullets[i];
+                float x1 = Fixed.ToFloat(bullet.CenterX) * cell - _camX;
+                float y1 = Fixed.ToFloat(bullet.CenterY) * cell - _camY;
+
+                if (arrow != null)
+                {
+                    float vx = Fixed.ToFloat(bullet.Vx);
+                    float vy = Fixed.ToFloat(bullet.Vy);
+                    float ang = (vx == 0f && vy == 0f)
+                        ? 0f
+                        : (float)Math.Atan2(vy, vx) + (float)(Math.PI * 0.5);
+                    float scale = cell / 64f;   // 箭贴图 1 米 = 1 格
+                    Bindings.JoyR2dImageDrawExScalar(arrow, 448f, 576f, 64f, 64f,
+                        x1, y1, ang, scale, scale, 32f, 32f);
+                }
+                else
+                {
+                    // 图集缺失时的替代画法：上一帧中心到当前帧中心的线段
+                    float x0 = (Fixed.ToFloat(bullet.PrevX) + Fixed.ToFloat(bullet.Width) * 0.5f) * cell - _camX;
+                    float y0 = (Fixed.ToFloat(bullet.PrevY) + Fixed.ToFloat(bullet.Height) * 0.5f) * cell - _camY;
+                    Painter.Line(_app, x0, y0, x1, y1,
+                                 UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB, 255);
+                }
+            }
+        }
+
+        /// <summary>懒加载飞行箭贴图（tilesheet.png）；失败返回 null，调用方退回线段画法。</summary>
+        private Image GetArrowImage()
+        {
+            if (_arrowImageTried) return _arrowImage;
+            _arrowImageTried = true;
+            try { _arrowImage = Bindings.ImageCreate(_app.R2d, "tilesheet.png"); }
+            catch (InvalidOperationException) { _arrowImage = null; }
+            return _arrowImage;
+        }
+
+        /// <summary>
+        /// 借 joy 的 tilemap 渲染器画一层瓦片。返回 false 表示这一帧画不了瓦片
+        /// （无图集 / 渲染器建不出来 / 该层不存在），调用方据此退回占位画法。
+        /// </summary>
+        private bool DrawTileLayer(GameWorld map, string layerName, float cell)
+        {
+            if (_tileRenderFailed || map == null || map.Tilemap == null || !map.TileArtAvailable)
+                return false;
+
+            if (_tileRender == null)
+            {
+                try
+                {
+                    _tileRender = Bindings.JtilemapRenderCreate(_app.R2d, AssetPaths.TileBase, null, null);
+                }
+                catch (InvalidOperationException)
+                {
+                    _tileRenderFailed = true;
+                    return false;
+                }
+            }
+
+            // 每格画布像素随窗口缩放变化，逐帧同步；相机是画布像素偏移。
+            Bindings.JtilemapRenderSetTilePx(_tileRender, cell);
+            return Bindings.JtilemapRenderLayer(_tileRender, map.Tilemap, layerName,
+                                                _camX, _camY, (uint)(_elapsedSeconds * 1000f));
+        }
+
+        /// <summary>没有瓦片图时的占位画法：碰撞格涂墨 + 淡色网格线。</summary>
+        private void DrawGridPlaceholder(GameWorld map, float cell)
+        {
+            int gx0 = Math.Max(0, (int)Math.Floor(_camX / cell));
+            int gy0 = Math.Max(0, (int)Math.Floor(_camY / cell));
+            int gx1 = Math.Min(map.Width - 1, (int)Math.Ceiling((_camX + _app.Width) / cell));
+            int gy1 = Math.Min(map.Height - 1, (int)Math.Ceiling((_camY + _app.Height) / cell));
+
+            for (int gy = gy0; gy <= gy1; gy++)
+            {
+                for (int gx = gx0; gx <= gx1; gx++)
+                {
+                    if (map.At(gx, gy) != '#') continue;
+                    float px = gx * cell - _camX;
+                    float py = gy * cell - _camY;
+                    Painter.Fill(_app, px, py, cell, cell,
+                                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
+                }
+            }
+
+            // 淡色网格线（16px/格，按逻辑分辨率缩放）
+            float mapW = map.Width * cell;
+            float mapH = map.Height * cell;
+            for (int gx = 0; gx <= map.Width; gx++)
+            {
+                float px = gx * cell - _camX;
+                if (px < 0f || px > _app.Width) continue;
+                Painter.Line(_app, px, Math.Max(0f, -_camY), px,
+                             Math.Min(_app.Height, mapH - _camY),
+                             UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 150);
+            }
+            for (int gy = 0; gy <= map.Height; gy++)
+            {
+                float py = gy * cell - _camY;
+                if (py < 0f || py > _app.Height) continue;
+                Painter.Line(_app, Math.Max(0f, -_camX), py,
+                             Math.Min(_app.Width, mapW - _camX), py,
+                             UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 150);
+            }
+        }
+
+        private void DrawHud(BattleWorld battle, Player localPlayer, int logicTicks)
+        {
+            if (battle == null) return;
+            float s = Scale;
+
+            string debug = "FPS " + ((int)_app.Fps) + "    FRAME " + _app.Frame +
+                          "    TICK " + logicTicks + "    HP " + (localPlayer != null ? localPlayer.Hp : 0);
+
+            int total = GameWorld.EnemyTotal(_app.SelectedLevel);
+            int remaining = total - battle.Kills;
+            if (remaining < 0) remaining = 0;
+            if (remaining > total) remaining = total;
+            string counter = "剩余 " + remaining + " / " + total;
+            Font font = _app.Assets.FontSmall;
+            if (font != null)
+            {
+                int tw = TextWidth(font, counter);
+                const float padX = 8f;
+                const float padY = 3f;
+                float w = tw + padX * 2f * s;
+                float h = (14f + padY * 2f) * s;
+                // 暂停按钮：右上角 36x36、边距 8；敌人纸片放在它正下方，右对齐。
+                float x = _app.Width - w - 8f * s;
+                float y = (8f + 36f + 8f) * s;
+
+                Painter.Fill(_app, x + 1.5f * s, y + 1.5f * s, w, h, 0, 0, 0, 25);
+                Painter.Fill(_app, x, y, w, h, 250, 248, 242, 150);
+                Painter.Stroke(_app, x, y, w, h, 70, 70, 80, 150);
+                Painter.Fill(_app, x, y, 3f * s, h, 200, 60, 50, 200);
+
+                // 剩余数量少时用朱砂色，提醒快清完了。
+                int tr = remaining <= 10 ? 190 : 40;
+                int tg = remaining <= 10 ? 50 : 40;
+                int tb = remaining <= 10 ? 40 : 45;
+                Painter.Text(_app, counter, x + padX * s, y + padY * s, tr, tg, tb);
+            }
+
+            if (!ShowDebugHud || localPlayer == null) return;
+            // 模板 frame_display_pass：白色描边 + 深灰字，透明底。
+            DrawTextShadowed(debug, 8f * s, 20f * s);
+        }
+
+        /// <summary>模板 jtext_printf_scaled 的 1px 白色描边（暗/亮背景都可读）。</summary>
+        private void DrawTextShadowed(string text, float x, float y)
+        {
+            Font font = _app.Assets.FontSmall;
+            if (font == null || string.IsNullOrEmpty(text)) return;
+            Bindings.JtextPrintx(_app.R2d, font, text, 255u, 255u, 255u, 170u, x + 1f, y + 1f);
+            Bindings.JtextPrintx(_app.R2d, font, text, 60u, 60u, 70u, 235u, x, y);
+        }
+
+        private int TextWidth(Font font, string text)
+        {
+            if (font == null || string.IsNullOrEmpty(text)) return 0;
+            return Bindings.JoyR2dTextMeasureW(_app.R2d, font, text);
+        }
+    }
+}
