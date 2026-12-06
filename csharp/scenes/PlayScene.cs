@@ -186,7 +186,7 @@ namespace JoyGame.Scenes
             _renderer.AdvanceTime(dt);
 
             // 模板 GameScene::Update 的第一步：network_update()（收包/建房列表更新）。
-            _net.NetworkUpdate();
+            _net.NetworkUpdate(dt);
 
             // 模板 GameScene::Update：暂停时也继续广播，房间不会从大厅里消失。
             UpdateLanBeacon(dt);

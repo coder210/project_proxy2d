@@ -28,6 +28,10 @@ namespace JoyGame.Game
         private const int MaxLeaves = 32;
         private const int MaxInputs = 64;
         private const int MaxFramesPerForward = 8;
+        /// <summary>客户端断线后重试间隔（秒）。</summary>
+        private const float ReconnectInterval = 1.0f;
+        /// <summary>单次建链超时（秒）：超时未收到 Connected 就销毁重试。</summary>
+        private const float ConnectTimeout = 5.0f;
 
         private sealed class Connection
         {
@@ -79,6 +83,12 @@ namespace JoyGame.Game
         private int _lastSentAttack = -1;
         private int _lastSentYaw = -1;
 
+        // 客户端自动重连：断线后销毁旧 peer，按间隔重建；建链阶段单独计超时。
+        private float _reconnectTimer;
+        private float _connectTimeout;
+        private bool _clientConnected;
+        private bool _disposed;
+
         public BattleNetwork(GameHost app, BattleWorld world, NetModeConfig cfg)
         {
             _app = app;
@@ -99,13 +109,28 @@ namespace JoyGame.Game
             }
             else if (_cfg.Transport == NetTransport.Client)
             {
-                _client = NetFactory.CreateClient(NetClientType.WebSocket,
-                                                  _app.Settings.ServerIp, _app.Settings.ServerPort);
-                Joy.Host.log(_client != null
-                    ? "[net] client connecting to " + _app.Settings.ServerIp + ":" +
-                      _app.Settings.ServerPort
-                    : "[net] client create FAILED");
+                ConnectClient();
             }
+        }
+
+        /// <summary>建立（或重建）客户端连接；失败时保持 _client == null 交给重连计时器重试。</summary>
+        private void ConnectClient()
+        {
+            _client = NetFactory.CreateClient(NetClientType.WebSocket,
+                                              _app.Settings.ServerIp, _app.Settings.ServerPort);
+            _clientConnected = false;
+            _connectTimeout = ConnectTimeout;
+            Joy.Host.log(_client != null
+                ? "[net] client connecting to " + _app.Settings.ServerIp + ":" +
+                  _app.Settings.ServerPort
+                : "[net] client create FAILED");
+        }
+
+        private void DisposeClient()
+        {
+            _client?.Dispose();
+            _client = null;
+            _clientConnected = false;
         }
 
         /// <summary>房主本地玩家加入；与客户端 CMD_PLAYER_JOIN 走同一条 joins 管道。</summary>
@@ -131,18 +156,48 @@ namespace JoyGame.Game
         }
 
         /// <summary>模板 networkUpdate()：每渲染帧一次。</summary>
-        public void NetworkUpdate()
+        public void NetworkUpdate(float dt)
         {
             if (_server != null)
             {
                 _server.Update();
                 ServerReceive();
             }
-            else if (_client != null)
+            else if (_cfg.Transport == NetTransport.Client)
             {
-                _client.Update();
-                ClientReceive();
+                if (_client != null)
+                {
+                    _client.Update();
+                    ClientReceive();
+                }
+                UpdateClientLink(dt);
             }
+        }
+
+        /// <summary>
+        /// 客户端链路维持：未连接时按间隔重建，建链超时则丢弃重试。
+        /// 断线重连会重新走 loading，因此世界会按服务端快照重建，不保留断线前的局部状态。
+        /// </summary>
+        private void UpdateClientLink(float dt)
+        {
+            if (_disposed) return;
+
+            if (_client == null)
+            {
+                _reconnectTimer -= dt;
+                if (_reconnectTimer > 0f) return;
+                _reconnectTimer = ReconnectInterval;
+                Joy.Host.log("[net] reconnect attempt");
+                ConnectClient();
+                return;
+            }
+
+            if (_clientConnected) return;
+            _connectTimeout -= dt;
+            if (_connectTimeout > 0f) return;
+            Joy.Host.log("[net] connect timeout, retry later");
+            DisposeClient();
+            _reconnectTimer = ReconnectInterval;
         }
 
         // ============================================================
@@ -389,18 +444,27 @@ namespace JoyGame.Game
 
         private void ClientReceive()
         {
-            while (_client.Poll(out NetEvent ev))
+            NetEvent ev;
+            while (_client != null && _client.Poll(out ev))
             {
                 if (ev.Type == NetEventType.Connected)
                 {
                     // 新连接（含断线重连）：清掉旧会话的去重缓存，保证下一帧重发当前输入。
+                    _clientConnected = true;
                     ResetInputCache();
                     Joy.Host.log("[net] connected, request loading");
                     _client.Send(Protocol.PackC2S(Protocol.CmdLoading, 0, 0, 0, 0));
                 }
                 else if (ev.Type == NetEventType.Disconnected)
                 {
-                    Joy.Host.log("[net] disconnected conv=" + ev.Conv);
+                    Joy.Host.log("[net] disconnected conv=" + ev.Conv + ", reconnect in " +
+                                 ReconnectInterval + "s");
+                    DisposeClient();
+                    // 旧会话的命令帧不能跨重连继续消费，等新 loading 重建后再模拟。
+                    _recvCommands.Clear();
+                    ServerFrameId = 0;
+                    ResetInputCache();
+                    _reconnectTimer = ReconnectInterval;
                 }
                 else if (ev.Type == NetEventType.Message && ev.Data != null)
                 {
@@ -580,6 +644,7 @@ namespace JoyGame.Game
 
         public void Dispose()
         {
+            _disposed = true;
             _client?.Dispose();
             _server?.Dispose();
             _client = null;
