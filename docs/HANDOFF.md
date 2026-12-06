@@ -222,13 +222,13 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 
 需要的组件（模板 `components/`）：`id`、`logic_position/rect/velocity`、`player`、`player_event_input`、`player_state_input`、`enemy`、`ai`、`action_state`、`health`、`bullet`、`knockback`、`pathfinding`、`net`、`net_session`、`global_state`、`game_runtime`、`connection`、`spawn_point`。
 
-把 §3.3 列出的字段补齐后，再决定是复用还是删除 `csharp/systems/` 下的旧底稿。
+旧 `csharp/systems/` 与 `csharp/components/` 底稿已确认不参与编译并已删除；当前实现是 `csharp/game/` 的 OOP 聚合根（`systems/` 仅保留 GameWorld / PlayerAnimator / HeldWeaponRenderer）。
 
 ### 阶段 D：帧同步网络接入
 
 目标：Single / Host / Client / Server 四模式按模板跑通。
 
-1. 重写/校正 `csharp/systems/NetworkManager.cs`（现有 628 行是模板 1:1 底稿，但按旧组件写的；API 依赖已由 `csharp/net/` 全部备齐）。
+1. 联机实现已落在 `csharp/game/BattleNetwork.cs`；旧的 `csharp/systems/NetworkManager.cs` 已删除，不再维护。
 2. 接线点（照 `game_scene.cpp`）：
    - 每渲染帧：`NetworkUpdate()`（服务端 `Update+Poll`，客户端 `Update+Poll`）；
    - 每逻辑 tick：`tick()` → 分配帧号、采集本地输入、打包命令、`InputForwarding()`；
