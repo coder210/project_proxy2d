@@ -24,6 +24,11 @@ namespace JoyGame.Layers
         private readonly GameHost _app;
         private bool _prevMouseLeft;
 
+        // 模板引擎 button_draw 的显示色：每帧向目标色靠拢 15%，悬停/按下是渐变而不是瞬变。
+        private readonly float[] _dispR = { 255f, 255f, 255f, 255f };
+        private readonly float[] _dispG = { 255f, 255f, 255f, 255f };
+        private readonly float[] _dispB = { 255f, 255f, 255f, 255f };
+
         public MenuLayer(GameHost app)
         {
             _app = app;
@@ -33,12 +38,13 @@ namespace JoyGame.Layers
 
         private void Cell(int i, out float x, out float y, out float w, out float h)
         {
+            // 模板 menu_layer.cpp：120x44、间距 12、整体垂直居中后再下移 20（按设计稿 480x320）。
             float s = Scale;
-            w = 128.0f * s;
-            h = 48.0f * s;
-            float gap = 16.0f * s;
+            w = 120.0f * s;
+            h = 44.0f * s;
+            float gap = 12.0f * s;
             float block = h * 4 + gap * 3;
-            float startY = (_app.Height - block) * 0.5f;
+            float startY = (_app.Height - block) * 0.5f + 20.0f * s;
             x = (_app.Width - w) * 0.5f;
             y = startY + (h + gap) * i;
         }
@@ -57,6 +63,7 @@ namespace JoyGame.Layers
                 if (justPressed && hover)
                 {
                     // 模板必须互斥，否则一次多点会连发（EXIT 最后会退出）
+                    _app.Audio.PlayUi(UiSoundKind.Click);
                     _app.Scenes.PostUserEvent(MenuEvent, Codes[i]);
                     break;
                 }
@@ -74,15 +81,23 @@ namespace JoyGame.Layers
                 bool hover = Bindings.Collision2dCheckPointRectangle(_app.Input.MouseX, _app.Input.MouseY, x, y, w, h);
                 bool down = hover && _app.Input.MouseLeft;
 
-                int r = down ? UiPalette.ButtonPressedR : (hover ? UiPalette.ButtonHoverR : UiPalette.CardR);
-                int g = down ? UiPalette.ButtonPressedG : (hover ? UiPalette.ButtonHoverG : UiPalette.CardG);
-                int b = down ? UiPalette.ButtonPressedB : (hover ? UiPalette.ButtonHoverB : UiPalette.CardB);
-                Painter.Fill(_app, x, y, w, h, r, g, b);
-                Painter.Stroke(_app, x, y, w, h,
-                               UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
-                // 模板 menu_layer.cpp：button_set_textx(..., simhei_font24 = 24px, ...)
+                // 模板 UIStyle::applyPaperButton：常态纯白、悬停浅灰蓝、按下更深。
+                int tr = down ? UiPalette.ButtonPressedR : (hover ? UiPalette.ButtonHoverR : 255);
+                int tg = down ? UiPalette.ButtonPressedG : (hover ? UiPalette.ButtonHoverG : 255);
+                int tb = down ? UiPalette.ButtonPressedB : (hover ? UiPalette.ButtonHoverB : 255);
+                const float t = 0.15f;
+                _dispR[i] += (tr - _dispR[i]) * t;
+                _dispG[i] += (tg - _dispG[i]) * t;
+                _dispB[i] += (tb - _dispB[i]) * t;
+                Painter.Fill(_app, x, y, w, h, (int)_dispR[i], (int)_dispG[i], (int)_dispB[i]);
+
+                // 模板引擎按钮：1px 外框 + 内缩 1px 再描一圈，形成约 2px 黑框。
+                Painter.Stroke(_app, x, y, w, h, 0, 0, 0);
+                Painter.Stroke(_app, x + 1f, y + 1f, w - 2f, h - 2f, 0, 0, 0);
+
+                // 模板 menu_layer.cpp：font24、纯黑字、文字下沉 3。
                 Painter.TextCenter(_app, Labels[i], x + w * 0.5f, y + h * 0.5f + 3.0f * Scale,
-                                   big: true, r: UiPalette.InkR, g: UiPalette.InkG, b: UiPalette.InkB);
+                                   big: true, r: 0, g: 0, b: 0);
             }
         }
 

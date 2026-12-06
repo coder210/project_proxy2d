@@ -121,13 +121,18 @@ namespace JoyGame.Scenes
                 UiPalette.CardR, UiPalette.CardG, UiPalette.CardB, 255);
             Bindings.JoyR2dCheckboxSetStateInt(_collisionCb, App.Settings.ShowCollision ? 1 : 0);
 
+            // 模板 settings_scene.cpp：底部居中 100x36，三态同为纯白（applyFlatButton）。
             _backButton = Bindings.ButtonCreate(App.R2d,
-                ((App.Width - 96.0f * Scale) * 0.5f) / App.Width, (288.0f * Scale) / App.Height,
-                (96.0f * Scale) / App.Width, (32.0f * Scale) / App.Height);
-            Painter.ApplyPaperButton(_backButton);
-            Bindings.ButtonSetTextOffset(_backButton, 0, 2.0f * Scale);
-            Bindings.ButtonSetTextx(_backButton, font24, "返回",
-                UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
+                (App.Width * 0.5f) / App.Width, (288.0f * Scale) / App.Height,
+                (100.0f * Scale) / App.Width, (36.0f * Scale) / App.Height);
+            Bindings.ButtonSetNormalColor(_backButton, 255, 255, 255, 255);
+            Bindings.ButtonSetHoverColor(_backButton, 255, 255, 255, 255);
+            Bindings.ButtonSetPressedColor(_backButton, 255, 255, 255, 255);
+            Bindings.ButtonSetTextOffset(_backButton, 0, 3.0f);
+            Bindings.ButtonSetTextx(_backButton, font24, "返回", 0, 0, 0, 255);
+
+            // 模板 settings_scene：进设置页用独立设备循环试听 BGM，滑块可实时听到音乐音量。
+            App.Audio.StartPreviewBgm();
         }
 
         public override void Update(float dt)
@@ -152,7 +157,10 @@ namespace JoyGame.Scenes
                 if (fs || col) { /* sync_settings 在末尾写回 */ }
 
                 if (Bindings.ButtonIsPressed(_backButton, mx, my))
+                {
+                    App.Audio.PlayUi(UiSoundKind.Click);
                     App.Scenes.PostUserEvent(SettingsEvent, SettingsBack);
+                }
             }
             if (released)
             {
@@ -302,12 +310,8 @@ namespace JoyGame.Scenes
 
         private static int DigitOf(InputSnapshot input)
         {
-            int[] keys =
-            {
-                Scancodes.Num0, Scancodes.Num1, Scancodes.Num2, Scancodes.Num3, Scancodes.Num4,
-                Scancodes.Num5, Scancodes.Num6, Scancodes.Num7, Scancodes.Num8, Scancodes.Num9,
-            };
-            for (int d = 0; d < 10; d++) if (input.GetKeyWasPressed(keys[d])) return d;
+            for (int d = 0; d < 10; d++)
+                if (input.GetKeyWasPressed(Scancodes.DigitKey(d))) return d;
             return -1;
         }
 
@@ -352,21 +356,37 @@ namespace JoyGame.Scenes
                 port != s.ServerPort) { s.ServerPort = port; changed = true; }
 
             float bgm = Bindings.SliderGetValue(_bgmSlider);
-            if (Math.Abs(bgm - s.BgmVolume) > 0.0001f) { s.BgmVolume = bgm; changed = true; }
+            if (Math.Abs(bgm - s.BgmVolume) > 0.0001f)
+            {
+                s.BgmVolume = bgm;
+                App.Audio.SetBgmVolume(bgm);   // 游戏 BGM 与设置页试听同步
+                changed = true;
+            }
 
             float sfx = Bindings.SliderGetValue(_sfxSlider);
-            if (Math.Abs(sfx - s.SfxVolume) > 0.0001f) { s.SfxVolume = sfx; changed = true; }
+            if (Math.Abs(sfx - s.SfxVolume) > 0.0001f)
+            {
+                s.SfxVolume = sfx;
+                App.Audio.SetSfxVolume(sfx);   // 弓箭/脚步与 UI 音效同一档音量
+                changed = true;
+            }
 
             bool fs = Bindings.JoyR2dCheckboxGetStateInt(_fullscreenCb) == 1;
             if (fs != s.Fullscreen)
             {
                 s.Fullscreen = fs;
                 Bindings.WindowSetFullscreen(App.Window, fs);
+                App.Audio.PlayUi(UiSoundKind.Switch);
                 // 全屏只影响当前进程，不触发 settings.cfg 写盘
             }
 
             bool showCol = Bindings.JoyR2dCheckboxGetStateInt(_collisionCb) == 1;
-            if (showCol != s.ShowCollision) { s.ShowCollision = showCol; changed = true; }
+            if (showCol != s.ShowCollision)
+            {
+                s.ShowCollision = showCol;
+                App.Audio.PlayUi(UiSoundKind.Switch);
+                changed = true;
+            }
 
             if (changed) s.Save();
         }
@@ -377,14 +397,12 @@ namespace JoyGame.Scenes
             float h = App.Height;
             float s = Scale;
 
-            Painter.Fill(App, 0f, 0f, w, h,
-                         UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
-            Painter.DrawPaperGrid(App, GameConfig.PixelsPerCell * s, 90);
+            Painter.Fill(App, 0f, 0f, w, h, 255, 255, 255, 255);
 
             // 标题：模板 font28 (28px)，水平居中
             float titleW = Bindings.JoyR2dTextMeasureW(App.R2d, App.Assets.FontTitle, "设置");
             DrawText(App.Assets.FontTitle, "设置", (w - titleW) * 0.5f, 12.0f * s,
-                     UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
+                     30, 30, 40);
 
             string[] labels = { "服务器IP", "端口", "音乐", "音效" };
             for (int row = 0; row < 4; row++)
@@ -393,7 +411,7 @@ namespace JoyGame.Scenes
                 DrawText(App.Assets.FontBig, labels[row], lx,
                          ly + (lh - Bindings.JoyR2dTextMeasureH(App.R2d, App.Assets.FontBig,
                              labels[row])) * 0.5f,
-                         UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
+                         50, 50, 60);
             }
 
             DrawPercent(App.Assets.FontBig, App.Settings.BgmVolume,
@@ -424,8 +442,7 @@ namespace JoyGame.Scenes
             string text = ((int)(value * 100.0f)).ToString(CultureInfo.InvariantCulture) + "%";
             int tw = Bindings.JoyR2dTextMeasureW(App.R2d, font, text);
             int th = Bindings.JoyR2dTextMeasureH(App.R2d, font, text);
-            DrawText(font, text, rightX - tw, cy - th * 0.5f,
-                     UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
+            DrawText(font, text, rightX - tw, cy - th * 0.5f, 50, 50, 60);
         }
 
         /// <summary>
@@ -469,6 +486,8 @@ namespace JoyGame.Scenes
 
         public override void Destroy()
         {
+            // 模板 SettingsScene::Destroy：停止并释放 BGM 试听，避免回菜单后仍响。
+            App.Audio.StopPreviewBgm();
             // 切场景/返回时收起软键盘，避免键盘悬在下一个页面上
             App.Input.HideSoftKeyboard();
             Free(_ipCombo, Bindings.ComboboxInputDestroy);

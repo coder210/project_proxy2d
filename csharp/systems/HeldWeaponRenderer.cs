@@ -1,0 +1,216 @@
+using System;
+using System.Collections.Generic;
+using Joy.Api;
+using JoyGame.Config;
+using JoyGame.Game;
+using JoyGame.Net;
+using JoyGame.Runtime;
+
+namespace JoyGame.Systems
+{
+    /// <summary>
+    /// 模板 passes/draw_player_pass.h 的 draw_held_weapon() 移植：
+    /// 每个角色按 characters.json 的 weapon 字段固定持有不同武器，
+    /// 按 weapons.json 的 row/col 裁 64x64 合图、绕 grip 握点旋转，
+    /// hold_scale/hold_dx/hold_dy/hold_angle 控制大小、握距与手高。
+    /// 近战攻击沿基角 ±75° 挥扫，远程拉弓后撤；纯渲染，不参与逻辑与快照。
+    /// </summary>
+    internal sealed class HeldWeaponRenderer
+    {
+        private const float Pi = 3.14159265f;
+        private const float HoldDistScale = 1.35f;     // 武器整体沿瞄准方向推离角色
+        private const float MeleeSwingHalfDeg = 75f;
+        private const float BowCellPx = 64f;
+        private const float BowCellY = 576f;           // tilesheet.png 第 9 行
+        private const float BowWithArrowX = 320f;
+        private const float BowNoArrowX = 384f;
+
+        private readonly GameHost _app;
+        private readonly Dictionary<string, Image> _images = new Dictionary<string, Image>();
+        private readonly string _handPath;
+
+        public HeldWeaponRenderer(GameHost app, CharacterDef def)
+        {
+            _app = app;
+
+            string dir = def.SpriteDir ?? "";
+            if (dir.Length > 0 && dir[dir.Length - 1] != '/') dir += "/";
+            _handPath = dir + "hand.png";
+        }
+
+        /// <summary>
+        /// 在角色中心 (cx, cy) 处绘制其固定武器。roleScale 与角色帧同基准，
+        /// pixelsPerMeter 用于把 weapons.json 的米制握距换算到当前画布。
+        /// </summary>
+        public void Draw(Player player, float cx, float cy, float roleScale,
+                         float pixelsPerMeter, bool flipH)
+        {
+            if (player == null) return;
+            WeaponDef wd = player.WeaponInfo;
+            if (wd == null) return;
+
+            string atlas = WeaponCatalog.AtlasPath;
+            if (string.IsNullOrEmpty(atlas)) return;
+            Image img = GetImage(atlas);
+            if (img == null) return;
+
+            float scale = roleScale * wd.HoldScale;
+
+            bool hasAim = player.AimYaw >= 0 && player.AimYaw <= Protocol.AimYawMax;
+            float aim = hasAim ? Protocol.AimYawDegrees(player.AimYaw) : 270f;
+            float reach = 1f;
+            bool useArrow = player.ArrowGoneTicks == 0;
+            bool attacking = player.AttackTimer > 0;
+
+            if (attacking)
+            {
+                // 远程或已有瞄准数据时沿瞄准方向；否则近战沿用攻击锁定的 4 向。
+                float baseAim = (wd.Kind == 0 || hasAim) ? aim : DirToAngleDeg(player.AttackDir);
+                float p = 1f - (float)player.AttackTimer / GameConfig.AttackDuration;
+
+                if (wd.Kind == 1)
+                {
+                    // 近战：沿基角 ±75° 挥扫，ease-out（起手快、收势慢），并带握点前刺脉冲。
+                    float e = 1f - (1f - p) * (1f - p);
+                    aim = baseAim - MeleeSwingHalfDeg + 2f * MeleeSwingHalfDeg * e;
+                    reach = 1f + 0.30f * (float)Math.Sin(p * Pi);
+                }
+                else
+                {
+                    // 远程(弓)：前 SHOOT_DRAW_TICKS 撒放(0→1)，其余回位(1→0)。
+                    int elapsed = GameConfig.AttackDuration - player.AttackTimer;
+                    float drawAmt;
+                    if (elapsed <= GameConfig.ShootDrawTicks)
+                    {
+                        drawAmt = (float)elapsed / GameConfig.ShootDrawTicks;
+                    }
+                    else
+                    {
+                        int rec = GameConfig.AttackDuration - GameConfig.ShootDrawTicks;
+                        drawAmt = rec > 0 ? (float)player.AttackTimer / rec : 0f;
+                    }
+                    if (drawAmt < 0f) drawAmt = 0f;
+                    else if (drawAmt > 1f) drawAmt = 1f;
+                    reach = 1.15f - 0.47f * drawAmt;   // 后撤：1.15 → 0.68 → 1.15
+                    aim = baseAim;                     // 弓始终指向瞄准方向，不挥扫
+                }
+            }
+
+            // 取武器格子：近战用 weapons.png；远程(弓)优先用 tilesheet 的有箭/无箭两帧。
+            float srcX = wd.Col * WeaponCatalog.CellPx;
+            float srcY = wd.Row * WeaponCatalog.CellPx;
+            float srcW = WeaponCatalog.CellPx;
+            float srcH = WeaponCatalog.CellPx;
+            Image wimg = img;
+            if (wd.Kind == 0)
+            {
+                Image tsimg = GetImage("tilesheet.png");
+                if (tsimg != null)
+                {
+                    wimg = tsimg;
+                    srcX = useArrow ? BowWithArrowX : BowNoArrowX;
+                    srcY = BowCellY;
+                    srcW = BowCellPx;
+                    srcH = BowCellPx;
+                }
+            }
+
+            float rad = aim * Pi / 180f;
+            float cos = (float)Math.Cos(rad);
+            float sin = (float)Math.Sin(rad);
+            float rr = wd.HoldDx * pixelsPerMeter * reach;
+            float ry = wd.HoldDy * pixelsPerMeter;
+
+            float px;
+            float py;
+            if (!attacking && wd.Kind == 1 && !hasAim)
+            {
+                // 无瞄准数据（键盘从未按过方向）：近战竖举在肩后。
+                px = cx + (flipH ? -ry : ry) * 1.8f;
+                py = cy - rr * 0.9f * HoldDistScale;
+            }
+            else if (!attacking)
+            {
+                // 待机：沿瞄准方向正前方持握（弓始终可见）。
+                px = cx + cos * rr * 1.15f * HoldDistScale;
+                py = cy + sin * rr * 1.15f * HoldDistScale;
+            }
+            else
+            {
+                // 攻击：近战带手高侧移；远程只沿瞄准方向前后移动。
+                float perp = wd.Kind == 0 ? 0f : ry;
+                px = cx + cos * rr * HoldDistScale - sin * perp;
+                py = cy + sin * rr * HoldDistScale + cos * perp;
+            }
+
+            float angle = (aim - wd.HoldAngle) * Pi / 180f;
+            float originX = wd.GripX >= 0f ? wd.GripX : srcW * 0.5f;
+            float originY = wd.GripY >= 0f ? wd.GripY : srcH * 0.5f;
+            Bindings.JoyR2dImageDrawExScalar(wimg, srcX, srcY, srcW, srcH,
+                px, py, angle, scale, scale, originX, originY);
+
+            // 手：角色目录下的 hand.png 画在握点上，盖住武器。
+            Image hand = GetImage(_handPath);
+            if (hand == null) return;
+            float hw = Bindings.JoyR2dGetImageSizeW(hand);
+            float hh = Bindings.JoyR2dGetImageSizeH(hand);
+            if (hw <= 0f || hh <= 0f) return;
+
+            float handX = px;
+            float handY = py;
+            if (wd.HandDx != 0f || wd.HandDy != 0f)
+            {
+                float hc = (float)Math.Cos(angle);
+                float hs = (float)Math.Sin(angle);
+                float lx = wd.HandDx * scale;
+                float ly = wd.HandDy * scale;
+                handX = px + lx * hc - ly * hs;
+                handY = py + lx * hs + ly * hc;
+            }
+            DrawHand(hand, hw, hh, handX, handY, roleScale);
+
+            // 拉弦手：弓搭箭时在弦的 V 形顶点再画一只手（素材实测格内 (32,50)）。
+            if (wd.Kind == 0 && useArrow)
+            {
+                float ndx = (32f - originX) * scale;
+                float ndy = (50f - originY) * scale;
+                float hc = (float)Math.Cos(angle);
+                float hs = (float)Math.Sin(angle);
+                float sx = px + ndx * hc - ndy * hs;
+                float sy = py + ndx * hs + ndy * hc;
+                DrawHand(hand, hw, hh, sx, sy, roleScale);
+            }
+        }
+
+        private static void DrawHand(Image hand, float hw, float hh,
+                                     float x, float y, float scale)
+        {
+            Bindings.JoyR2dImageDrawExScalar(hand, 0f, 0f, hw, hh,
+                x, y, 0f, scale, scale, hw * 0.5f, hh * 0.5f);
+        }
+
+        /// <summary>dir（0=下 1=左 2=右 3=上）→ 世界角（度，0=右、顺时针为正）。</summary>
+        private static float DirToAngleDeg(int dir)
+        {
+            switch (dir)
+            {
+                case 0: return 90f;    // 下
+                case 1: return 180f;   // 左
+                case 2: return 0f;     // 右
+                case 3: return 270f;   // 上
+                default: return 0f;
+            }
+        }
+
+        private Image GetImage(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            Image img;
+            if (_images.TryGetValue(path, out img)) return img;
+            try { img = Bindings.ImageCreate(_app.R2d, path); }
+            catch (InvalidOperationException) { img = null; }
+            _images[path] = img;
+            return img;
+        }
+    }
+}

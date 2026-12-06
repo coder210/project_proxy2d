@@ -66,10 +66,8 @@ namespace JoyGame.Scenes
             float h = App.Height;
             float s = h / 320.0f;
 
-            // 纸底：与游戏场景地图底色一致
-            Painter.Fill(App, 0f, 0f, w, h,
-                         UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
-            Painter.DrawPaperGrid(App, GameConfig.PixelsPerCell * s, 90);
+            // 纯白底：与模板启动页/主菜单保持一致。
+            Painter.Fill(App, 0f, 0f, w, h, 255, 255, 255, 255);
 
             // Logo：对齐 16px 格，设计稿边长 96、y=48（480x320）
             if (_logo != null)
@@ -81,12 +79,12 @@ namespace JoyGame.Scenes
 
             // 标题：Logo 下方，y=176/320，深色
             Painter.TextCenter(App, "project proxy2d", w * 0.5f, 176.0f * s,
-                               big: true, r: UiPalette.SlateR, g: UiPalette.SlateG, b: UiPalette.SlateB);
+                               big: true, r: 30, g: 30, b: 40);
 
             // 版权行：底部，y = 1 - 32/320
             Painter.TextCenter(App, "Developed by 大懒虫工作室, 228407354@qq.com",
                                w * 0.5f, h - 32.0f * s,
-                               r: UiPalette.MutedTextR, g: UiPalette.MutedTextG, b: UiPalette.MutedTextB);
+                               r: 90, g: 90, b: 100);
         }
 
         public override void Destroy()

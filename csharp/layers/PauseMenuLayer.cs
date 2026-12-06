@@ -119,10 +119,26 @@ namespace JoyGame.Layers
                 switch (_page)
                 {
                     case Page.Menu:
-                        if (ResumeButton().Contains(mx, my)) CloseMenu();
-                        else if (SettingsButton().Contains(mx, my)) _page = Page.Settings;
-                        else if (MainMenuButton().Contains(mx, my)) ShowConfirm(ConfirmAction.MainMenu);
-                        else if (QuitButton().Contains(mx, my)) ShowConfirm(ConfirmAction.Quit);
+                        if (ResumeButton().Contains(mx, my))
+                        {
+                            _app.Audio.PlayUi(UiSoundKind.Click);
+                            CloseMenu();
+                        }
+                        else if (SettingsButton().Contains(mx, my))
+                        {
+                            _app.Audio.PlayUi(UiSoundKind.Click);
+                            _page = Page.Settings;
+                        }
+                        else if (MainMenuButton().Contains(mx, my))
+                        {
+                            _app.Audio.PlayUi(UiSoundKind.Click);
+                            ShowConfirm(ConfirmAction.MainMenu);
+                        }
+                        else if (QuitButton().Contains(mx, my))
+                        {
+                            _app.Audio.PlayUi(UiSoundKind.Click);
+                            ShowConfirm(ConfirmAction.Quit);
+                        }
                         break;
 
                     case Page.Confirm:
@@ -130,10 +146,12 @@ namespace JoyGame.Layers
                         UiRect ok = ConfirmOkButton();
                         if (cancel.Contains(mx, my))
                         {
+                            _app.Audio.PlayUi(UiSoundKind.Click);
                             _page = Page.Menu;
                         }
                         else if (ok.Contains(mx, my))
                         {
+                            _app.Audio.PlayUi(UiSoundKind.Click);
                             if (_confirmAction == ConfirmAction.Quit)
                             {
                                 Joy.Host.quit();
@@ -149,6 +167,7 @@ namespace JoyGame.Layers
                     case Page.Settings:
                         if (SettingsBackButton().Contains(mx, my))
                         {
+                            _app.Audio.PlayUi(UiSoundKind.Click);
                             SaveSettingsIfDirty();
                             _page = Page.Menu;
                         }
@@ -195,11 +214,13 @@ namespace JoyGame.Layers
             {
                 if (Math.Abs(v - _app.Settings.BgmVolume) < 0.001f) return;
                 _app.Settings.BgmVolume = v;
+                _app.Audio.SetBgmVolume(v);
             }
             else
             {
                 if (Math.Abs(v - _app.Settings.SfxVolume) < 0.001f) return;
                 _app.Settings.SfxVolume = v;
+                _app.Audio.SetSfxVolume(v);
             }
             _settingsDirty = true;
         }
@@ -210,13 +231,14 @@ namespace JoyGame.Layers
 
             float s = Scale;
 
+            // 以下数值全部对齐模板 layers/pause_menu_layer.cpp。
             if (_page == Page.Menu)
             {
-                UiRect panel = PanelRect(256f, 256f);
+                UiRect panel = PanelRect(230f, 268f);
                 DrawPanel(panel);
                 DrawTextCentered(_app.Assets.FontBig, "暂 停",
-                                 panel.X + panel.W * 0.5f, panel.Y + 16f * s,
-                                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
+                                 panel.X + panel.W * 0.5f, panel.Y + 18f * s,
+                                 InkR, InkG, InkB);
                 DrawButton(ResumeButton(), "继续", false);
                 DrawButton(SettingsButton(), "设置", false);
                 DrawButton(MainMenuButton(), "返回主菜单", false);
@@ -226,37 +248,40 @@ namespace JoyGame.Layers
 
             if (_page == Page.Confirm)
             {
-                UiRect panel = PanelRect(288f, 144f);
+                UiRect panel = PanelRect(250f, 140f);
                 DrawPanel(panel);
                 string title = _confirmAction == ConfirmAction.Quit ? "确定退出游戏？" : "确定返回主菜单？";
                 string sub = _confirmAction == ConfirmAction.Quit ? "对局进度不会保存" : "当前对局将结束";
                 DrawTextCentered(_app.Assets.FontBig, title,
-                                 panel.X + panel.W * 0.5f, panel.Y + 24f * s,
-                                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
-                DrawTextCentered(_app.Assets.FontSmall, sub,
-                                 panel.X + panel.W * 0.5f, panel.Y + 72f * s,
-                                 UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
+                                 panel.X + panel.W * 0.5f, panel.Y + 26f * s,
+                                 InkR, InkG, InkB);
+                DrawTextCentered(_app.Assets.FontBig, sub,
+                                 panel.X + panel.W * 0.5f, panel.Y + 56f * s,
+                                 90, 90, 98);
                 DrawButton(ConfirmCancelButton(), "取消", false);
-                DrawButton(ConfirmOkButton(), "确定", true);
+                DrawButton(ConfirmOkButton(), "确定", false);
                 return;
             }
 
             if (_page == Page.Settings)
             {
-                UiRect panel = PanelRect(288f, 224f);
+                UiRect panel = PanelRect(300f, 230f);
                 DrawPanel(panel);
                 DrawTextCentered(_app.Assets.FontBig, "设 置",
                                  panel.X + panel.W * 0.5f, panel.Y + 16f * s,
-                                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
-                DrawText(_app.Assets.FontBig, "音乐", panel.X + 20f * s, panel.Y + 64f * s,
-                         UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
-                DrawText(_app.Assets.FontBig, "音效", panel.X + 20f * s, panel.Y + 112f * s,
-                         UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
+                                 InkR, InkG, InkB);
+                DrawText(_app.Assets.FontBig, "音乐", panel.X + 22f * s, panel.Y + 64f * s,
+                         InkR, InkG, InkB);
+                DrawText(_app.Assets.FontBig, "音效", panel.X + 22f * s, panel.Y + 112f * s,
+                         InkR, InkG, InkB);
                 DrawSlider(SliderRect(0), _app.Settings.BgmVolume, _draggingBgm);
                 DrawSlider(SliderRect(1), _app.Settings.SfxVolume, _draggingSfx);
                 DrawButton(SettingsBackButton(), "返回", false);
             }
         }
+
+        // 模板 draw_panel / ink 色值。
+        private const int InkR = 28, InkG = 28, InkB = 32;
 
         private UiRect PanelRect(float designW, float designH)
         {
@@ -268,74 +293,71 @@ namespace JoyGame.Layers
 
         private UiRect ResumeButton()
         {
-            UiRect p = PanelRect(256f, 256f);
+            UiRect p = PanelRect(230f, 268f);
             float s = Scale;
-            return new UiRect(p.X + 32f * s, p.Y + 64f * s, 192f * s, 32f * s);
+            float bw = 190f * s, bh = 40f * s;
+            return new UiRect(p.X + (p.W - bw) * 0.5f, p.Y + 66f * s, bw, bh);
         }
 
         private UiRect SettingsButton()
         {
             UiRect b = ResumeButton();
             float s = Scale;
-            return new UiRect(b.X, b.Y + 48f * s, b.W, b.H);
+            return new UiRect(b.X, b.Y + 52f * s, b.W, b.H);
         }
 
         private UiRect MainMenuButton()
         {
             UiRect b = ResumeButton();
             float s = Scale;
-            return new UiRect(b.X, b.Y + 96f * s, b.W, b.H);
+            return new UiRect(b.X, b.Y + 104f * s, b.W, b.H);
         }
 
         private UiRect QuitButton()
         {
             UiRect b = ResumeButton();
             float s = Scale;
-            return new UiRect(b.X, b.Y + 144f * s, b.W, b.H);
+            return new UiRect(b.X, b.Y + 156f * s, b.W, b.H);
         }
 
         private UiRect ConfirmCancelButton()
         {
-            UiRect p = PanelRect(288f, 144f);
+            UiRect p = PanelRect(250f, 140f);
             float s = Scale;
-            return new UiRect(p.X + 32f * s, p.Y + p.H - 48f * s, 96f * s, 32f * s);
+            return new UiRect(p.X + 24f * s, p.Y + p.H - 56f * s, 96f * s, 36f * s);
         }
 
         private UiRect ConfirmOkButton()
         {
-            UiRect p = PanelRect(288f, 144f);
+            UiRect p = PanelRect(250f, 140f);
             float s = Scale;
-            return new UiRect(p.X + p.W - 128f * s, p.Y + p.H - 48f * s, 96f * s, 32f * s);
+            return new UiRect(p.X + p.W - 120f * s, p.Y + p.H - 56f * s, 96f * s, 36f * s);
         }
 
         private UiRect SliderRect(int index)
         {
-            UiRect p = PanelRect(288f, 224f);
+            UiRect p = PanelRect(300f, 230f);
             float s = Scale;
-            return new UiRect(p.X + 80f * s,
-                              p.Y + (index == 0 ? 80f : 128f) * s,
-                              p.W - 112f * s, 16f * s);
+            return new UiRect(p.X + 70f * s,
+                              p.Y + (index == 0 ? 70f : 118f) * s,
+                              p.W - 100f * s, 18f * s);
         }
 
         private UiRect SettingsBackButton()
         {
-            UiRect p = PanelRect(288f, 224f);
+            UiRect p = PanelRect(300f, 230f);
             float s = Scale;
-            return new UiRect(p.X + (p.W - 96f * s) * 0.5f,
-                              p.Y + 176f * s, 96f * s, 32f * s);
+            float bw = 100f * s, bh = 34f * s;
+            return new UiRect(p.X + (p.W - bw) * 0.5f,
+                              p.Y + p.H - bh - 16f * s, bw, bh);
         }
 
         private void DrawPanel(UiRect r)
         {
             float s = Scale;
             Painter.Fill(_app, r.X - 2f * s, r.Y - 2f * s, r.W + 4f * s, r.H + 4f * s,
-                         UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 40);
-            Painter.Fill(_app, r.X, r.Y, r.W, r.H,
-                         UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
-            Painter.DrawGridRect(_app, r.X, r.Y, r.W, r.H,
-                                 GameConfig.PixelsPerCell * s, 60);
-            Painter.Stroke(_app, r.X, r.Y, r.W, r.H,
-                           UiPalette.LineR, UiPalette.LineG, UiPalette.LineB);
+                         InkR, InkG, InkB);
+            Painter.Fill(_app, r.X, r.Y, r.W, r.H, 248, 246, 240);
         }
 
         private void DrawButton(UiRect r, string text, bool danger)
@@ -344,17 +366,18 @@ namespace JoyGame.Layers
             float my = _app.Input.MouseY;
             bool hover = r.Contains(mx, my);
             bool down = hover && _app.Input.MouseLeft;
-            int cr = down ? UiPalette.ButtonPressedR : (hover ? UiPalette.ButtonHoverR : UiPalette.CardR);
-            int cg = down ? UiPalette.ButtonPressedG : (hover ? UiPalette.ButtonHoverG : UiPalette.CardG);
-            int cb = down ? UiPalette.ButtonPressedB : (hover ? UiPalette.ButtonHoverB : UiPalette.CardB);
+            int cr = down ? UiPalette.ButtonPressedR : (hover ? UiPalette.ButtonHoverR : 255);
+            int cg = down ? UiPalette.ButtonPressedG : (hover ? UiPalette.ButtonHoverG : 255);
+            int cb = down ? UiPalette.ButtonPressedB : (hover ? UiPalette.ButtonHoverB : 255);
             Painter.Fill(_app, r.X, r.Y, r.W, r.H, cr, cg, cb);
-            Painter.Stroke(_app, r.X, r.Y, r.W, r.H,
-                           UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
-            Painter.TextCenter(_app, text, r.X + r.W * 0.5f, r.Y + r.H * 0.5f + 1f * Scale,
+            // 引擎 button_draw：1px 外框 + 内缩 1px 再描一圈（约 2px 黑框）。
+            Painter.Stroke(_app, r.X, r.Y, r.W, r.H, 0, 0, 0);
+            Painter.Stroke(_app, r.X + 1f, r.Y + 1f, r.W - 2f, r.H - 2f, 0, 0, 0);
+            Painter.TextCenter(_app, text, r.X + r.W * 0.5f, r.Y + r.H * 0.5f + 2f * Scale,
                                big: true,
-                               r: danger ? UiPalette.AccentR : UiPalette.InkR,
-                               g: danger ? UiPalette.AccentG : UiPalette.InkG,
-                               b: danger ? UiPalette.AccentB : UiPalette.InkB);
+                               r: danger ? 170 : 0,
+                               g: danger ? 40 : 0,
+                               b: danger ? 40 : 0);
         }
 
         private void DrawSlider(UiRect r, float value, bool dragging)

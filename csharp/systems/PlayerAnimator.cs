@@ -32,6 +32,18 @@ namespace JoyGame.Systems
         /// <summary>素材是否可用（idle 至少有一帧）。false 时调用方应退回占位画法。</summary>
         public bool Available { get; private set; }
 
+        /// <summary>当前帧是否水平翻转（武器绘制与世界表现共用）。</summary>
+        public bool FlipH => _anim.FlipH;
+
+        /// <summary>角色帧缩放 = 目标格宽 / 当前帧高；武器按同一基准缩放。</summary>
+        public float RoleScale(float cell)
+        {
+            SpriteClip clip;
+            if (SpriteAnimMachine.TryCurrentClip(_anim, _animDef, out clip) && clip.SrcH > 0f)
+                return cell / clip.SrcH;
+            return cell / 64f;
+        }
+
         public PlayerAnimator(GameHost app, CharacterDef def)
         {
             _app = app;

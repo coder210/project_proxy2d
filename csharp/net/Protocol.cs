@@ -196,15 +196,18 @@ namespace JoyGame.Net
 
         /// <summary>
         /// S2C loading 打包:
-        /// [S2C_CMD_LOADING, [conv, frame_id, [world_eid, [entity...]], seed, random_state]]
+        /// [S2C_CMD_LOADING, [conv, frame_id, [world_eid, [entity...]], seed, random_state,
+        ///                     enemy_quota, next_spawn_idx, kills]]
+        /// 末三项是模板之外的增量：客户端只有拿到快照帧的刷怪记账，才能与服务端跑同一套维持逻辑。
         /// </summary>
         public static byte[] PackS2CLoading(int conv, int frameId, int worldEid,
-                                            IReadOnlyList<Entity> entities, int seed, long randomState)
+                                            IReadOnlyList<Entity> entities, int seed, long randomState,
+                                            int enemyQuota = 0, int nextSpawnIdx = 0, int kills = 0)
         {
             using var pk = new MsgPackWriter();
             pk.WriteArrayHeader(2);
             pk.WriteInt(S2CCmdLoading);
-            pk.WriteArrayHeader(5);
+            pk.WriteArrayHeader(8);
             pk.WriteInt(conv);
             pk.WriteInt(frameId);
             pk.WriteArrayHeader(2);
@@ -214,6 +217,10 @@ namespace JoyGame.Net
             for (int i = 0; i < ec; i++) PackEntity(pk, entities[i]);
             pk.WriteInt(seed);
             pk.WriteInt64(randomState);
+            // 客户端要与服务端跑同一套敌人维持逻辑，必须拿到快照帧的生成计数。
+            pk.WriteInt(enemyQuota);
+            pk.WriteInt(nextSpawnIdx);
+            pk.WriteInt(kills);
             return pk.ToArray();
         }
 
@@ -306,6 +313,7 @@ namespace JoyGame.Net
         public static int UnpackLoading(byte[] data,
                                         out int conv, out int frameId, out int eid,
                                         out int seed, out long randomState,
+                                        out int enemyQuota, out int nextSpawnIdx, out int kills,
                                         List<Entity> entities, int maxEntities)
         {
             conv = 0;
@@ -313,6 +321,9 @@ namespace JoyGame.Net
             eid = 0;
             seed = 0;
             randomState = 0;
+            enemyQuota = 0;
+            nextSpawnIdx = 0;
+            kills = 0;
             if (entities == null) return -1;
             entities.Clear();
 
@@ -341,6 +352,9 @@ namespace JoyGame.Net
 
             seed = (int)IntAt(pl, 3);
             if (pl.Count >= 5) randomState = IntAt(pl, 4);
+            if (pl.Count >= 6) enemyQuota = (int)IntAt(pl, 5);
+            if (pl.Count >= 7) nextSpawnIdx = (int)IntAt(pl, 6);
+            if (pl.Count >= 8) kills = (int)IntAt(pl, 7);
             return n;
         }
 

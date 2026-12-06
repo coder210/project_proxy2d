@@ -18,40 +18,41 @@ namespace JoyGame.Scenes
         public const int OnlineServer = 3;
         public const int OnlineBack = 4;
 
-        private const float BandH = 32f;
-        private const float ListX = 16f;
-        private const float ListY = 40f;
-        private const float ListW = 176f;
-        private const float ListH = 224f;
-        private const float RowH = 40f;
-        private const float RowGap = 8f;
-        private const float PanelX = 208f;
-        private const float PanelY = 40f;
-        private const float PanelH = 224f;
+        // 以下常量与模板 online_scene.cpp 的布局常量一一对应。
+        private const float BandH = 36f;
+        private const float ListX = 12f;
+        private const float ListY = 44f;
+        private const float ListW = 180f;
+        private const float ListH = 230f;
+        private const float RowH = 44f;
+        private const float RowGap = 6f;
+        private const float PanelX = 200f;
+        private const float PanelY = 44f;
+        private const float PanelH = 230f;
         private const float BtnY = 280f;
-        private const float BtnH = 32f;
-        private const float BtnW = 104f;
-        private const float BtnGap = 8f;
-        private const float BtnStart = 24f;
-        private const float DOpenW = 64f;
+        private const float BtnH = 30f;
+        private const float BtnW = 108f;
+        private const float BtnGap = 6f;
+        private const float BtnStart = 20f;
+        private const float DOpenW = 68f;
         private const float DOpenH = 24f;
-        private const float DOpenRight = 48f;
-        private const float DlgX = 96f;
-        private const float DlgY = 80f;
-        private const float DlgW = 288f;
-        private const float DlgH = 160f;
-        private const float DlgIpX = 160f;
+        private const float DOpenRight = 42f;
+        private const float DlgX = 90f;
+        private const float DlgY = 85f;
+        private const float DlgW = 300f;
+        private const float DlgH = 150f;
+        private const float DlgIpX = 150f;
         private const float DlgIpY = 128f;
-        private const float DlgIpW = 208f;
-        private const float DlgRowH = 32f;
-        private const float DlgPortX = 160f;
-        private const float DlgPortY = 168f;
-        private const float DlgPortW = 112f;
-        private const float DlgBtnY = 208f;
-        private const float DlgBtnW = 96f;
-        private const float DlgBtnH = 32f;
-        private const float DlgCancelX = 176f;
-        private const float DlgConnectX = 304f;
+        private const float DlgIpW = 220f;
+        private const float DlgRowH = 28f;
+        private const float DlgPortX = 150f;
+        private const float DlgPortY = 166f;
+        private const float DlgPortW = 110f;
+        private const float DlgBtnY = 212f;
+        private const float DlgBtnW = 90f;
+        private const float DlgBtnH = 26f;
+        private const float DlgCancelX = 196f;
+        private const float DlgConnectX = 316f;
 
         private Button _create;
         private Button _join;
@@ -68,6 +69,7 @@ namespace JoyGame.Scenes
         private bool _portFocused;
         private bool _prevMouseLeft;
         private int _selected = -1;
+        private int _lastRoomCount = -1;
 
         private float _listX, _listY, _listW, _listH;
         private float _rowX, _rowW, _rowTop, _rowH, _rowPitch;
@@ -83,9 +85,9 @@ namespace JoyGame.Scenes
             _listY = ListY * s;
             _listW = ListW * s;
             _listH = ListH * s;
-            _rowX = _listX + 8f * s;
-            _rowW = _listW - 16f * s;
-            _rowTop = _listY + 8f * s;
+            _rowX = _listX + 6f * s;
+            _rowW = _listW - 12f * s;
+            _rowTop = _listY + 6f * s;
             _rowH = RowH * s;
             _rowPitch = (RowH + RowGap) * s;
         }
@@ -101,17 +103,17 @@ namespace JoyGame.Scenes
             Font f24 = App.Assets.FontBig;
             Font f12 = App.Assets.FontSmall;
 
-            _create = MakeBottomButton("创建房间", 0, f24, s, lw, lh);
-            _join = MakeBottomButton("加入房间", 1, f24, s, lw, lh);
-            _refresh = MakeBottomButton("刷新", 2, f24, s, lw, lh);
-            _back = MakeBottomButton("返回", 3, f24, s, lw, lh);
+            // 模板：桌面端「创建房间」是深色主按钮，其余三个是纸白按钮。
+            _create = MakeBottomButton("创建房间", 0, f24, s, lw, lh, true);
+            _join = MakeBottomButton("加入房间", 1, f24, s, lw, lh, false);
+            _refresh = MakeBottomButton("刷新", 2, f24, s, lw, lh, false);
+            _back = MakeBottomButton("返回", 3, f24, s, lw, lh, false);
 
             float cx = (lw / s - DOpenRight) * s;
-            _directOpen = Bindings.ButtonCreate(App.R2d, cx / lw, (16f * s) / lh,
+            _directOpen = Bindings.ButtonCreate(App.R2d, cx / lw, (18f * s) / lh,
                 (DOpenW * s) / lw, (DOpenH * s) / lh);
             Painter.ApplyPaperButton(_directOpen);
-            Bindings.ButtonSetTextx(_directOpen, f12, "直连",
-                UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
+            Bindings.ButtonSetTextx(_directOpen, f12, "直连", 0, 0, 0, 255);
             Bindings.ButtonSetTextOffset(_directOpen, 0, 2f * s);
 
             _ipInput = Bindings.InputboxCreate(App.R2d,
@@ -125,42 +127,63 @@ namespace JoyGame.Scenes
             Bindings.InputboxSetText(_portInput,
                 App.Settings.ServerPort.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-            _cancel = MakeDialogButton(DlgCancelX, "取消", f24, s, lw, lh);
-            _connect = MakeDialogButton(DlgConnectX, "连接", f24, s, lw, lh);
+            _cancel = MakeDialogButton(DlgCancelX, "取消", f24, s, lw, lh, false);
+            _connect = MakeDialogButton(DlgConnectX, "连接", f24, s, lw, lh, true);
             Layout();
         }
 
         private Button MakeBottomButton(string label, int index, Font font,
-            float s, float lw, float lh)
+            float s, float lw, float lh, bool dark)
         {
             float cx = BtnStart + (BtnW + BtnGap) * index + BtnW * 0.5f + App.UiOffsetX;
             float cy = BtnY + BtnH * 0.5f;
             Button b = Bindings.ButtonCreate(App.R2d,
                 (cx * s) / lw, (cy * s) / lh, (BtnW * s) / lw, (BtnH * s) / lh);
-            Painter.ApplyPaperButton(b);
-            Bindings.ButtonSetTextx(b, font, label,
-                UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
-            Bindings.ButtonSetTextOffset(b, 0, 2f * s);
+            if (dark) PaintDarkButton(b, font, label);
+            else PaintPaperButton(b, font, label);
+            // 模板：底部条文字统一下沉 3px。
+            Bindings.ButtonSetTextOffset(b, 0, 3f * s);
             return b;
         }
 
         private Button MakeDialogButton(float designX, string label, Font font,
-            float s, float lw, float lh)
+            float s, float lw, float lh, bool dark)
         {
             Button b = Bindings.ButtonCreate(App.R2d,
                 (designX * s + App.UiOffsetX) / lw, (DlgBtnY * s) / lh,
                 (DlgBtnW * s) / lw, (DlgBtnH * s) / lh);
-            Painter.ApplyPaperButton(b);
-            Bindings.ButtonSetTextx(b, font, label,
-                UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
-            Bindings.ButtonSetTextOffset(b, 0, 2f * s);
+            if (dark) PaintDarkButton(b, font, label);
+            else PaintPaperButton(b, font, label);
+            Bindings.ButtonSetTextOffset(b, 0, 3f * s);
             return b;
+        }
+
+        /// <summary>模板深色主按钮：40/64/24 三态 + 米白文字（font24）。</summary>
+        private static void PaintDarkButton(Button b, Font font, string label)
+        {
+            Bindings.ButtonSetNormalColor(b, 40, 40, 48, 255);
+            Bindings.ButtonSetHoverColor(b, 64, 64, 74, 255);
+            Bindings.ButtonSetPressedColor(b, 24, 24, 30, 255);
+            Bindings.ButtonSetTextx(b, font, label, 245, 243, 237, 255);
+        }
+
+        /// <summary>模板纸白按钮：白/浅灰蓝三态 + 纯黑文字。</summary>
+        private static void PaintPaperButton(Button b, Font font, string label)
+        {
+            Painter.ApplyPaperButton(b);
+            Bindings.ButtonSetTextx(b, font, label, 0, 0, 0, 255);
         }
 
         public override void Update(float dt)
         {
             LanDiscovery.Get().Update();
             var rooms = LanDiscovery.Get().Rooms;
+            // 房间数量变化时打一条日志，方便排查广播/收包是否正常（每秒心跳不刷屏）。
+            if (rooms.Count != _lastRoomCount)
+            {
+                _lastRoomCount = rooms.Count;
+                Joy.Host.log("[lobby] rooms=" + rooms.Count);
+            }
             if (_selected >= rooms.Count) _selected = rooms.Count - 1;
             if (_selected < 0 && rooms.Count > 0) _selected = 0;
 
@@ -216,7 +239,7 @@ namespace JoyGame.Scenes
         private static int DigitOf(InputSnapshot input)
         {
             for (int d = 0; d <= 9; d++)
-                if (input.GetKeyWasPressed(30 + d)) return d;
+                if (input.GetKeyWasPressed(Scancodes.DigitKey(d))) return d;
             return -1;
         }
 
@@ -258,8 +281,19 @@ namespace JoyGame.Scenes
                         if (_portInput != null) Bindings.InputboxDefocus(_portInput);
                     }
 
-                    if (Hit(_cancel, input)) { CloseDirect(); return; }
-                    if (Hit(_connect, input)) { CloseDirect(); DirectConnect(); return; }
+                    if (Hit(_cancel, input))
+                    {
+                        App.Audio.PlayUi(UiSoundKind.Click);
+                        CloseDirect();
+                        return;
+                    }
+                    if (Hit(_connect, input))
+                    {
+                        App.Audio.PlayUi(UiSoundKind.Click);
+                        CloseDirect();
+                        DirectConnect();
+                        return;
+                    }
 
                     float s = Scale;
                     float dx = DlgX * s + App.UiOffsetX, dy = DlgY * s;
@@ -277,15 +311,30 @@ namespace JoyGame.Scenes
             if (down)
             {
                 if (Hit(_create, input))
+                {
+                    App.Audio.PlayUi(UiSoundKind.Click);
                     App.Scenes.PostUserEvent(OnlineEvent, OnlineHost);
+                }
                 else if (Hit(_join, input))
+                {
+                    App.Audio.PlayUi(UiSoundKind.Click);
                     JoinSelected();
+                }
                 else if (Hit(_refresh, input))
+                {
+                    App.Audio.PlayUi(UiSoundKind.Click);
                     LanDiscovery.Get().Update();
+                }
                 else if (Hit(_directOpen, input))
+                {
+                    App.Audio.PlayUi(UiSoundKind.Click);
                     _directOpened = true;
+                }
                 else if (Hit(_back, input))
+                {
+                    App.Audio.PlayUi(UiSoundKind.Click);
                     App.Scenes.PostUserEvent(OnlineEvent, OnlineBack);
+                }
                 else SelectRoomAt(input);
             }
             if (released) ClearPressed();
@@ -329,7 +378,11 @@ namespace JoyGame.Scenes
             if (input.MouseX < _rowX || input.MouseX > _rowX + _rowW ||
                 input.MouseY < _rowTop || input.MouseY > _rowTop + _rowPitch * maxRows) return;
             int idx = (int)((input.MouseY - _rowTop) / _rowPitch);
-            if (idx >= 0 && idx < maxRows && idx < rooms.Count) _selected = idx;
+            if (idx >= 0 && idx < maxRows && idx < rooms.Count)
+            {
+                if (_selected != idx) App.Audio.PlayUi(UiSoundKind.Click);
+                _selected = idx;
+            }
         }
 
         private static string GetInputText(Inputbox box)
@@ -350,6 +403,8 @@ namespace JoyGame.Scenes
             RoomInfo r = rooms[_selected];
             App.Settings.ServerIp = r.Ip;
             App.Settings.ServerPort = r.Port;
+            // 地图由房主决定，客户端必须用同一张地图才能确定性锁步。
+            if (r.MapId > 0) App.SelectedLevel = r.MapId;
             App.Settings.Save();
             Joy.Host.log("[lobby] join " + App.Settings.ServerIp + ":" + App.Settings.ServerPort);
             App.Scenes.PostUserEvent(OnlineEvent, OnlineClient);
@@ -389,12 +444,12 @@ namespace JoyGame.Scenes
             Font f24 = App.Assets.FontBig;
             Font f12 = App.Assets.FontSmall;
 
+            // 模板 online_scene.cpp：米色纸底 + 顶部墨色标题带（文字 y=6）。
             Painter.Fill(App, 0f, 0f, w, h,
-                         UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
-            Painter.DrawPaperGrid(App, GameConfig.PixelsPerCell * s, 90);
+                         UiPalette.PageBeigeR, UiPalette.PageBeigeG, UiPalette.PageBeigeB);
             Painter.Fill(App, 0f, 0f, w, BandH * s,
                          UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
-            DrawText(f24, "联机大厅", 16f * s, 4f * s,
+            DrawText(f24, "联机大厅", 16f * s, 6f * s,
                      UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
 
             Layout();
@@ -413,21 +468,18 @@ namespace JoyGame.Scenes
 
         private void DrawRoomList(float s, System.Collections.Generic.IReadOnlyList<RoomInfo> rooms, Font f12)
         {
-            Painter.Fill(App, _listX + 2f * s, _listY + 2f * s, _listW, _listH,
-                         UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 22);
+            Painter.Fill(App, _listX + 2f * s, _listY + 2f * s, _listW, _listH, 0, 0, 0, 22);
             Painter.Fill(App, _listX, _listY, _listW, _listH,
-                         UiPalette.CardR, UiPalette.CardG, UiPalette.CardB);
+                         UiPalette.PanelFillR, UiPalette.PanelFillG, UiPalette.PanelFillB);
             Painter.Stroke(App, _listX, _listY, _listW, _listH,
-                           UiPalette.LineR, UiPalette.LineG, UiPalette.LineB);
-            Painter.DrawGridRect(App, _listX, _listY, _listW, _listH,
-                                 GameConfig.PixelsPerCell * s, 60);
+                           UiPalette.PanelLineR, UiPalette.PanelLineG, UiPalette.PanelLineB);
 
             int maxRows = (int)((_listY + _listH - _rowTop) / _rowPitch);
             if (maxRows < 0) maxRows = 0;
             if (rooms.Count == 0)
             {
                 DrawText(f12, "暂无房间", _listX + 12f * s, _listY + _listH * 0.5f - 10f * s,
-                    UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
+                    UiPalette.HintInkR, UiPalette.HintInkG, UiPalette.HintInkB);
                 return;
             }
             for (int i = 0; i < rooms.Count && i < maxRows; i++)
@@ -435,29 +487,28 @@ namespace JoyGame.Scenes
                 float rx = _rowX;
                 float ry = _rowTop + _rowPitch * i;
                 bool sel = i == _selected;
-                Painter.Fill(App, rx + 2f * s, ry + 2f * s, _rowW, _rowH,
-                             UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 30);
+                Painter.Fill(App, rx + 2f * s, ry + 2f * s, _rowW, _rowH, 0, 0, 0, 30);
                 Painter.Fill(App, rx, ry, _rowW, _rowH,
-                    sel ? UiPalette.InkR : UiPalette.LineR,
-                    sel ? UiPalette.InkG : UiPalette.LineG,
-                    sel ? UiPalette.InkB : UiPalette.LineB);
+                    sel ? UiPalette.SelFrameR : UiPalette.RowLineR,
+                    sel ? UiPalette.SelFrameG : UiPalette.RowLineG,
+                    sel ? UiPalette.SelFrameB : UiPalette.RowLineB);
                 float bt = sel ? 2.5f * s : 1f * s;
                 Painter.Fill(App, rx + bt, ry + bt, _rowW - 2f * bt, _rowH - 2f * bt,
                              UiPalette.CardR, UiPalette.CardG, UiPalette.CardB);
                 if (sel) Painter.Fill(App, rx + bt, ry + bt, 4f * s, _rowH - 2f * bt,
-                                      UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB);
+                                      UiPalette.CinnabarR, UiPalette.CinnabarG, UiPalette.CinnabarB);
 
                 RoomInfo r = rooms[i];
-                DrawText(f12, r.Name, rx + 8f * s, ry + 8f * s,
-                    sel ? UiPalette.InkR : UiPalette.TextR,
-                    sel ? UiPalette.InkG : UiPalette.TextG,
-                    sel ? UiPalette.InkB : UiPalette.TextB);
-                DrawText(f12, r.Ip + ":" + r.Port, rx + 8f * s, ry + 24f * s,
-                    UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
+                DrawText(f12, r.Name, rx + 12f * s, ry + 5f * s,
+                    sel ? UiPalette.DeepInkR : UiPalette.DeepInk2R,
+                    sel ? UiPalette.DeepInkG : UiPalette.DeepInk2G,
+                    sel ? UiPalette.DeepInkB : UiPalette.DeepInk2B);
+                DrawText(f12, r.Ip + ":" + r.Port, rx + 12f * s, ry + 24f * s,
+                    UiPalette.MetaInkR, UiPalette.MetaInkG, UiPalette.MetaInkB);
                 string count = r.Players + "/" + r.MaxPlayers;
                 int cw = Bindings.JoyR2dTextMeasureW(App.R2d, f12, count);
-                DrawText(f12, count, rx + _rowW - 10f * s - cw, ry + 8f * s,
-                    UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
+                DrawText(f12, count, rx + _rowW - 10f * s - cw, ry + 5f * s,
+                    UiPalette.MetaInkR, UiPalette.MetaInkG, UiPalette.MetaInkB);
             }
         }
 
@@ -466,56 +517,49 @@ namespace JoyGame.Scenes
         {
             float px = PanelX * s;
             float py = PanelY * s;
-            float pw = w - px - 16f * s;
+            float pw = w - px - 12f * s;
             float ph = PanelH * s;
-            Painter.Fill(App, px + 3f * s, py + 3f * s, pw, ph,
-                         UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 26);
+            Painter.Fill(App, px + 3f * s, py + 3f * s, pw, ph, 0, 0, 0, 26);
             Painter.Fill(App, px, py, pw, ph,
-                         UiPalette.CardR, UiPalette.CardG, UiPalette.CardB);
+                         UiPalette.PanelFillR, UiPalette.PanelFillG, UiPalette.PanelFillB);
             Painter.Stroke(App, px, py, pw, ph,
-                           UiPalette.LineR, UiPalette.LineG, UiPalette.LineB);
-            Painter.DrawGridRect(App, px, py, pw, ph,
-                                 GameConfig.PixelsPerCell * s, 60);
+                           UiPalette.PanelLineR, UiPalette.PanelLineG, UiPalette.PanelLineB);
 
             RoomInfo sel = _selected >= 0 && _selected < rooms.Count ? rooms[_selected] : null;
             if (sel != null)
             {
-                DrawText(f24, sel.Name, px + 16f * s, py + 12f * s,
-                    UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
-                DrawText(f12, "主机  " + sel.Ip + ":" + sel.Port, px + 16f * s, py + 48f * s,
-                    UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
-                DrawText(f12, "人数  " + sel.Players + "/" + sel.MaxPlayers, px + 16f * s, py + 80f * s,
-                    UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
-                DrawText(f12, "地图  " + sel.MapId, px + 16f * s, py + 112f * s,
-                    UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
+                DrawText(f24, sel.Name, px + 10f * s, py + 10f * s,
+                    UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB);
+                DrawText(f12, "主机  " + sel.Ip + ":" + sel.Port, px + 10f * s, py + 48f * s,
+                    UiPalette.SubInkR, UiPalette.SubInkG, UiPalette.SubInkB);
+                DrawText(f12, "人数  " + sel.Players + "/" + sel.MaxPlayers, px + 10f * s, py + 68f * s,
+                    UiPalette.SubInkR, UiPalette.SubInkG, UiPalette.SubInkB);
+                DrawText(f12, "地图  " + sel.MapId, px + 10f * s, py + 88f * s,
+                    UiPalette.SubInkR, UiPalette.SubInkG, UiPalette.SubInkB);
             }
             else
-                DrawText(f12, "选择左侧房间查看详情", px + 16f * s, py + 24f * s,
-                    UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
-            DrawText(f12, "同网段房主开房后自动出现", px + 16f * s, py + 192f * s,
-                UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
+                DrawText(f12, "选择左侧房间查看详情", px + 10f * s, py + 20f * s,
+                    UiPalette.HintInkR, UiPalette.HintInkG, UiPalette.HintInkB);
+            DrawText(f12, "同网段房主开房后自动出现", px + 10f * s, py + 190f * s,
+                UiPalette.TipInkR, UiPalette.TipInkG, UiPalette.TipInkB);
         }
 
         private void DrawDialog(float s, Font f24, Font f12)
         {
-            Painter.Fill(App, 0f, 0f, App.Width, App.Height,
-                         UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 120);
+            Painter.Fill(App, 0f, 0f, App.Width, App.Height, 0, 0, 0, 120);
             float dx = DlgX * s + App.UiOffsetX, dy = DlgY * s;
-            Painter.Fill(App, dx + 3f * s, dy + 3f * s, DlgW * s, DlgH * s,
-                         UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 40);
+            Painter.Fill(App, dx + 3f * s, dy + 3f * s, DlgW * s, DlgH * s, 0, 0, 0, 40);
             Painter.Fill(App, dx, dy, DlgW * s, DlgH * s,
-                         UiPalette.CardR, UiPalette.CardG, UiPalette.CardB);
+                         UiPalette.PanelFillR, UiPalette.PanelFillG, UiPalette.PanelFillB);
             Painter.Stroke(App, dx, dy, DlgW * s, DlgH * s,
-                           UiPalette.LineR, UiPalette.LineG, UiPalette.LineB);
-            Painter.DrawGridRect(App, dx, dy, DlgW * s, DlgH * s,
-                                 GameConfig.PixelsPerCell * s, 60);
+                           UiPalette.PanelLineR, UiPalette.PanelLineG, UiPalette.PanelLineB);
 
             DrawText(f24, "直连服务器", (DlgX + 16f) * s + App.UiOffsetX, (DlgY + 12f) * s,
-                UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
-            DrawText(f12, "IP 地址", (DlgX + 16f) * s + App.UiOffsetX, (DlgY + 48f) * s,
-                UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
-            DrawText(f12, "端口", (DlgX + 16f) * s + App.UiOffsetX, (DlgY + 88f) * s,
-                UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
+                UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB);
+            DrawText(f12, "IP 地址", (DlgX + 16f) * s + App.UiOffsetX, (DlgY + 49f) * s,
+                UiPalette.SubInkR, UiPalette.SubInkG, UiPalette.SubInkB);
+            DrawText(f12, "端口", (DlgX + 16f) * s + App.UiOffsetX, (DlgY + 87f) * s,
+                UiPalette.SubInkR, UiPalette.SubInkG, UiPalette.SubInkB);
             if (_ipInput != null) Bindings.InputboxDraw(_ipInput);
             if (_portInput != null) Bindings.InputboxDraw(_portInput);
             if (_cancel != null) Bindings.ButtonDraw(_cancel);

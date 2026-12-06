@@ -63,9 +63,7 @@ namespace JoyGame.Scenes
             float h = App.Height;
             float s = h / 320.0f;
 
-            Painter.Fill(App, 0f, 0f, w, h,
-                         UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
-            Painter.DrawPaperGrid(App, GameConfig.PixelsPerCell * s, 90);
+            Painter.Fill(App, 0f, 0f, w, h, 255, 255, 255, 255);
 
             string text = "加载中";
             if (_dotCount == 1) text += ".";
@@ -76,7 +74,7 @@ namespace JoyGame.Scenes
             int tw = Bindings.JoyR2dTextMeasureW(App.R2d, font, text);
             int th = Bindings.JoyR2dTextMeasureH(App.R2d, font, text);
             Bindings.JtextPrintx(App.R2d, font, text,
-                UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 255,
+                40, 40, 45, 255,
                 (w - tw) * 0.5f, h * 0.5f - 12.0f * s);
         }
 

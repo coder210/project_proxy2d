@@ -63,21 +63,20 @@ namespace JoyGame.Scenes
 
             float s = Scale;
             string retryLabel = _result.Kind == GameResultKind.Defeat ? "重试本关" : "再战一局";
+            // 模板 victory_scene.cpp：底部两枚 160x50 纸白按钮，中心 (150,275) / (330,275)。
             _retryButton = Bindings.ButtonCreate(App.R2d,
-                ((144.0f * s) + App.UiOffsetX) / App.Width, (288.0f * s) / App.Height,
-                (160.0f * s) / App.Width, (32.0f * s) / App.Height);
+                ((150.0f * s) + App.UiOffsetX) / App.Width, (275.0f * s) / App.Height,
+                (160.0f * s) / App.Width, (50.0f * s) / App.Height);
             Painter.ApplyPaperButton(_retryButton);
-            Bindings.ButtonSetTextOffset(_retryButton, 0, 2.0f * s);
-            Bindings.ButtonSetTextx(_retryButton, App.Assets.FontBig, retryLabel,
-                UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
+            Bindings.ButtonSetTextOffset(_retryButton, 0, 3.0f * s);
+            Bindings.ButtonSetTextx(_retryButton, App.Assets.FontBig, retryLabel, 0, 0, 0, 255);
 
             _menuButton = Bindings.ButtonCreate(App.R2d,
-                ((336.0f * s) + App.UiOffsetX) / App.Width, (288.0f * s) / App.Height,
-                (160.0f * s) / App.Width, (32.0f * s) / App.Height);
+                ((330.0f * s) + App.UiOffsetX) / App.Width, (275.0f * s) / App.Height,
+                (160.0f * s) / App.Width, (50.0f * s) / App.Height);
             Painter.ApplyPaperButton(_menuButton);
-            Bindings.ButtonSetTextOffset(_menuButton, 0, 2.0f * s);
-            Bindings.ButtonSetTextx(_menuButton, App.Assets.FontBig, "回主菜单",
-                UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
+            Bindings.ButtonSetTextOffset(_menuButton, 0, 3.0f * s);
+            Bindings.ButtonSetTextx(_menuButton, App.Assets.FontBig, "回主菜单", 0, 0, 0, 255);
         }
 
         public override void Update(float dt)
@@ -93,12 +92,14 @@ namespace JoyGame.Scenes
             {
                 if (Bindings.ButtonIsPressed(_retryButton, mx, my))
                 {
+                    App.Audio.PlayUi(UiSoundKind.Click);
                     App.Scenes.RequestTransition(new LevelSelectScene(App, _result.Mode));
                     _prevMouseLeft = held;
                     return;
                 }
                 if (Bindings.ButtonIsPressed(_menuButton, mx, my))
                 {
+                    App.Audio.PlayUi(UiSoundKind.Click);
                     App.Scenes.RequestTransition(new MainScene(App));
                     _prevMouseLeft = held;
                     return;
@@ -125,23 +126,23 @@ namespace JoyGame.Scenes
             float h = App.Height;
             float s = Scale;
 
-            Painter.Fill(App, 0f, 0f, w, h,
-                         UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
-            Painter.DrawPaperGrid(App, GameConfig.PixelsPerCell * s, 90);
+            // 纯白底：与模板结算页「白底蓝图风」一致。
+            Painter.Fill(App, 0f, 0f, w, h, 255, 255, 255, 255);
 
             TitleFor(_result.Kind, out string title, out int tr, out int tg, out int tb);
-            DrawCentered(App.Assets.FontTitle, title, 64.0f * s, tr, tg, tb);
+            // 模板 victory_scene.cpp：标题 y=70、副标题 y=132、提示 y=168。
+            DrawCentered(App.Assets.FontTitle, title, 70.0f * s, tr, tg, tb);
 
             int total = _result.EnemyTotal > 0 ? _result.EnemyTotal : _result.Kills + _result.RemainingEnemies;
             string summary = "第 " + _result.LevelId.ToString(CultureInfo.InvariantCulture) +
                              " 关 · 击杀 " + _result.Kills.ToString(CultureInfo.InvariantCulture) +
                              "/" + total.ToString(CultureInfo.InvariantCulture) +
                              " · 用时 " + _result.ElapsedSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " 秒";
-            DrawCentered(App.Assets.FontBig, summary, 128.0f * s,
+            DrawCentered(App.Assets.FontBig, summary, 132.0f * s,
                          UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
 
             string tip = string.IsNullOrEmpty(_result.Reason) ? TipFor(_result.Kind) : _result.Reason;
-            DrawCentered(App.Assets.FontBig, tip, 176.0f * s,
+            DrawCentered(App.Assets.FontBig, tip, 168.0f * s,
                          UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
 
             Bindings.ButtonDraw(_retryButton);
@@ -172,7 +173,7 @@ namespace JoyGame.Scenes
             {
                 case GameResultKind.Victory:
                     title = "通  关";
-                    r = UiPalette.InkR; g = UiPalette.InkG; b = UiPalette.InkB;
+                    r = UiPalette.VictoryTitleR; g = UiPalette.VictoryTitleG; b = UiPalette.VictoryTitleB;
                     break;
                 case GameResultKind.Defeat:
                     title = "任 务 失 败";

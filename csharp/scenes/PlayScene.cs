@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using Joy.Api;
 using JoyGame.Config;
+using JoyGame.Game;
 using JoyGame.Layers;
 using JoyGame.Net;
 using JoyGame.Runtime;
@@ -31,36 +33,53 @@ namespace JoyGame.Scenes
 
         private readonly NetModeConfig _cfg;
         private GameWorld _world;
+        private BattleWorld _battle;
+        private Player _player;
         private float _accumulator;
+        // 渲染插值系数：0 = 上一逻辑帧，1 = 当前逻辑帧（= 累加器余量 / 固定步长）。
+        private float _renderAlpha = 1f;
         private int _logicTicks;
         private float _camX;
         private float _camY;
 
-        // joy tilemap 瓦片层渲染器（懒建）：Background 画在角色下、Foreground 画在角色上。
+        // joy tilemap 瓦片层渲染器（懒建）：模板 draw_map_pass 一次性画完整张地图，
+        // Background/Foreground 都在角色之下，实体永远盖住草、栅栏等点缀。
         private JtilemapRender _tileRender;
         private bool _tileRenderFailed;
         private float _elapsedSeconds;   // 传给渲染器，用于动画瓦片取帧
 
-        // 定点逻辑坐标：与模板 LogicPositionComponent 一致，存碰撞盒左上角。
-        private long _playerX;
-        private long _playerY;
-        private long _moveStep;
-        private long _diagonalStep;
-
-        // 语义：1 格 = 1 米。玩家碰撞盒与"可见本体"都取 0.8 格，共用同一个常量，
+        // 语义：1 格 = 1 米。玩家可见本体与碰撞盒都取 0.8 格，
         // 避免以后只改视觉或只改碰撞导致两者错位。
         private const float PlayerSizeCells = 0.8f;
 
         // 玩家序列帧动画（模板 passes/draw_player_pass.h 的移植）：纯渲染，不进逻辑/快照。
-        // _faceDir 沿用模板 input_to_dir：0=下 1=左 2=右 3=上；图集朝左，默认朝左。
-        private PlayerAnimator _playerAnim;
+        // 每个玩家（本地 + 远端）各一份，按实体 Id 缓存。
+        private sealed class PlayerVisual
+        {
+            public PlayerAnimator Anim;
+            public HeldWeaponRenderer Weapon;
+            public bool PrevAttack;
+        }
+
+        private readonly Dictionary<int, PlayerVisual> _visuals =
+            new Dictionary<int, PlayerVisual>();
         private int _faceDir = 1;
+        private int _aimYawLatch = Protocol.AimYawInvalid;
         private bool _prevAttack;
-        private static readonly long PlayerBoxW = Fixed.FromFloat(PlayerSizeCells);
-        private static readonly long PlayerBoxH = Fixed.FromFloat(PlayerSizeCells);
-        private static readonly long PlayerHalfW = Fixed.FromFloat(PlayerSizeCells * 0.5f);
-        private static readonly long PlayerHalfH = Fixed.FromFloat(PlayerSizeCells * 0.5f);
-        private static readonly long CollisionEps = Fixed.FromFloat(0.001f);
+        private const float EnemyDrawCells = 1.0f;
+
+        // 联机：权威端每逻辑帧采集命令并广播，客户端按命令帧锁步模拟。
+        private BattleNetwork _net;
+
+        // 模板 ctx->show_debug_hud：默认关闭，F1 切换；关闭时只保留右上角剩余敌人纸片。
+        private bool _showDebugHud;
+
+        // 模板 GameScene::Update：房主/专用服每 200ms 驱动一次局域网广播（内部 1s 才真正发包）。
+        private float _lanBeaconTimer;
+
+        // 飞行中的箭贴图：tilesheet.png row9 col7（448,576,64x64），懒加载失败则退回线段画法。
+        private Image _arrowImage;
+        private bool _arrowImageTried;
 
         // 玩家贴图是 64x64，不透明本体只有 43x42（约占画布 0.67），四周是透明留白。
         // 目标：可见本体 = 一格宽度的 80%（0.8 * 16 = 12.8 px），
@@ -70,17 +89,11 @@ namespace JoyGame.Scenes
         private const float PlayerVisibleCells = PlayerSizeCells;
         private const float PlayerDrawCells = PlayerVisibleCells / PlayerBodyRatio;   // ≈ 1.19 格
 
-        private long PlayerCenterX => Fixed.Add(_playerX, PlayerHalfW);
-        private long PlayerCenterY => Fixed.Add(_playerY, PlayerHalfH);
-
         private GameplayInputState _inputState;
         private PauseMenuLayer _pauseLayer;
         private GameplayControlsLayer _gcl;
 
         // 结算状态：单机/Host/Client 都从同一份运行时数据推导；Dedicated Server 不切场景。
-        private int _playerHp;
-        private int _kills;
-        private int _aliveEnemies;
         private GameResultKind _observedResult = GameResultKind.None;
         private float _resultDelay;
         private bool _resultPosted;
@@ -97,30 +110,60 @@ namespace JoyGame.Scenes
         {
             Joy.Host.log("[play scene] start level=" + App.SelectedLevel +
                          " mode=" + App.Mode + " cfg=" + _cfg.LogTag);
-            _world = GameWorld.Load(App.SelectedLevel);
+            _battle = new BattleWorld(App.SelectedLevel, SeedForLevel(App.SelectedLevel));
+            _world = _battle.Map;
             _accumulator = 0f;
             _logicTicks = 0;
             _camX = 0f;
             _camY = 0f;
 
-            _world.PlayerSpawn(out long spawnX, out long spawnY);
-            _playerX = Fixed.Sub(spawnX, PlayerHalfW);
-            _playerY = Fixed.Sub(spawnY, PlayerHalfH);
-            float speed = CharacterCatalog.Get(App.SelectedCharId).MoveSpeed;
-            if (speed <= 0f) speed = GameConfig.MoveSpeedFallback;
-            _moveStep = Fixed.Mul(Fixed.FromFloat(speed), Fixed.FromFloat(GameConfig.FixedTimestep));
-            _diagonalStep = Fixed.Mul(_moveStep, Fixed.FromFloat(GameConfig.DiagonalFactor));
+            // 模板 OnStart/initAuthoritative 的顺序：
+            // 权威端先铺初始敌人；本地玩家通过 join 命令在第一个逻辑帧创建；
+            // 客户端不 spawn，等 loading 快照重建世界后再回 join。
+            _net = new BattleNetwork(App, _battle, _cfg);
+            if (_cfg.Authoritative)
+            {
+                _battle.Start();
+                if (_cfg.LocalPlayer)
+                {
+                    if (_cfg.Transport == NetTransport.None)
+                    {
+                        _player = _battle.AddLocalPlayer(CharacterCatalog.Get(App.SelectedCharId));
+                        _player.Conv = _net.LocalConv;
+                    }
+                    else
+                    {
+                        _battle.Map.PlayerSpawn(out long joinX, out long joinY);
+                        _net.InjectLocalJoin(joinX, joinY, App.SelectedCharId);
+                    }
+                }
+            }
+            _net.Start();
 
-            CharacterDef def = CharacterCatalog.Get(App.SelectedCharId);
-            _playerHp = def.MaxHp > 0 ? def.MaxHp : 1;
+            // 模板 initControlsAndAudio：进关卡创建循环 BGM（离开时在 Destroy 停止）
+            App.Audio.StartBgm();
 
-            // 玩家动画：模板在渲染阶段按角色 id 建一次定义并缓存；这里每次进关卡建一份，
-            // 角色/素材变了自然重建。纯渲染状态，不参与逻辑与快照。
-            _playerAnim = new PlayerAnimator(App, def);
+            // 模板 GameScene::init：房主/专用服启动局域网广播，让大厅能发现本房间。
+            // 模板在进入游戏场景时才广播，因此房间要等房主选完角色/关卡后才会出现在列表里。
+            if (_cfg.Transport == NetTransport.Server)
+            {
+                string roomName = (App.SelectedNickname ?? "玩家") + "的房间";
+                bool ok = LanDiscovery.Get().StartBeacon(
+                    roomName, App.Settings.ServerPort, App.SelectedLevel, LanDiscovery.RoomMaxPlayers);
+                _lanBeaconTimer = 0f;
+                Joy.Host.log("[lobby] beacon " + (ok ? "start" : "FAILED") +
+                             " name=" + roomName + " port=" + App.Settings.ServerPort +
+                             " map=" + App.SelectedLevel);
+            }
+
+            // 玩家动画：模板在渲染阶段按角色 id 建定义并缓存；这里按实体 Id 懒建，
+            // 本地与远端玩家各一份。纯渲染状态，不参与逻辑与快照。
+            _visuals.Clear();
+            _arrowImage = null;
+            _arrowImageTried = false;
             _faceDir = 1;
+            _aimYawLatch = Protocol.AimYawInvalid;
             _prevAttack = false;
-            _kills = 0;
-            _aliveEnemies = _world.EnemyCount;
             _observedResult = GameResultKind.None;
             _resultDelay = 0f;
             _resultPosted = false;
@@ -133,16 +176,15 @@ namespace JoyGame.Scenes
                 _pauseLayer = new PauseMenuLayer(App, _inputState);
                 _gcl = new GameplayControlsLayer(App, _inputState, () => _pauseLayer.Open());
             }
+            // 首帧直接对齐到当前逻辑帧，避免从上一帧位置滑入。
+            _renderAlpha = 1f;
             UpdateCamera();
 
             // 冒烟夹具：跳过战斗直接验证事件 → GameOverScene → 按钮路由。
             if (_forcedResult != GameResultKind.None)
             {
                 if (_forcedResult == GameResultKind.Victory)
-                {
-                    _kills = _aliveEnemies;
-                    _aliveEnemies = 0;
-                }
+                    _battle.Kills = GameWorld.EnemyTotal(App.SelectedLevel);
                 PostResult(_forcedResult);
             }
         }
@@ -156,6 +198,8 @@ namespace JoyGame.Scenes
         /// </summary>
         public override void HandleEvent(InputSnapshot input)
         {
+            // 模板 main.cpp 的 F1：全局切换调试 HUD，不受暂停菜单影响。
+            if (input.GetKeyWasPressed(Scancodes.F1)) _showDebugHud = !_showDebugHud;
             if (_pauseLayer != null && _pauseLayer.HandleEvent(input)) return;
             HandleGameplayKeyboard(input);
         }
@@ -194,7 +238,12 @@ namespace JoyGame.Scenes
         public override void Update(float dt)
         {
             _elapsedSeconds += dt;
-            UpdateCamera();
+
+            // 模板 GameScene::Update 的第一步：network_update()（收包/建房列表更新）。
+            _net.NetworkUpdate();
+
+            // 模板 GameScene::Update：暂停时也继续广播，房间不会从大厅里消失。
+            UpdateLanBeacon(dt);
 
             // 模板：仅单机暂停时跳过固定步模拟；联机暂停会让双端帧号发散。
             bool simPaused = _pauseLayer != null && _pauseLayer.ShouldPauseSim;
@@ -209,13 +258,75 @@ namespace JoyGame.Scenes
                 _accumulator -= GameConfig.FixedTimestep;
                 LogicTick();
             }
+
+            // 逻辑跑完后按累加器余量算插值系数，再让相机跟随插值后的玩家。
+            // 暂停时余量被清零，强制取 1 冻结在当前逻辑帧，避免画面回退一帧。
+            _renderAlpha = simPaused ? 1f
+                : Clamp(_accumulator / GameConfig.FixedTimestep, 0f, 1f);
+            UpdateCamera();
         }
 
         private void LogicTick()
         {
+            int mask = _inputState != null ? _inputState.Mask : 0;
+            int yaw = _inputState != null ? ResolveAimYaw() : Protocol.AimYawInvalid;
+
+            // 模板 tick()：权威端采集并广播命令帧；客户端上报输入。
+            _net.Tick(mask, yaw);
+
+            // 客户端只有收到命令帧才模拟；权威端每帧都模拟。
+            bool simulated = _cfg.Authoritative;
+            if (_net.ConsumeCommandFrame())
+            {
+                _net.ApplyFrame();
+                simulated = true;
+            }
+            if (!simulated) return;
+
             _logicTicks++;
-            MovePlayer();
+            _battle.Step();
+            _net.AfterStep();
+
+            // 客户端/房主的本地玩家要在 join 帧消费后才拿得到引用。
+            _player = _battle.FindPlayer(_net.LocalConv);
+
+            // 模板 player_shoot_system：确实生成箭的那个逻辑帧才播弓弦声。
+            if (_player != null && _player.FiredThisTick) App.Audio.PlayBow();
+
             UpdateResultDetection(GameConfig.FixedTimestep);
+        }
+
+        /// <summary>
+        /// 模板 network_manager collect_aim_yaw_q 的本地版：键盘/虚拟摇杆共用同一方向掩码，
+        /// 按 dx/dy 合成向量求 8 向角并锁存最后方向。量化后的整数随命令进入逻辑。
+        /// </summary>
+        private int ResolveAimYaw()
+        {
+            int dirs = _inputState.Mask & Protocol.InputDirMask;
+            if (dirs != 0)
+            {
+                _aimYawLatch = DirMaskToAimYaw(dirs);
+                return _aimYawLatch;
+            }
+            return _aimYawLatch;
+        }
+
+        /// <summary>8 向组合 → 量化角（0..254）；整数运算，结果与 aim_yaw_quantize 一致。</summary>
+        private static int DirMaskToAimYaw(int dirs)
+        {
+            int dx = 0;
+            int dy = 0;
+            if ((dirs & Protocol.InputRight) != 0) dx += 1;
+            if ((dirs & Protocol.InputLeft) != 0) dx -= 1;
+            if ((dirs & Protocol.InputDown) != 0) dy += 1;
+            if ((dirs & Protocol.InputUp) != 0) dy -= 1;
+
+            int deg;
+            if (dx > 0) deg = dy > 0 ? 45 : (dy < 0 ? 315 : 0);
+            else if (dx < 0) deg = dy > 0 ? 135 : (dy < 0 ? 225 : 180);
+            else deg = dy > 0 ? 90 : 270;
+
+            return (deg * 255) / 360;
         }
 
         /// <summary>
@@ -225,26 +336,65 @@ namespace JoyGame.Scenes
         /// </summary>
         private void UpdatePlayerAnimation(float dt)
         {
-            if (_playerAnim == null) return;
+            if (_battle == null) return;
 
-            int mask = _inputState != null ? (_inputState.Mask & Protocol.InputDirMask) : 0;
+            int localMask = _inputState != null ? (_inputState.Mask & Protocol.InputDirMask) : 0;
             // 只按左右改变朝向；上下沿用上一次朝向，避免上下走时左右抖动（与模板一致）。
-            if ((mask & Protocol.InputRight) != 0) _faceDir = 2;
-            else if ((mask & Protocol.InputLeft) != 0) _faceDir = 1;
+            if ((localMask & Protocol.InputRight) != 0) _faceDir = 2;
+            else if ((localMask & Protocol.InputLeft) != 0) _faceDir = 1;
 
-            bool attackHeld = _inputState != null && (_inputState.Mask & Protocol.InputAttack) != 0;
-            bool attackTrigger = attackHeld && !_prevAttack;
-            _prevAttack = attackHeld;
+            bool localAttackHeld = _inputState != null &&
+                                   (_inputState.Mask & Protocol.InputAttack) != 0;
+            bool localAttackTrigger = localAttackHeld && !_prevAttack;
+            _prevAttack = localAttackHeld;
 
-            _playerAnim.Update(dt, mask != 0, _faceDir, attackTrigger, false, _playerHp <= 0);
+            for (int i = 0; i < _battle.Players.Count; i++)
+            {
+                Player p = _battle.Players[i];
+                PlayerVisual visual = EnsureVisual(p);
+                if (visual?.Anim == null) continue;
+
+                if (p == _player)
+                {
+                    visual.Anim.Update(dt, localMask != 0, _faceDir,
+                                       localAttackTrigger, false, p.Dead);
+                }
+                else
+                {
+                    // 远端玩家：用命令帧写入的逻辑状态驱动动画。
+                    bool attacking = p.AttackTimer > 0 && !p.Dead;
+                    bool trigger = attacking && !visual.PrevAttack;
+                    visual.PrevAttack = attacking;
+                    visual.Anim.Update(dt, p.MoveBits != 0, p.FaceDir, trigger, false, p.Dead);
+                }
+            }
+        }
+
+        private PlayerVisual EnsureVisual(Player p)
+        {
+            if (_visuals.TryGetValue(p.Id, out PlayerVisual visual)) return visual;
+
+            CharacterDef def = CharacterCatalog.Get(p.CharId);
+            visual = new PlayerVisual
+            {
+                Anim = new PlayerAnimator(App, def),
+                Weapon = new HeldWeaponRenderer(App, def),
+            };
+            _visuals[p.Id] = visual;
+            return visual;
         }
 
         /// <summary>供后续战斗系统扣血；非权威端在帧同步写入 HP 后调用同一路径。</summary>
         internal void ApplyLocalPlayerDamage(int amount)
         {
-            if (amount <= 0 || _resultPosted) return;
-            int next = _playerHp - amount;
-            _playerHp = next > 0 ? next : 0;
+            if (amount <= 0 || _resultPosted || _player == null) return;
+            _player.TakeDamage(amount);
+        }
+
+        // 单机临时种子；P3 联机时改由服务端 loading 快照下发。
+        private static int SeedForLevel(int level)
+        {
+            return unchecked((int)(0x9E3779B1u + (uint)level * 2654435761u));
         }
 
         private static GameResultKind ReadForcedResult()
@@ -271,8 +421,9 @@ namespace JoyGame.Scenes
             if (_resultPosted || !_cfg.LocalPlayer) return;
 
             GameResultKind observed = GameResultKind.None;
-            if (_playerHp <= 0) observed = GameResultKind.Defeat;
-            else if (_aliveEnemies <= 0) observed = GameResultKind.Victory;
+            if (_player != null && _player.Dead) observed = GameResultKind.Defeat;
+            else if (_battle != null && _battle.Result == BattleResult.Victory)
+                observed = GameResultKind.Victory;
 
             if (observed != _observedResult)
             {
@@ -288,22 +439,14 @@ namespace JoyGame.Scenes
             if (_resultDelay >= delay) PostResult(observed);
         }
 
-        /// <summary>后续战斗系统击杀敌人时调用；不修改 GameWorld 缓存，只更新本局计数。</summary>
-        internal void RegisterEnemyKill()
-        {
-            if (_resultPosted || _aliveEnemies <= 0) return;
-            _aliveEnemies--;
-            _kills++;
-        }
-
         private void PostResult(GameResultKind kind)
         {
             if (_resultPosted) return;
             _resultPosted = true;
 
             int total = GameWorld.EnemyTotal(App.SelectedLevel);
-            int remaining = _aliveEnemies;
-            int kills = _kills;
+            int kills = _battle != null ? _battle.Kills : 0;
+            int remaining = total - kills;
 
             string reason;
             switch (kind)
@@ -330,87 +473,52 @@ namespace JoyGame.Scenes
                          "/" + total + " ticks=" + _logicTicks);
         }
 
-        /// <summary>
-        /// 模板 movement_system 的最小移植：定点步长、斜向归一化、先 Y 后 X 分轴碰撞。
-        /// 输入来自键盘与虚拟摇杆合并后的 GameplayInputState.Mask。
-        /// </summary>
-        private void MovePlayer()
-        {
-            if (_world == null || _inputState == null) return;
-            int mask = _inputState.Mask & Protocol.InputDirMask;
-            if (mask == 0) return;
-
-            bool vertical = (mask & (Protocol.InputUp | Protocol.InputDown)) != 0;
-            bool horizontal = (mask & (Protocol.InputLeft | Protocol.InputRight)) != 0;
-            long step = vertical && horizontal ? _diagonalStep : _moveStep;
-
-            long candY = _playerY;
-            int dy = 0;
-            if ((mask & Protocol.InputUp) != 0) { candY = Fixed.Sub(candY, step); dy = -1; }
-            if ((mask & Protocol.InputDown) != 0) { candY = Fixed.Add(candY, step); dy = 1; }
-            if (dy != 0)
-            {
-                _playerY = BoxBlocked(_playerX, candY, PlayerBoxW, PlayerBoxH)
-                    ? SnapAxis(_playerY, PlayerBoxH, candY, dy)
-                    : candY;
-            }
-
-            long candX = _playerX;
-            int dx = 0;
-            if ((mask & Protocol.InputLeft) != 0) { candX = Fixed.Sub(candX, step); dx = -1; }
-            if ((mask & Protocol.InputRight) != 0) { candX = Fixed.Add(candX, step); dx = 1; }
-            if (dx != 0)
-            {
-                _playerX = BoxBlocked(candX, _playerY, PlayerBoxW, PlayerBoxH)
-                    ? SnapAxis(_playerX, PlayerBoxW, candX, dx)
-                    : candX;
-            }
-        }
-
-        private bool BoxBlocked(long x, long y, long w, long h)
-        {
-            long x1 = Fixed.Add(x, w);
-            long y1 = Fixed.Add(y, h);
-            int gx0 = Fixed.FloorToInt(x);
-            int gy0 = Fixed.FloorToInt(y);
-            int gx1 = Fixed.FloorToInt(Fixed.Sub(x1, CollisionEps));
-            int gy1 = Fixed.FloorToInt(Fixed.Sub(y1, CollisionEps));
-
-            for (int gy = gy0; gy <= gy1; gy++)
-            {
-                for (int gx = gx0; gx <= gx1; gx++)
-                {
-                    if (_world.Collidable(gx, gy)) return true;
-                }
-            }
-            return false;
-        }
-
-        private static long SnapAxis(long pos, long size, long cand, int dir)
-        {
-            if (dir < 0)
-            {
-                // 上/左：前缘贴齐到墙格的右/下边界。
-                return Fixed.FromInt(Fixed.FloorToInt(cand) + 1);
-            }
-            // 下/右：后缘贴齐到墙格的左/上边界。
-            int g = Fixed.FloorToInt(Fixed.Sub(Fixed.Add(cand, size), CollisionEps));
-            return Fixed.Sub(Fixed.FromInt(g), size);
-        }
-
         private void UpdateCamera()
         {
             if (_world == null) return;
             float cell = GameConfig.PixelsPerCell * Scale;
             float mapW = _world.Width * cell;
             float mapH = _world.Height * cell;
-            float px = Fixed.ToFloat(PlayerCenterX) * cell;
-            float py = Fixed.ToFloat(PlayerCenterY) * cell;
+
+            // 客户端在 loading/join 完成前没有本地玩家，先把地图摆到中间。
+            Actor focus = _player;
+            if (focus == null && _battle != null && _battle.Players.Count > 0)
+                focus = _battle.Players[0];
+            if (focus == null)
+            {
+                _camX = mapW > App.Width ? (mapW - App.Width) * 0.5f : 0f;
+                _camY = mapH > App.Height ? (mapH - App.Height) * 0.5f : 0f;
+                return;
+            }
+
+            // 相机跟随“插值后”的玩家位置，避免整张地图以 20Hz 一起跳。
+            float px = RenderCenterX(focus) * cell;
+            float py = RenderCenterY(focus) * cell;
 
             _camX = mapW > App.Width ? Clamp(px - App.Width * 0.5f, 0f, mapW - App.Width)
                                      : (mapW - App.Width) * 0.5f;
             _camY = mapH > App.Height ? Clamp(py - App.Height * 0.5f, 0f, mapH - App.Height)
                                       : (mapH - App.Height) * 0.5f;
+        }
+
+        /// <summary>
+        /// 逻辑 20Hz、渲染 60Hz：用 joy 的 JmathFtLerp 在上一逻辑帧与当前逻辑帧之间插值，
+        /// 把离散步进补成连续移动。只影响绘制，逻辑/帧同步仍使用定点真值。
+        /// 箭/子弹不参与（匀速弹道插值会产生滞后），仍按逻辑坐标直接绘制。
+        /// </summary>
+        private float RenderCenterX(Actor actor)
+        {
+            // 插值碰撞盒中心 = 插值左上角 + 半宽（宽高在逻辑帧间不变）
+            float x = Bindings.JmathFtLerp(Fixed.ToFloat(actor.PrevX),
+                                           Fixed.ToFloat(actor.X), _renderAlpha);
+            return x + Fixed.ToFloat(actor.Width) * 0.5f;
+        }
+
+        private float RenderCenterY(Actor actor)
+        {
+            float y = Bindings.JmathFtLerp(Fixed.ToFloat(actor.PrevY),
+                                           Fixed.ToFloat(actor.Y), _renderAlpha);
+            return y + Fixed.ToFloat(actor.Height) * 0.5f;
         }
 
         private static float Clamp(float v, float lo, float hi)
@@ -425,7 +533,8 @@ namespace JoyGame.Scenes
             DrawMap();
             DrawHud();
             // 本阶段没有独立 DebugLayer；HUD 画在地图之后，对应模板 debug 层之前的部分。
-            if (_gcl != null) _gcl.Render();
+            // 暂停菜单打开时不再画右上角「||」，避免和模板一样在菜单后残留一个暂停按钮。
+            if (_gcl != null) _gcl.Render(_pauseLayer == null || !_pauseLayer.IsOpen);
             if (_pauseLayer != null) _pauseLayer.Render();   // 暂停菜单在最上层
         }
 
@@ -433,45 +542,130 @@ namespace JoyGame.Scenes
         {
             float s = Scale;
             float cell = GameConfig.PixelsPerCell * s;
-            Painter.Fill(App, 0f, 0f, App.Width, App.Height,
-                         UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
+            // 模板 draw_map_pass：画瓦片前先整屏铺纯白作为地面底色，
+            // Background 层的空瓦片透明处透出的就是这层白色（不是 UI 的米白纸色）。
+            Painter.Fill(App, 0f, 0f, App.Width, App.Height, 255, 255, 255, 255);
 
             if (_world == null) return;
 
             // 有图集时由 joy 的 tilemap 渲染器画瓦片层（动画瓦片按 _elapsedSeconds 取帧）；
             // 缺图时退回“碰撞格涂墨 + 网格线”的占位画法，避免渲染器退化成洋红占位块。
+            // 模板 draw_map_pass 是整张地图一次画完，因此 Foreground 也必须在实体之前。
             bool tiles = DrawTileLayer("Background", cell);
-            if (!tiles) DrawGridPlaceholder(cell);
-
-            // 玩家当前位置 + 敌人出生格（敌人尚无实体玩法，仅作静态示意）
-            float playerPx = Fixed.ToFloat(PlayerCenterX) * cell - _camX;
-            float playerPy = Fixed.ToFloat(PlayerCenterY) * cell - _camY;
-            if (_playerAnim != null && _playerAnim.Available)
+            if (tiles)
             {
-                // 模板 draw_player_pass：帧高 = 1 格，绕帧中心绘制，朝右时水平翻转
-                _playerAnim.Draw(playerPx, playerPy, cell);
+                DrawTileLayer("Foreground", cell);
             }
             else
             {
-                // 序列帧素材缺失时才退回旧的静态色块/整图绘制
-                Painter.Sprite(App, App.Assets.PlayerImage, playerPx, playerPy,
-                               cell * PlayerDrawCells, UiPalette.PlayerR, UiPalette.PlayerG, UiPalette.PlayerB);
+                DrawGridPlaceholder(cell);
             }
 
-            for (int i = 0; i < _aliveEnemies; i++)
+            // 玩家实体（本地 + 远端）都按各自插值后的位置绘制。
+            if (_battle != null)
             {
-                int cellIndex = _world.EnemyCells[i];
-                int egx = cellIndex % _world.Width;
-                int egy = cellIndex / _world.Width;
-                float ex = (egx + 0.5f) * cell - _camX;
-                float ey = (egy + 0.5f) * cell - _camY;
-                Painter.Fill(App, ex - cell * 0.18f, ey - cell * 0.18f,
-                             cell * 0.36f, cell * 0.36f,
-                             UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB);
+                for (int i = 0; i < _battle.Players.Count; i++)
+                {
+                    Player player = _battle.Players[i];
+                    PlayerVisual visual = EnsureVisual(player);
+                    if (visual?.Anim == null) continue;
+
+                    float playerPx = RenderCenterX(player) * cell - _camX;
+                    float playerPy = RenderCenterY(player) * cell - _camY;
+                    bool hasSprite = visual.Anim.Available;
+                    float roleScale = hasSprite ? visual.Anim.RoleScale(cell) : cell / 64f;
+
+                    // 模板绘制顺序：攻击必在身前；待机时近战垫在身后（肩后竖举），
+                    // 远程(弓)持于身前画在身前，保证不同角色的武器始终可见。
+                    bool attacking = player.AttackTimer > 0 && !player.Dead;
+                    bool weaponFront = attacking || player.WeaponKind == 0;
+                    if (hasSprite && visual.Weapon != null && !weaponFront)
+                        visual.Weapon.Draw(player, playerPx, playerPy, roleScale, cell,
+                                           visual.Anim.FlipH);
+
+                    if (hasSprite)
+                    {
+                        // 模板 draw_player_pass：帧高 = 1 格，绕帧中心绘制，朝右时水平翻转
+                        visual.Anim.Draw(playerPx, playerPy, cell);
+                    }
+                    else
+                    {
+                        // 序列帧素材缺失时才退回旧的静态色块/整图绘制
+                        Painter.Sprite(App, App.Assets.PlayerImage, playerPx, playerPy,
+                                       cell * PlayerDrawCells,
+                                       UiPalette.PlayerR, UiPalette.PlayerG, UiPalette.PlayerB);
+                    }
+
+                    if (hasSprite && visual.Weapon != null && weaponFront)
+                        visual.Weapon.Draw(player, playerPx, playerPy, roleScale, cell,
+                                           visual.Anim.FlipH);
+                }
             }
 
-            // 前景瓦片（树冠、栅栏等遮挡物）画在角色之上
-            if (tiles) DrawTileLayer("Foreground", cell);
+            // 敌人实体：模板 draw_enemy_pass 的占位表现（贴图缺失时退回墨色方块）。
+            for (int i = 0; i < _battle.Enemies.Count; i++)
+            {
+                Enemy enemy = _battle.Enemies[i];
+                if (enemy.Dead) continue;
+
+                // 敌人同样使用插值后的位置，消除 20Hz 逻辑步进的顿挫。
+                float ex = RenderCenterX(enemy) * cell - _camX;
+                float ey = RenderCenterY(enemy) * cell - _camY;
+                Painter.Sprite(App, App.Assets.EnemyImage, ex, ey,
+                               cell * EnemyDrawCells, 40, 40, 45);
+
+                float ratio = enemy.MaxHp > 0 ? (float)enemy.Hp / enemy.MaxHp : 0f;
+                float bw = cell * 0.5f;
+                float bh = cell * 0.06f;
+                float bx = ex - bw * 0.5f;
+                float by = ey - cell * 0.55f;
+                Painter.Fill(App, bx, by, bw, bh, 40, 40, 45, 220);
+                if (ratio > 0f)
+                {
+                    Painter.Fill(App, bx + 1f, by + 1f,
+                                 (bw - 2f) * ratio, bh - 2f, 200, 60, 50, 255);
+                }
+            }
+
+            // 飞行中的箭：模板 draw_bullet_pass 的 tilesheet row9 col7 箭贴图，
+            // 按速度方向旋转（贴图箭尖朝上，旋转角 = 速度角 + 90°）。
+            Image arrow = GetArrowImage();
+            for (int i = 0; i < _battle.Bullets.Count; i++)
+            {
+                Bullet bullet = _battle.Bullets[i];
+                float x1 = Fixed.ToFloat(bullet.CenterX) * cell - _camX;
+                float y1 = Fixed.ToFloat(bullet.CenterY) * cell - _camY;
+
+                if (arrow != null)
+                {
+                    float vx = Fixed.ToFloat(bullet.Vx);
+                    float vy = Fixed.ToFloat(bullet.Vy);
+                    float ang = (vx == 0f && vy == 0f)
+                        ? 0f
+                        : (float)Math.Atan2(vy, vx) + (float)(Math.PI * 0.5);
+                    float scale = cell / 64f;   // 箭贴图 1 米 = 1 格
+                    Bindings.JoyR2dImageDrawExScalar(arrow, 448f, 576f, 64f, 64f,
+                        x1, y1, ang, scale, scale, 32f, 32f);
+                }
+                else
+                {
+                    // 图集缺失时的替代画法：上一帧中心到当前帧中心的线段
+                    float x0 = (Fixed.ToFloat(bullet.PrevX) + Fixed.ToFloat(bullet.Width) * 0.5f) * cell - _camX;
+                    float y0 = (Fixed.ToFloat(bullet.PrevY) + Fixed.ToFloat(bullet.Height) * 0.5f) * cell - _camY;
+                    Painter.Line(App, x0, y0, x1, y1,
+                                 UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB, 255);
+                }
+            }
+        }
+
+        /// <summary>懒加载飞行箭贴图（tilesheet.png）；失败返回 null，调用方退回线段画法。</summary>
+        private Image GetArrowImage()
+        {
+            if (_arrowImageTried) return _arrowImage;
+            _arrowImageTried = true;
+            try { _arrowImage = Bindings.ImageCreate(App.R2d, "tilesheet.png"); }
+            catch (InvalidOperationException) { _arrowImage = null; }
+            return _arrowImage;
         }
 
         /// <summary>
@@ -545,19 +739,53 @@ namespace JoyGame.Scenes
 
         private void DrawHud()
         {
+            if (_battle == null) return;
             float s = Scale;
-            Painter.Fill(App, 0f, 0f, App.Width, 30f * s,
-                         UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 190);
 
-            string left = "FPS " + ((int)App.Fps) + "    FRAME " + App.Frame +
-                          "    TICK " + _logicTicks + "    HP " + _playerHp;
-            DrawText(App.Assets.FontSmall, left, 10f * s, 2f * s,
-                     UiPalette.HudTextR, UiPalette.HudTextG, UiPalette.HudTextB);
+            string debug = "FPS " + ((int)App.Fps) + "    FRAME " + App.Frame +
+                          "    TICK " + _logicTicks + "    HP " + (_player != null ? _player.Hp : 0);
 
-            string right = "剩余敌人 " + _aliveEnemies + " / " + GameWorld.EnemyTotal(App.SelectedLevel);
-            float w = TextWidth(App.Assets.FontSmall, right);
-            DrawText(App.Assets.FontSmall, right, App.Width - w - 10f * s, 2f * s,
-                     UiPalette.HudTextR, UiPalette.HudTextG, UiPalette.HudTextB);
+            int total = GameWorld.EnemyTotal(App.SelectedLevel);
+            int remaining = total - _battle.Kills;
+            if (remaining < 0) remaining = 0;
+            if (remaining > total) remaining = total;
+            string counter = "剩余 " + remaining + " / " + total;
+            Font font = App.Assets.FontSmall;
+            if (font != null)
+            {
+                int tw = TextWidth(font, counter);
+                const float padX = 8f;
+                const float padY = 3f;
+                float w = tw + padX * 2f * s;
+                float h = (14f + padY * 2f) * s;
+                // 暂停按钮：右上角 36x36、边距 8；敌人纸片放在它正下方，右对齐。
+                float x = App.Width - w - 8f * s;
+                float y = (8f + 36f + 8f) * s;
+
+                Painter.Fill(App, x + 1.5f * s, y + 1.5f * s, w, h, 0, 0, 0, 25);
+                Painter.Fill(App, x, y, w, h, 250, 248, 242, 150);
+                Painter.Stroke(App, x, y, w, h, 70, 70, 80, 150);
+                Painter.Fill(App, x, y, 3f * s, h, 200, 60, 50, 200);
+
+                // 剩余数量少时用朱砂色，提醒快清完了。
+                int tr = remaining <= 10 ? 190 : 40;
+                int tg = remaining <= 10 ? 50 : 40;
+                int tb = remaining <= 10 ? 40 : 45;
+                Painter.Text(App, counter, x + padX * s, y + padY * s, tr, tg, tb);
+            }
+
+            if (!_showDebugHud || _player == null) return;
+            // 模板 frame_display_pass：白色描边 + 深灰字，透明底。
+            DrawTextShadowed(debug, 8f * s, 20f * s);
+        }
+
+        /// <summary>模板 jtext_printf_scaled 的 1px 白色描边（暗/亮背景都可读）。</summary>
+        private void DrawTextShadowed(string text, float x, float y)
+        {
+            Font font = App.Assets.FontSmall;
+            if (font == null || string.IsNullOrEmpty(text)) return;
+            Bindings.JtextPrintx(App.R2d, font, text, 255u, 255u, 255u, 170u, x + 1f, y + 1f);
+            Bindings.JtextPrintx(App.R2d, font, text, 60u, 60u, 70u, 235u, x, y);
         }
 
         private int TextWidth(Font font, string text)
@@ -573,12 +801,37 @@ namespace JoyGame.Scenes
                                  (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 
+        /// <summary>
+        /// 模板 GameScene::Update 的广播节流：每 200ms 刷新一次人数并驱动 LanDiscovery，
+        /// 真正发包仍由 LanDiscovery 内部的 1s 间隔控制。
+        /// </summary>
+        private void UpdateLanBeacon(float dt)
+        {
+            if (!LanDiscovery.Get().BeaconActive) return;
+            _lanBeaconTimer -= dt;
+            if (_lanBeaconTimer > 0f) return;
+            _lanBeaconTimer = 0.2f;
+            // 模板：服务端连接数 + 本地玩家。
+            LanDiscovery.Get().SetBeaconPlayers(_net != null ? _net.VisiblePlayerCount : 1);
+            LanDiscovery.Get().Update();
+        }
+
         public override void Destroy()
         {
+            // 模板：停止局域网广播（房主/专用服）。
+            LanDiscovery.Get().StopBeacon();
+            _lanBeaconTimer = 0f;
+            // 模板 destroyPlayerAudio：停止 BGM 并释放游戏内音频设备。
+            App.Audio.StopGame();
             // 模板顺序：pause → debug → gcl（本阶段无独立 DebugLayer）。
             if (_pauseLayer != null) { _pauseLayer.Destroy(); _pauseLayer = null; }
             if (_gcl != null) { _gcl.Destroy(); _gcl = null; }
             _inputState = null;
+            _player = null;
+            _visuals.Clear();
+            _net?.Dispose();
+            _net = null;
+            _battle = null;
             _world = null;
         }
     }

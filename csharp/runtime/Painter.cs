@@ -36,30 +36,12 @@ namespace JoyGame.Runtime
             Bindings.ShapeDrawLine(app.R2d, x1, y1, x2, y2);
         }
 
-        /// <summary>在指定矩形内画游戏场景同款网格线。</summary>
-        public static void DrawGridRect(GameHost app, float x, float y, float w, float h,
-                                        float cell, int alpha = 90)
-        {
-            if (cell < 4f || w <= 0f || h <= 0f) return;
-            for (float gx = x; gx <= x + w; gx += cell)
-                Line(app, gx, y, gx, y + h,
-                     UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, alpha);
-            for (float gy = y; gy <= y + h; gy += cell)
-                Line(app, x, gy, x + w, gy,
-                     UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, alpha);
-        }
-
-        /// <summary>整屏淡网格，供菜单页复用。</summary>
-        public static void DrawPaperGrid(GameHost app, float cell, int alpha = 90)
-        {
-            DrawGridRect(app, 0f, 0f, app.Width, app.Height, cell, alpha);
-        }
-
         /// <summary>所有菜单按钮共用的纸白配色，避免引擎默认蓝色系。</summary>
         public static void ApplyPaperButton(Button btn)
         {
             if (btn == null) return;
-            Bindings.ButtonSetNormalColor(btn, UiPalette.CardR, UiPalette.CardG, UiPalette.CardB, 255);
+            // 模板 UIStyle::applyPaperButton：常态纯白，悬停/按下为浅灰蓝。
+            Bindings.ButtonSetNormalColor(btn, 255, 255, 255, 255);
             Bindings.ButtonSetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 255);
             Bindings.ButtonSetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
         }
@@ -136,5 +118,22 @@ namespace JoyGame.Runtime
         public const int OnDarkR = 245, OnDarkG = 243, OnDarkB = 237;
         public const int HudTextR = 240, HudTextG = 240, HudTextB = 244;
         public const int PlayerR = 60, PlayerG = 100, PlayerB = 150;
+
+        // 以下色值逐项取自 joy_topdown_template（选关/选角/联机大厅/结算共用）。
+        public const int PageBeigeR = 238, PageBeigeG = 234, PageBeigeB = 226;
+        public const int PanelFillR = 250, PanelFillG = 248, PanelFillB = 242;
+        public const int PanelLineR = 150, PanelLineG = 146, PanelLineB = 138;
+        public const int CardDimR = 214, CardDimG = 212, CardDimB = 206;
+        public const int RowLineR = 176, RowLineG = 172, RowLineB = 164;
+        public const int RowHoverR = 120, RowHoverG = 120, RowHoverB = 128;
+        public const int SelFrameR = 38, SelFrameG = 38, SelFrameB = 46;
+        public const int SubInkR = 90, SubInkG = 90, SubInkB = 98;
+        public const int HintInkR = 150, HintInkG = 146, HintInkB = 138;
+        public const int TipInkR = 165, TipInkG = 161, TipInkB = 152;
+        public const int MetaInkR = 120, MetaInkG = 120, MetaInkB = 128;
+        public const int DeepInkR = 28, DeepInkG = 28, DeepInkB = 32;
+        public const int DeepInk2R = 40, DeepInk2G = 40, DeepInk2B = 45;
+        public const int CinnabarR = 200, CinnabarG = 60, CinnabarB = 50;
+        public const int VictoryTitleR = 20, VictoryTitleG = 120, VictoryTitleB = 60;
     }
 }

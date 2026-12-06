@@ -35,6 +35,9 @@
     <!-- 玩家序列帧动画：纯渲染状态机 + 角色动画定义（不依赖 ECS/网络） -->
     <Compile Include="components\SpriteAnim.cs" />
     <Compile Include="systems\PlayerAnimator.cs" />
+    <Compile Include="systems\HeldWeaponRenderer.cs" />
+    <!-- OOP 战斗骨架：Actor/Player/Enemy/Bullet/BattleWorld/EnemySpawner/PathFinder -->
+    <Compile Include="game\**\*.cs" />
     <Compile Include="scenes\**\*.cs" />
     <!-- 场景所用的纯 UI 层（当前只有 MenuLayer） -->
     <Compile Include="layers\**\*.cs" />

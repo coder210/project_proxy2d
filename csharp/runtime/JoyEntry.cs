@@ -90,6 +90,7 @@ namespace JoyGame
         public static void OnShutdownMono()
         {
             Joy.Host.log("[host] shutdown frames=" + (_app != null ? _app.Frame : 0));
+            if (_app != null) _app.Audio.Shutdown();
             Joy.Api.Bindings.SysReleaseNetenv();
         }
     }

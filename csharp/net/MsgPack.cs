@@ -228,98 +228,145 @@ namespace JoyGame.Net
         private const int TypeBin = 0x08;
         private const int TypeFloat32 = 0x0a;
 
+        /// <summary>
+        /// 纯托管解包。网络命令帧每 50ms 解析一次，走 native 节点 API 会为每个子节点
+        /// 注册句柄且只能等 GC finalizer 释放，句柄池很快耗尽（CAPACITY）；
+        /// 这里直接按 msgpack 规范读字节，避免句柄分配。
+        /// </summary>
         public static MsgPackValue Parse(byte[] data)
         {
             if (data == null || data.Length == 0) return null;
-
-            JoyMsgpackUnpacked doc = B.JoyCodecMsgpackUnpackedCreate();
+            int pos = 0;
             try
             {
-                if (B.JoyCodecMsgpackUnpackedParse(doc, data) <= 0) return null;
-                JoyMsgpackConstObject root = B.JoyCodecMsgpackUnpackedData(doc);
-                return root == null ? null : Read(root, 0);
+                return ReadValue(data, ref pos, 0);
             }
-            finally
+            catch (FormatException)
             {
-                B.JoyCodecMsgpackUnpackedDestroy(doc);
-                GC.SuppressFinalize(doc);
+                return null;
             }
         }
 
-        private static MsgPackValue Read(JoyMsgpackConstObject node, int depth)
+        private static MsgPackValue ReadValue(byte[] d, ref int pos, int depth)
         {
-            if (depth > MaxDepth || node == null) return null;
+            if (depth > MaxDepth || pos >= d.Length) return null;
+            byte b = d[pos++];
 
-            int type = B.JoyCodecMsgpackObjectType(node);
-            switch (type)
+            if (b <= 0x7f) return MsgPackValue.FromInt(b);
+            if (b >= 0xe0) return MsgPackValue.FromInt((sbyte)b);
+            if (b >= 0x80 && b <= 0x8f) return ReadMap(d, ref pos, b & 0x0f, depth);
+            if (b >= 0x90 && b <= 0x9f) return ReadArray(d, ref pos, b & 0x0f, depth);
+            if (b >= 0xa0 && b <= 0xbf) return ReadStr(d, ref pos, b & 0x1f);
+
+            switch (b)
             {
-                case TypeNil:
-                    return MsgPackValue.Nil();
-                case TypeBool:
-                    return MsgPackValue.FromBool(B.JoyCodecMsgpackObjectBoolean(node));
-                case TypePositive:
-                    return MsgPackValue.FromInt(unchecked((long)B.JoyCodecMsgpackObjectU64(node)));
-                case TypeNegative:
-                    return MsgPackValue.FromInt(B.JoyCodecMsgpackObjectI64(node));
-                case TypeFloat64:
-                case TypeFloat32:
-                    return MsgPackValue.FromFloat(B.JoyCodecMsgpackObjectF64(node));
-                case TypeStr:
-                    return ReadBytes(node, MsgPackValue.ValueKind.Str);
-                case TypeBin:
-                    return ReadBytes(node, MsgPackValue.ValueKind.Binary);
-                case TypeArray:
-                    return ReadArray(node, depth);
-                case TypeMap:
-                    return ReadMap(node, depth);
-                default:
-                    return null;
+                case 0xc0: return MsgPackValue.Nil();
+                case 0xc2: return MsgPackValue.FromBool(false);
+                case 0xc3: return MsgPackValue.FromBool(true);
+                case 0xc4: return ReadBin(d, ref pos, ReadU8(d, ref pos));
+                case 0xc5: return ReadBin(d, ref pos, ReadU16(d, ref pos));
+                case 0xc6: return ReadBin(d, ref pos, ReadU32(d, ref pos));
+                case 0xca: return MsgPackValue.FromFloat(ReadF32(d, ref pos));
+                case 0xcb: return MsgPackValue.FromFloat(BitConverter.Int64BitsToDouble((long)ReadU64(d, ref pos)));
+                case 0xcc: return MsgPackValue.FromInt(ReadU8(d, ref pos));
+                case 0xcd: return MsgPackValue.FromInt(ReadU16(d, ref pos));
+                case 0xce: return MsgPackValue.FromInt(ReadU32(d, ref pos));
+                case 0xcf: return MsgPackValue.FromInt(unchecked((long)ReadU64(d, ref pos)));
+                case 0xd0: return MsgPackValue.FromInt((sbyte)ReadU8(d, ref pos));
+                case 0xd1: return MsgPackValue.FromInt((short)ReadU16(d, ref pos));
+                case 0xd2: return MsgPackValue.FromInt((int)ReadU32(d, ref pos));
+                case 0xd3: return MsgPackValue.FromInt((long)ReadU64(d, ref pos));
+                case 0xd9: return ReadStr(d, ref pos, ReadU8(d, ref pos));
+                case 0xda: return ReadStr(d, ref pos, ReadU16(d, ref pos));
+                case 0xdb: return ReadStr(d, ref pos, ReadU32(d, ref pos));
+                case 0xdc: return ReadArray(d, ref pos, ReadU16(d, ref pos), depth);
+                case 0xdd: return ReadArray(d, ref pos, ReadU32(d, ref pos), depth);
+                case 0xde: return ReadMap(d, ref pos, ReadU16(d, ref pos), depth);
+                case 0xdf: return ReadMap(d, ref pos, ReadU32(d, ref pos), depth);
+                default: return null;
             }
         }
 
-        private static MsgPackValue ReadArray(JoyMsgpackConstObject node, int depth)
+        private static MsgPackValue ReadArray(byte[] d, ref int pos, int count, int depth)
         {
-            uint size = B.JoyCodecMsgpackObjectArraySize(node);
-            if (size > int.MaxValue) return null;
-            var items = new List<MsgPackValue>((int)size);
-            for (uint i = 0; i < size; ++i)
+            if (count < 0 || count > d.Length) return null;
+            var items = new List<MsgPackValue>(count);
+            for (int i = 0; i < count; ++i)
             {
-                MsgPackValue item = Read(B.JoyCodecMsgpackObjectArrayAt(node, i), depth + 1);
+                MsgPackValue item = ReadValue(d, ref pos, depth + 1);
                 if (item == null) return null;
                 items.Add(item);
             }
             return MsgPackValue.FromArray(items);
         }
 
-        private static MsgPackValue ReadMap(JoyMsgpackConstObject node, int depth)
+        private static MsgPackValue ReadMap(byte[] d, ref int pos, int count, int depth)
         {
-            uint size = B.JoyCodecMsgpackObjectMapSize(node);
-            if (size > int.MaxValue) return null;
-            var pairs = new List<KeyValuePair<MsgPackValue, MsgPackValue>>((int)size);
-            for (uint i = 0; i < size; ++i)
+            if (count < 0 || count > d.Length) return null;
+            var pairs = new List<KeyValuePair<MsgPackValue, MsgPackValue>>(count);
+            for (int i = 0; i < count; ++i)
             {
-                MsgPackValue key = Read(B.JoyCodecMsgpackObjectMapKeyAt(node, i), depth + 1);
-                MsgPackValue value = key == null ? null : Read(B.JoyCodecMsgpackObjectMapValueAt(node, i), depth + 1);
+                MsgPackValue key = ReadValue(d, ref pos, depth + 1);
+                MsgPackValue value = ReadValue(d, ref pos, depth + 1);
                 if (key == null || value == null) return null;
                 pairs.Add(new KeyValuePair<MsgPackValue, MsgPackValue>(key, value));
             }
             return MsgPackValue.FromMap(pairs);
         }
 
-        private static MsgPackValue ReadBytes(JoyMsgpackConstObject node, MsgPackValue.ValueKind kind)
+        private static MsgPackValue ReadStr(byte[] d, ref int pos, int size)
+            => ReadBlob(d, ref pos, size, MsgPackValue.ValueKind.Str);
+
+        private static MsgPackValue ReadBin(byte[] d, ref int pos, int size)
+            => ReadBlob(d, ref pos, size, MsgPackValue.ValueKind.Binary);
+
+        private static MsgPackValue ReadBlob(byte[] d, ref int pos, int size, MsgPackValue.ValueKind kind)
         {
-            uint size = kind == MsgPackValue.ValueKind.Str
-                ? B.JoyCodecMsgpackObjectStrSize(node)
-                : B.JoyCodecMsgpackObjectBinSize(node);
-            if (size > int.MaxValue) return null;
-            var bytes = new byte[(int)size];
-            for (int i = 0; i < bytes.Length; ++i)
-            {
-                bytes[i] = kind == MsgPackValue.ValueKind.Str
-                    ? (byte)B.JoyCodecMsgpackObjectStrByteAt(node, (uint)i)
-                    : (byte)B.JoyCodecMsgpackObjectBinByteAt(node, (uint)i);
-            }
+            RaiseIfOutOfRange(d, pos, size);
+            var bytes = new byte[size];
+            Buffer.BlockCopy(d, pos, bytes, 0, size);
+            pos += size;
             return MsgPackValue.FromBytes(kind, bytes);
+        }
+
+        private static byte ReadU8(byte[] d, ref int pos)
+        {
+            RaiseIfOutOfRange(d, pos, 1);
+            return d[pos++];
+        }
+
+        private static int ReadU16(byte[] d, ref int pos)
+        {
+            RaiseIfOutOfRange(d, pos, 2);
+            int v = (d[pos] << 8) | d[pos + 1];
+            pos += 2;
+            return v;
+        }
+
+        private static int ReadU32(byte[] d, ref int pos)
+        {
+            RaiseIfOutOfRange(d, pos, 4);
+            int v = (d[pos] << 24) | (d[pos + 1] << 16) | (d[pos + 2] << 8) | d[pos + 3];
+            pos += 4;
+            return v;
+        }
+
+        private static ulong ReadU64(byte[] d, ref int pos)
+        {
+            RaiseIfOutOfRange(d, pos, 8);
+            ulong v = 0;
+            for (int i = 0; i < 8; ++i) v = (v << 8) | d[pos + i];
+            pos += 8;
+            return v;
+        }
+
+        private static double ReadF32(byte[] d, ref int pos)
+            => BitConverter.Int32BitsToSingle(ReadU32(d, ref pos));
+
+        private static void RaiseIfOutOfRange(byte[] d, int pos, int size)
+        {
+            if (size < 0 || pos < 0 || pos + size > d.Length)
+                throw new FormatException("msgpack truncated");
         }
     }
 }

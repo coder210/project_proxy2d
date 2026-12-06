@@ -22,9 +22,10 @@ namespace JoyGame.Layers
         private const float AttackSizeDesign = 56f;
         private const float AttackRightDesign = 4f;
         private const float AttackBottomDesign = 6f;
-        private const float PauseSizeDesign = 32f;
-        private const float PauseRightDesign = 16f;
-        private const float PauseTopDesign = 32f;
+        // 暂停按钮与模板 PauseMenuLayer::syncLayout 一致：右上角 36x36、四周留边 8。
+        private const float PauseSizeDesign = 36f;
+        private const float PauseRightDesign = 8f;
+        private const float PauseTopDesign = 8f;
 
         private readonly GameHost _app;
         private readonly GameplayInputState _input;
@@ -80,6 +81,7 @@ namespace JoyGame.Layers
             {
                 ClearTouchState();
                 _prevMouseLeft = true;
+                _app.Audio.PlayUi(UiSoundKind.Click);
                 _onPause?.Invoke();
                 return;
             }
@@ -144,12 +146,34 @@ namespace JoyGame.Layers
                 dy /= len;
                 len = 1f;
             }
+
+            // 模板 joystick_update_drag：死区内清零方向并把摇杆头回中。
+            if (len < 0.25f)
+            {
+                _nubX = 0f;
+                _nubY = 0f;
+                _input.SetStick(0f, 0f, 0f);
+                return;
+            }
+
+            // 模板 joystick_apply_dir_mode(JOYSTICK_DIR_8WAY)：吸附到最近 45°，
+            // 保留原始强度；摇杆头也沿吸附后的方向滑动。
+            const float step = (float)(Math.PI * 0.25);
+            float ang = (float)Math.Atan2(dy, dx);
+            float snap = (float)Math.Floor(Math.Abs(ang) / step + 0.5f) * Math.Sign(ang) * step;
+            dx = (float)Math.Cos(snap) * len;
+            dy = (float)Math.Sin(snap) * len;
+
             _nubX = dx;
             _nubY = dy;
             _input.SetStick(dx, dy, len);
         }
 
-        public void Render()
+        /// <summary>
+        /// showPauseButton：暂停菜单打开时不画右上角「||」，
+        /// 与模板 PauseMenuLayer 仅在 PAGE_NONE 绘制暂停按钮的行为一致。
+        /// </summary>
+        public void Render(bool showPauseButton = true)
         {
             float s = Scale;
             float cx = StickX;
@@ -235,6 +259,9 @@ namespace JoyGame.Layers
             Painter.TextCenter(_app, "攻", ax, ay + 3f * s,
                                big: true, r: UiPalette.InkR, g: UiPalette.InkG, b: UiPalette.InkB);
 
+            if (!showPauseButton) return;
+
+            // 模板暂停按钮：applyPaperButton 的纸白/悬停/按下三态 + 墨色「||」文字。
             float px = PauseX;
             float py = PauseY;
             float ps = PauseSize;
@@ -246,8 +273,8 @@ namespace JoyGame.Layers
                          pauseDown ? UiPalette.ButtonPressedB : (pauseHover ? UiPalette.ButtonHoverB : UiPalette.CardB));
             Painter.Stroke(_app, px, py, ps, ps,
                            UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
-            Painter.TextCenter(_app, "暂停", px + ps * 0.5f, py + ps * 0.5f,
-                               big: false,
+            Painter.TextCenter(_app, "||", px + ps * 0.5f, py + ps * 0.5f + 1f * s,
+                               big: true,
                                r: UiPalette.InkR, g: UiPalette.InkG, b: UiPalette.InkB);
         }
 

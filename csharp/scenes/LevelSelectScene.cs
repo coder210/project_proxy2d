@@ -156,7 +156,7 @@ namespace JoyGame.Scenes
                 ApplyPaperButton(_confirm);
                 Bindings.ButtonSetTextOffset(_confirm, 0, 2f);
                 Bindings.ButtonSetTextx(_confirm, App.Assets.FontBig, "开始",
-                    UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
+                    0, 0, 0, 255);
             }
             {
                 float cxPx = 280f * s + App.UiOffsetX;
@@ -166,14 +166,15 @@ namespace JoyGame.Scenes
                 ApplyPaperButton(_back);
                 Bindings.ButtonSetTextOffset(_back, 0, 2f);
                 Bindings.ButtonSetTextx(_back, App.Assets.FontBig, "返回",
-                    UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
+                    0, 0, 0, 255);
             }
         }
 
         private static void ApplyPaperButton(Button btn)
         {
             if (btn == null) return;
-            Bindings.ButtonSetNormalColor(btn, UiPalette.CardR, UiPalette.CardG, UiPalette.CardB, 255);
+            // 模板 UIStyle::applyPaperButton：常态纯白，悬停/按下为浅灰蓝。
+            Bindings.ButtonSetNormalColor(btn, 255, 255, 255, 255);
             Bindings.ButtonSetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 255);
             Bindings.ButtonSetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
         }
@@ -263,9 +264,17 @@ namespace JoyGame.Scenes
                 }
 
                 if (!_scrollConsumed && _confirm != null &&
-                    Bindings.ButtonIsHovered(_confirm, input.WindowX, input.WindowY)) Confirm();
+                    Bindings.ButtonIsHovered(_confirm, input.WindowX, input.WindowY))
+                {
+                    App.Audio.PlayUi(UiSoundKind.Click);
+                    Confirm();
+                }
                 else if (!_scrollConsumed && _back != null &&
-                    Bindings.ButtonIsHovered(_back, input.WindowX, input.WindowY)) GoBack();
+                    Bindings.ButtonIsHovered(_back, input.WindowX, input.WindowY))
+                {
+                    App.Audio.PlayUi(UiSoundKind.Click);
+                    GoBack();
+                }
             }
             else if (pressed)
             {
@@ -283,7 +292,10 @@ namespace JoyGame.Scenes
                 {
                     Button row = _buttons[_pressRow];
                     if (row != null && Bindings.ButtonIsHovered(row, input.WindowX, input.WindowY))
+                    {
+                        App.Audio.PlayUi(UiSoundKind.Click);
                         _selected = _pressRow;
+                    }
                 }
                 _pressRow = -1;
                 for (int i = 0; i < MetaCount; i++) if (_buttons[i] != null) Bindings.ButtonSetPressed(_buttons[i], false);
@@ -342,19 +354,18 @@ namespace JoyGame.Scenes
         public override void Render()
         {
             float s = Scale;
+            // 模板 level_select_scene.cpp：米色纸底 + 顶部墨色标题带。
             Painter.Fill(App, 0f, 0f, App.Width, App.Height,
-                         UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
-            // 与游戏场景同尺寸的地图网格，让菜单页不是纯表单底。
-            Painter.DrawPaperGrid(App, GameConfig.PixelsPerCell * s, 90);
+                         UiPalette.PageBeigeR, UiPalette.PageBeigeG, UiPalette.PageBeigeB);
             Painter.Fill(App, 0f, 0f, App.Width, BandH * s,
-                         UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 220);
+                         UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
             DrawText(App.Assets.FontBig, "选择关卡", 16f * s, 6f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
 
             string charText = "当前角色：" + CharacterCatalog.Get(App.SelectedCharId).Name;
             int charW = Bindings.JoyR2dTextMeasureW(App.R2d, App.Assets.FontSmall, charText);
             DrawText(App.Assets.FontSmall, charText,
                 App.Width - charW - 16f * s, 11f * s,
-                UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
+                200, 200, 208);
 
             ApplyLevelScroll();
             if (_view != null) Bindings.ScrollviewBegin(_view);
@@ -378,37 +389,36 @@ namespace JoyGame.Scenes
             float w = ListW * s;
             float h = RowH * s;
 
-            if (sel) Painter.Fill(App, x + 3f * s, y + 3f * s, w, h,
-                                  UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 40);
+            if (sel) Painter.Fill(App, x + 3f * s, y + 3f * s, w, h, 0, 0, 0, 40);
             Painter.Fill(App, x, y, w, h,
-                         sel ? UiPalette.InkR : (hov ? UiPalette.MutedTextR : UiPalette.LineR),
-                         sel ? UiPalette.InkG : (hov ? UiPalette.MutedTextG : UiPalette.LineG),
-                         sel ? UiPalette.InkB : (hov ? UiPalette.MutedTextB : UiPalette.LineB));
+                         sel ? UiPalette.SelFrameR : (hov ? UiPalette.RowHoverR : UiPalette.RowLineR),
+                         sel ? UiPalette.SelFrameG : (hov ? UiPalette.RowHoverG : UiPalette.RowLineG),
+                         sel ? UiPalette.SelFrameB : (hov ? UiPalette.RowHoverB : UiPalette.RowLineB));
             float bt = sel ? 2.5f * s : (hov ? 1.5f * s : 1f * s);
             Painter.Fill(App, x + bt, y + bt, w - 2f * bt, h - 2f * bt,
-                         ready ? UiPalette.CardR : UiPalette.PaperR,
-                         ready ? UiPalette.CardG : UiPalette.PaperG,
-                         ready ? UiPalette.CardB : UiPalette.PaperB);
-            // 选中标记改成墨绿墙块，避免卡通红条。
+                         ready ? UiPalette.CardR : UiPalette.CardDimR,
+                         ready ? UiPalette.CardG : UiPalette.CardDimG,
+                         ready ? UiPalette.CardB : UiPalette.CardDimB);
+            // 选中朱砂左边条（模板 200,60,50）。
             if (sel) Painter.Fill(App, x + bt, y + bt, 4f * s, h - 2f * bt,
-                                  UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
+                                  UiPalette.CinnabarR, UiPalette.CinnabarG, UiPalette.CinnabarB);
 
             DrawText(App.Assets.FontSmall, (i + 1).ToString("00"),
-                     x + 8f * s, y + 16f * s,
-                     sel ? UiPalette.InkR : UiPalette.MutedTextR,
-                     sel ? UiPalette.InkG : UiPalette.MutedTextG,
-                     sel ? UiPalette.InkB : UiPalette.MutedTextB);
-            DrawText(App.Assets.FontBig, MetaNames[i], x + 48f * s, y + 8f * s,
-                     !ready ? UiPalette.MutedTextR : (sel ? UiPalette.InkR : UiPalette.TextR),
-                     !ready ? UiPalette.MutedTextG : (sel ? UiPalette.InkG : UiPalette.TextG),
-                     !ready ? UiPalette.MutedTextB : (sel ? UiPalette.InkB : UiPalette.TextB));
+                     x + 12f * s, y + 16f * s,
+                     sel ? UiPalette.CinnabarR : 130,
+                     sel ? UiPalette.CinnabarG : 130,
+                     sel ? UiPalette.CinnabarB : 138);
+            DrawText(App.Assets.FontBig, MetaNames[i], x + 40f * s, y + 8f * s,
+                     !ready ? 150 : (sel ? UiPalette.DeepInkR : UiPalette.DeepInk2R),
+                     !ready ? 150 : (sel ? UiPalette.DeepInkG : UiPalette.DeepInk2G),
+                     !ready ? 156 : (sel ? UiPalette.DeepInkB : UiPalette.DeepInk2B));
 
             if (!ready)
-                DrawText(App.Assets.FontSmall, "制作中", x + w - 56f * s, y + 16f * s,
-                         UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB);
+                DrawText(App.Assets.FontSmall, "制作中", x + w - 46f * s, y + 17f * s,
+                         UiPalette.CinnabarR, UiPalette.CinnabarG, UiPalette.CinnabarB);
             else
-                Painter.Fill(App, x + w - 16f * s, y + h * 0.5f - 4f * s, 8f * s, 8f * s,
-                             UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
+                Painter.Fill(App, x + w - 15f * s, y + h * 0.5f - 2.5f * s, 5f * s, 5f * s,
+                             120, 150, 110);
         }
 
         private void DrawPreviewPanel(int index)
@@ -418,32 +428,27 @@ namespace JoyGame.Scenes
             float s = Scale;
             float px = PanelX * s + App.UiOffsetX;
             float py = PanelY * s;
-            float pw = App.Width - px - 16f * s;
+            float pw = App.Width - px - 12f * s;
             if (pw < PanelW * s) pw = PanelW * s;
             float ph = PanelH * s;
 
-            Painter.Fill(App, px + 3f * s, py + 3f * s, pw, ph,
-                         UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 26);
+            Painter.Fill(App, px + 3f * s, py + 3f * s, pw, ph, 0, 0, 0, 26);
             Painter.Fill(App, px, py, pw, ph,
-                         UiPalette.CardR, UiPalette.CardG, UiPalette.CardB);
+                         UiPalette.PanelFillR, UiPalette.PanelFillG, UiPalette.PanelFillB);
             Painter.Stroke(App, px, py, pw, ph,
-                           UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 120);
+                           UiPalette.PanelLineR, UiPalette.PanelLineG, UiPalette.PanelLineB);
 
             float vx = PreviewX * s + App.UiOffsetX;
             float vy = PreviewY * s;
-            float vw = px + pw - 16f * s - vx;
+            float vw = px + pw - 8f * s - vx;
             if (vw < PreviewW * s) vw = PreviewW * s;
             float vh = PreviewH * s;
             if (ready) DrawMiniMap(index, vx, vy, vw, vh);
             else
             {
-                Painter.Fill(App, vx, vy, vw, vh,
-                             UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
-                Painter.DrawGridRect(App, vx, vy, vw, vh, GameConfig.PixelsPerCell * s, 90);
-                Painter.Stroke(App, vx, vy, vw, vh,
-                               UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 120);
-                Painter.Fill(App, vx, vy, vw, vh,
-                             UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 140);
+                Painter.Fill(App, vx, vy, vw, vh, 232, 230, 224);
+                Painter.Stroke(App, vx, vy, vw, vh, 190, 188, 182);
+                Painter.Fill(App, vx, vy, vw, vh, 20, 20, 26, 140);
                 string t = "地图制作中";
                 DrawText(App.Assets.FontBig, t,
                          vx + (vw - t.Length * 24f * s) * 0.5f, vy + vh * 0.5f - 12f * s,
@@ -451,25 +456,28 @@ namespace JoyGame.Scenes
             }
             if (!valid) return;
 
-            DrawText(App.Assets.FontBig, MetaNames[index], (PanelX + 16f) * s + App.UiOffsetX, 200f * s,
-                     ready ? UiPalette.InkR : UiPalette.MutedTextR,
-                     ready ? UiPalette.InkG : UiPalette.MutedTextG,
-                     ready ? UiPalette.InkB : UiPalette.MutedTextB);
-            DrawText(App.Assets.FontSmall, MetaDescs[index], (PanelX + 16f) * s + App.UiOffsetX, 224f * s,
-                     ready ? UiPalette.TextR : 168, ready ? UiPalette.TextG : 168, ready ? UiPalette.TextB : 174);
+            float tx = (PanelX + 8f) * s + App.UiOffsetX;
+            DrawText(App.Assets.FontBig, MetaNames[index], tx, 200f * s,
+                     ready ? UiPalette.DeepInkR : 150,
+                     ready ? UiPalette.DeepInkG : 150,
+                     ready ? UiPalette.DeepInkB : 156);
+            DrawText(App.Assets.FontSmall, MetaDescs[index], tx, 226f * s,
+                     ready ? UiPalette.SubInkR : 168,
+                     ready ? UiPalette.SubInkG : 168,
+                     ready ? UiPalette.SubInkB : 174);
 
-            float metaX = (PanelX + 16f) * s + App.UiOffsetX;
+            float metaX = tx;
             if (ready)
             {
-                DrawDifficulty(index, metaX, 240f * s);
+                DrawDifficulty(index, metaX, 246f * s);
                 DrawText(App.Assets.FontSmall, "敌人 " + LevelEnemyTotal(index + 1),
-                         metaX + 112f * s, 240f * s,
+                         metaX + 70f * s, 244f * s,
                          UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
             }
             else
                 DrawText(App.Assets.FontSmall, "地图制作中，暂不可进入",
-                         metaX, 240f * s,
-                         UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB);
+                         metaX, 245f * s,
+                         UiPalette.CinnabarR, UiPalette.CinnabarG, UiPalette.CinnabarB);
         }
 
         private void DrawDifficulty(int i, float startX, float y)
@@ -477,25 +485,25 @@ namespace JoyGame.Scenes
             int diff = 1 + i / 2;
             if (diff > 5) diff = 5;
             float s = Scale;
-            float pip = 8f * s;
-            float gap = 8f * s;
+            float pip = 9f * s;
+            float gap = 4f * s;
             for (int k = 0; k < 5; k++)
             {
                 Painter.Fill(App, startX + k * (pip + gap), y, pip, pip,
-                             k < diff ? UiPalette.InkR : UiPalette.LineR,
-                             k < diff ? UiPalette.InkG : UiPalette.LineG,
-                             k < diff ? UiPalette.InkB : UiPalette.LineB);
+                             k < diff ? 210 : 200,
+                             k < diff ? 150 : 200,
+                             k < diff ? 60 : 206);
             }
         }
 
         private void DrawMiniMap(int i, float mx, float my, float mw, float mh)
         {
-            Painter.Fill(App, mx, my, mw, mh,
-                         UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
             if (!_previewHas[i] || _previewW[i] <= 0 || _previewH[i] <= 0)
             {
-                Painter.Stroke(App, mx, my, mw, mh,
-                               UiPalette.LineR, UiPalette.LineG, UiPalette.LineB);
+                // 模板 draw_mini_map：无预览时居中问号 + 灰描边。
+                DrawText(App.Assets.FontBig, "?", mx + mw * 0.5f - 12f * Scale,
+                         my + mh * 0.5f - 12f * Scale, 150, 150, 156);
+                Painter.Stroke(App, mx, my, mw, mh, 190, 188, 182);
                 return;
             }
             int w = _previewW[i];
@@ -511,7 +519,7 @@ namespace JoyGame.Scenes
                 {
                     if (grid[yy * w + xx] != '#') continue;
                     Painter.Fill(App, ox + xx * cell, oy + yy * cell, cell + 0.5f, cell + 0.5f,
-                                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
+                                 60, 60, 68);
                 }
             }
             int pc = _previewPlayer[i];
@@ -523,31 +531,27 @@ namespace JoyGame.Scenes
                 Painter.Fill(App,
                     ox + px * cell + (cell - sz) * 0.5f,
                     oy + py * cell + (cell - sz) * 0.5f,
-                    sz, sz, UiPalette.PlayerR, UiPalette.PlayerG, UiPalette.PlayerB);
+                    sz, sz, UiPalette.CinnabarR, UiPalette.CinnabarG, UiPalette.CinnabarB);
             }
-            Painter.Stroke(App, mx, my, mw, mh,
-                           UiPalette.LineR, UiPalette.LineG, UiPalette.LineB);
+            Painter.Stroke(App, mx, my, mw, mh, 150, 148, 142);
         }
 
         private void DrawTip()
         {
             float s = Scale;
-            Painter.Fill(App, 0f, 0f, App.Width, App.Height,
-                         UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 120);
+            Painter.Fill(App, 0f, 0f, App.Width, App.Height, 20, 20, 26, 120);
             float bw = 230f * s;
             float bh = 86f * s;
             float bx = (App.Width - bw) * 0.5f;
             float by = (App.Height - bh) * 0.5f;
-            Painter.Fill(App, bx, by, bw, bh,
-                         UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
-            Painter.Stroke(App, bx, by, bw, bh,
-                           UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
+            Painter.Fill(App, bx, by, bw, bh, 248, 246, 240);
+            Painter.Stroke(App, bx, by, bw, bh, 40, 40, 45);
 
             string title = "此关正在制作中";
             string sub = "请改选其他关卡，或稍后再来";
             DrawText(App.Assets.FontBig, title,
                      bx + (bw - title.Length * 24f * s) * 0.5f, by + 22f * s,
-                     UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB);
+                     UiPalette.CinnabarR, UiPalette.CinnabarG, UiPalette.CinnabarB);
             DrawText(App.Assets.FontSmall, sub,
                      bx + (bw - sub.Length * 12f * s) * 0.5f, by + 56f * s,
                      UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);

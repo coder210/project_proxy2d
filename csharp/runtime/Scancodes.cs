@@ -19,6 +19,12 @@ namespace JoyGame.Runtime
         public const int Num8 = 37;
         public const int Num9 = 38;
         public const int Num0 = 39;
+
+        /// <summary>数字 0-9 → SDL scancode：1..9 是 30..38，0 单独在 39。</summary>
+        public static int DigitKey(int digit)
+        {
+            return digit == 0 ? Num0 : Num1 + digit - 1;
+        }
         public const int Return = 40;
         public const int Escape = 41;
         public const int Backspace = 42;

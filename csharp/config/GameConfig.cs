@@ -12,7 +12,8 @@ namespace JoyGame.Config
 
         // health_component.h
         public const int PlayerMaxHp = 10000;
-        public const int EnemyMaxHp = 3000;
+        // 模板当前值 3000 是“箭判定临时测试”用的；这里恢复设计值 50。
+        public const int EnemyMaxHp = 50;
         public const int PlayerRespawnTicks = 60;
         public const int SpawnInvulnTicks = 40;
 

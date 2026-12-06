@@ -12,18 +12,26 @@ namespace JoyGame.Runtime
     {
         public Jwindow Window { get; }
         public Jr2d R2d { get; }
-        /// <summary>逻辑分辨率。桌面固定 480x320；Android 保持 320 高、按屏幕比例放宽。</summary>
+        /// <summary>
+        /// 逻辑分辨率：高度固定 320，宽度按窗口宽高比自适应（模板 presentation_set_adaptive）。
+        /// 逻辑宽高比始终等于窗口宽高比，所以 LETTERBOX 不会留黑边，宽屏只是多看两侧地图。
+        /// </summary>
         public int Width { get; private set; }
         public int Height { get; private set; }
         /// <summary>设计稿宽度：所有场景坐标都按 480 写死。</summary>
         public const float DesignWidth = 480f;
-        /// <summary>宽屏（手机全屏）下 480 设计稿居中后的左偏移；桌面为 0。</summary>
+        /// <summary>逻辑宽度下限/上限：对应模板 480~2400（设计高 640）的 0.75~3.75 倍比例。</summary>
+        private const int MinLogicalWidth = 240;
+        private const int MaxLogicalWidth = 1200;
+        /// <summary>宽屏（手机全屏）下 480 设计稿居中后的左偏移；桌面窗口正好 3:2 时为 0。</summary>
         public float UiOffsetX => (Width - DesignWidth) * 0.5f;
         public int SmokeFrames { get; }
 
         public AssetLibrary Assets { get; } = new AssetLibrary();
         public InputSnapshot Input { get; } = new InputSnapshot();
         public SettingsStore Settings { get; } = new SettingsStore();
+        /// <summary>音频：游戏内音效/BGM、UI 音效与设置页试听统一入口。</summary>
+        public AudioManager Audio { get; } = new AudioManager();
         public JoyGame.Scenes.SceneManager Scenes { get; } = new JoyGame.Scenes.SceneManager();
 
         /// <summary>模板 Context::selected_char_id / selected_nickname。</summary>
@@ -40,7 +48,6 @@ namespace JoyGame.Runtime
 
         private float _fpsTime;
         private int _fpsFrames;
-        private bool _presentationApplied;
 
         public GameHost(int width, int height, int smokeFrames)
         {
@@ -49,6 +56,9 @@ namespace JoyGame.Runtime
             SmokeFrames = smokeFrames;
 
             Settings.Load();
+            ApplyLaunchOverrides();
+            // 模板 SDL_AppInit：设置读完后预热 UI 音效（提前开设备、解码，避免首声延迟）
+            Audio.Initialize(Settings);
             Window = Bindings.CreateWindow("project_proxy2d", width, height);
             R2d = Bindings.R2dCreate(Window);
             // 模板 main.cpp:143：全局开启 BLEND，否则半透明阴影/HUD 会被画成不透明黑块
@@ -58,15 +68,51 @@ namespace JoyGame.Runtime
         }
 
         /// <summary>
-        /// 逻辑分辨率由宿主决定：桌面 480x320（窗口缩放交给 LETTERBOX，窗口变化不重排控件），
-        /// Android 由 C++ 宿主按屏幕比例放宽（如 711x320），铺满屏幕不留黑边。
-        /// 只设置一次：运行期再改会让按旧尺寸缓存的 joy 控件错位。
+        /// 模板 main.cpp：宿主把 --mode/--server-ip/--server-port 写进环境变量，
+        /// 这里在设置加载后覆盖到运行上下文（命令行优先于持久化设置）。
+        /// </summary>
+        private void ApplyLaunchOverrides()
+        {
+            string mode = Environment.GetEnvironmentVariable("PROXY2D_MODE");
+            if (!string.IsNullOrEmpty(mode))
+            {
+                switch (mode.ToLowerInvariant())
+                {
+                    case "single": SetMode(GameModeKind.Single); break;
+                    case "host": SetMode(GameModeKind.Host); break;
+                    case "client": SetMode(GameModeKind.Client); break;
+                    case "server": SetMode(GameModeKind.Server); break;
+                }
+            }
+
+            string ip = Environment.GetEnvironmentVariable("PROXY2D_SERVER_IP");
+            if (!string.IsNullOrEmpty(ip)) Settings.ServerIp = ip;
+
+            string port = Environment.GetEnvironmentVariable("PROXY2D_SERVER_PORT");
+            if (int.TryParse(port, out int parsedPort) && parsedPort > 0)
+                Settings.ServerPort = parsedPort;
+        }
+
+        /// <summary>
+        /// 模板 logical_presentation.h 的 presentation_set_adaptive：
+        /// 读实际渲染输出尺寸，按“设计高度 × 窗口宽高比”计算逻辑宽度再设 LETTERBOX。
+        /// 因为逻辑宽高比 == 窗口宽高比，LETTERBOX 没有可补的边，天然无黑边；
+        /// 窗口拉伸时逻辑宽度跟着变（宽屏多看地图，而不是把画面拉变形）。
         /// </summary>
         private void ApplyAdaptivePresentation()
         {
-            if (_presentationApplied) return;
+            int outW = Bindings.JoyR2dGetSizeW(R2d);
+            int outH = Bindings.JoyR2dGetSizeH(R2d);
+            if (outW <= 0 || outH <= 0) return;   // 窗口最小化/尚未就绪
+
+            // 取偶数宽度，避免 0.5 像素造成的采样抖动
+            int logicalW = (int)((float)Height * outW / outH + 0.5f) & ~1;
+            if (logicalW < MinLogicalWidth) logicalW = MinLogicalWidth;
+            else if (logicalW > MaxLogicalWidth) logicalW = MaxLogicalWidth;
+            if (logicalW == Width) return;
+
+            Width = logicalW;
             Bindings.R2dSetLogicalPresentationMode(R2d, Width, Height, 2);   // 2 = LETTERBOX
-            _presentationApplied = true;
         }
 
         /// <summary>模板 reset_context_for_mode 中的 ctx->mode = mode（本最小宿主暂无网络/ECS 可清）。</summary>
@@ -88,8 +134,10 @@ namespace JoyGame.Runtime
         public void Start()
         {
             Assets.Load(R2d);
-            // 冒烟夹具：直接进 PlayScene，配合 PROXY2D_FORCE_GAME_RESULT 验证结算链路。
-            if (Environment.GetEnvironmentVariable("PROXY2D_START_PLAY") == "1")
+            // 模板 main.cpp：专用服不进菜单；冒烟夹具也可直达 PlayScene。
+            // 直接把当前 Mode 带进去，配合 --mode host/client 做双进程联调。
+            if (Mode == GameModeKind.Server ||
+                Environment.GetEnvironmentVariable("PROXY2D_START_PLAY") == "1")
                 Scenes.Push(new PlayScene(this));
             else
                 Scenes.Push(new SplashScene(this));
@@ -185,7 +233,8 @@ namespace JoyGame.Runtime
             Scenes.Update(dt);
             Scenes.ProcessPending();
 
-            Bindings.R2dSetColorf(R2d, 0.06f, 0.07f, 0.10f, 1f);
+            // 模板 main.cpp 的清屏色是纯白，和纸片风 UI 统一。
+            Bindings.R2dSetColorf(R2d, 1f, 1f, 1f, 1f);
             Bindings.R2dBegin(R2d);
             Scenes.Render();
             Bindings.R2dEnd(R2d);

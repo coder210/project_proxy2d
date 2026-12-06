@@ -1,0 +1,543 @@
+using System;
+using System.Collections.Generic;
+using JoyGame.Config;
+using JoyGame.Net;
+using JoyGame.Runtime;
+using JoyGame.Systems;
+
+namespace JoyGame.Game
+{
+    /// <summary>
+    /// 模板 network_manager + game_scene_common 的联机实现（按 game_scene.cpp 的帧序移植）：
+    ///
+    /// 房主/专用服（权威端）每逻辑帧：
+    ///   next_frame_id++ → 收集本地输入与客户端上报 → 打包命令帧（joins/leaves/inputs）
+    ///   → 缓存并广播 → 本地命令入队 → 下一逻辑步消费后模拟 → 存世界快照。
+    /// 客户端：
+    ///   连上先发 CMD_LOADING → 收到 loading 快照重建世界/RNG/刷怪记账 → 回 CMD_PLAYER_JOIN
+    ///   → 每逻辑帧上报变化的输入 → 收到命令帧才模拟（确定性锁步）。
+    ///
+    /// 与模板的唯一增量：loading 额外下发 enemy_quota/next_spawn_idx/kills，
+    /// 让客户端从快照帧起能与服务端跑同一套"死一个补一个"的刷怪逻辑。
+    /// </summary>
+    internal sealed class BattleNetwork : IDisposable
+    {
+        private const int MaxHistory = 300;
+        private const int MaxEntities = 512;
+        private const int MaxJoins = 32;
+        private const int MaxLeaves = 32;
+        private const int MaxInputs = 64;
+        private const int MaxFramesPerForward = 8;
+
+        private sealed class Connection
+        {
+            public int Conv;
+            public bool Loaded;
+            public int FrameId;
+        }
+
+        private struct WorldSnapshot
+        {
+            public byte[] Data;
+            public int Seed;
+            public long RandomState;
+            public int EnemyQuota;
+            public int NextSpawnIdx;
+            public int Kills;
+        }
+
+        private readonly GameHost _app;
+        private readonly BattleWorld _world;
+        private readonly NetModeConfig _cfg;
+
+        private NetServer _server;
+        private NetClient _client;
+
+        private readonly List<Connection> _connections = new List<Connection>();
+        /// <summary>每个 conv 最近一次输入（模板输入组件是持久状态，未上报时沿用）。</summary>
+        private readonly Dictionary<int, Protocol.PlayerInput> _inputsByConv =
+            new Dictionary<int, Protocol.PlayerInput>();
+        private readonly List<Protocol.PlayerJoin> _pendingJoins = new List<Protocol.PlayerJoin>();
+        private readonly List<Protocol.PlayerLeave> _pendingLeaves = new List<Protocol.PlayerLeave>();
+
+        private readonly Dictionary<int, byte[]> _commands = new Dictionary<int, byte[]>();
+        private readonly SortedDictionary<int, WorldSnapshot> _snapshots =
+            new SortedDictionary<int, WorldSnapshot>();
+        private readonly Queue<byte[]> _recvCommands = new Queue<byte[]>();
+
+        private readonly List<Protocol.PlayerJoin> _frameJoins = new List<Protocol.PlayerJoin>();
+        private readonly List<Protocol.PlayerLeave> _frameLeaves = new List<Protocol.PlayerLeave>();
+        private readonly List<Protocol.PlayerInput> _frameInputs = new List<Protocol.PlayerInput>();
+
+        /// <summary>本地玩家连接槽位；单机/房主固定 1，客户端由 loading 下发。</summary>
+        public int LocalConv = 1;
+        /// <summary>客户端最后一次 loading 快照帧号（用于丢弃过期命令帧）。</summary>
+        public int ServerFrameId;
+        public bool Ready;
+
+        private int _nextFrameId = 1;
+        private int _lastSentDir = -1;
+        private int _lastSentAttack = -1;
+        private int _lastSentYaw = -1;
+
+        public BattleNetwork(GameHost app, BattleWorld world, NetModeConfig cfg)
+        {
+            _app = app;
+            _world = world;
+            _cfg = cfg;
+        }
+
+        /// <summary>模板 initAuthoritative/initClient 的建链部分。</summary>
+        public void Start()
+        {
+            if (_cfg.Transport == NetTransport.Server)
+            {
+                _server = NetFactory.CreateServer(NetServerType.WebSocket, "0.0.0.0",
+                                                  _app.Settings.ServerPort);
+                Joy.Host.log(_server != null
+                    ? "[net] server listening on " + _app.Settings.ServerPort
+                    : "[net] server create FAILED on " + _app.Settings.ServerPort);
+            }
+            else if (_cfg.Transport == NetTransport.Client)
+            {
+                _client = NetFactory.CreateClient(NetClientType.WebSocket,
+                                                  _app.Settings.ServerIp, _app.Settings.ServerPort);
+                Joy.Host.log(_client != null
+                    ? "[net] client connecting to " + _app.Settings.ServerIp + ":" +
+                      _app.Settings.ServerPort
+                    : "[net] client create FAILED");
+            }
+        }
+
+        /// <summary>房主本地玩家加入；与客户端 CMD_PLAYER_JOIN 走同一条 joins 管道。</summary>
+        public void InjectLocalJoin(long x, long y, int charId)
+        {
+            _pendingJoins.Add(new Protocol.PlayerJoin
+            {
+                Conv = LocalConv,
+                PositionX = x,
+                PositionY = y,
+                CharId = charId,
+            });
+        }
+
+        public int VisiblePlayerCount
+        {
+            get
+            {
+                int n = _cfg.LocalPlayer ? 1 : 0;
+                if (_server != null) n += _server.ConnectionCount;
+                return n < 1 ? 1 : n;
+            }
+        }
+
+        /// <summary>模板 networkUpdate()：每渲染帧一次。</summary>
+        public void NetworkUpdate()
+        {
+            if (_server != null)
+            {
+                _server.Update();
+                ServerReceive();
+            }
+            else if (_client != null)
+            {
+                _client.Update();
+                ClientReceive();
+            }
+        }
+
+        // ============================================================
+        // 每逻辑帧：采集/广播（权威端）或上报输入（客户端）
+        // ============================================================
+
+        public void Tick(int localMask, int localYaw)
+        {
+            if (!_cfg.Authoritative)
+            {
+                SendInput(localMask, localYaw);
+                return;
+            }
+
+            if (_cfg.LocalPlayer)
+            {
+                _inputsByConv[LocalConv] = new Protocol.PlayerInput
+                {
+                    Conv = LocalConv,
+                    Dir = localMask & Protocol.InputDirMask,
+                    Attack = (localMask & Protocol.InputAttack) != 0 ? 1 : 0,
+                    YawQ = localYaw,
+                };
+            }
+
+            int frameId = _nextFrameId++;
+            CollectInput(frameId);
+
+            if (_server != null) ForwardInputs();
+        }
+
+        private void CollectInput(int frameId)
+        {
+            var inputs = new List<Protocol.PlayerInput>(_inputsByConv.Count);
+            foreach (Protocol.PlayerInput input in _inputsByConv.Values) inputs.Add(input);
+
+            byte[] data = Protocol.PackS2CCommand(frameId, _pendingJoins, _pendingLeaves, inputs, "");
+            _pendingJoins.Clear();
+            _pendingLeaves.Clear();
+
+            _commands[frameId] = data;
+            if (_commands.Count > MaxHistory) EvictCommands();
+            _recvCommands.Enqueue(data);
+        }
+
+        private void EvictCommands()
+        {
+            int oldest = int.MaxValue;
+            foreach (int key in _commands.Keys)
+            {
+                if (key < oldest) oldest = key;
+            }
+            if (oldest != int.MaxValue) _commands.Remove(oldest);
+        }
+
+        /// <summary>模板 input_forwarding_system。</summary>
+        private void ForwardInputs()
+        {
+            for (int i = 0; i < _connections.Count; i++)
+            {
+                Connection conn = _connections[i];
+                if (!conn.Loaded)
+                {
+                    SendLoading(conn);
+                    continue;
+                }
+
+                int sent = 0;
+                while (conn.FrameId < _nextFrameId && sent < MaxFramesPerForward)
+                {
+                    if (_commands.TryGetValue(conn.FrameId, out byte[] data))
+                        _server.Send(conn.Conv, data);
+                    conn.FrameId++;
+                    sent++;
+                }
+            }
+        }
+
+        /// <summary>模板 send_loading：取不大于请求帧号的最近快照。</summary>
+        private void SendLoading(Connection conn)
+        {
+            int key = -1;
+            foreach (KeyValuePair<int, WorldSnapshot> kv in _snapshots)
+            {
+                if (kv.Key <= conn.FrameId) key = kv.Key;
+                else break;
+            }
+            if (key < 0) return;   // 还没有快照，下个逻辑帧再试
+
+            WorldSnapshot snap = _snapshots[key];
+            var entities = new List<Protocol.Entity>(MaxEntities);
+            Protocol.UnpackWorld(snap.Data, out int eid, entities, MaxEntities);
+
+            _server.Send(conn.Conv, Protocol.PackS2CLoading(
+                conn.Conv, key, eid, entities, snap.Seed, snap.RandomState,
+                snap.EnemyQuota, snap.NextSpawnIdx, snap.Kills));
+
+            conn.Loaded = true;
+            conn.FrameId = key + 1;
+            Joy.Host.log("[net] send loading conv=" + conn.Conv + " frame=" + key +
+                         " entities=" + entities.Count);
+        }
+
+        // ============================================================
+        // 命令帧消费
+        // ============================================================
+
+        public bool ConsumeCommandFrame()
+        {
+            if (_recvCommands.Count == 0) return false;
+
+            byte[] data = _recvCommands.Dequeue();
+            int frameId = Protocol.UnpackCommand(data, _frameJoins, MaxJoins,
+                                                 _frameLeaves, MaxLeaves, _frameInputs, MaxInputs,
+                                                 out _);
+            if (frameId < 0) return false;
+
+            // 客户端丢弃 loading 快照帧及更早的命令帧
+            if (!_cfg.Authoritative && frameId <= ServerFrameId) return false;
+
+            FrameId = frameId;
+            return true;
+        }
+
+        public int FrameId { get; private set; }
+
+        /// <summary>模板 PreUpdate 的 joins → leaves → inputs 消费顺序。</summary>
+        public void ApplyFrame()
+        {
+            for (int i = 0; i < _frameJoins.Count; i++)
+            {
+                Protocol.PlayerJoin join = _frameJoins[i];
+                if (_world.FindPlayer(join.Conv) != null) continue;
+                _world.AddPlayerFromJoin(join.Conv, join.CharId, join.PositionX, join.PositionY);
+                Joy.Host.log("[net] player join conv=" + join.Conv + " char=" + join.CharId);
+            }
+
+            for (int i = 0; i < _frameLeaves.Count; i++)
+            {
+                _world.RemovePlayer(_frameLeaves[i].Conv);
+                Joy.Host.log("[net] player leave conv=" + _frameLeaves[i].Conv);
+            }
+
+            _world.ApplyNetworkInputs(_frameInputs);
+        }
+
+        /// <summary>模板 snapshot_system::PostUpdate（仅权威端需要给后加入的客户端回放）。</summary>
+        public void AfterStep()
+        {
+            if (_server == null) return;
+
+            int frame = _nextFrameId - 1;
+            List<Protocol.Entity> entities = _world.CaptureSnapshot();
+            _snapshots[frame] = new WorldSnapshot
+            {
+                Data = Protocol.PackWorld(_world.NextEntityId, entities, entities.Count),
+                Seed = _world.RandomSeed,
+                RandomState = (long)_world.Rng.State,
+                EnemyQuota = _world.EnemyQuotaRemaining,
+                NextSpawnIdx = _world.NextEnemySpawnIdx,
+                Kills = _world.Kills,
+            };
+
+            while (_snapshots.Count > MaxHistory)
+            {
+                int oldest = int.MaxValue;
+                foreach (int key in _snapshots.Keys)
+                {
+                    if (key < oldest) oldest = key;
+                    break;
+                }
+                _snapshots.Remove(oldest);
+            }
+        }
+
+        // ============================================================
+        // 客户端：发 loading / 上报输入 / 收 loading 与命令帧
+        // ============================================================
+
+        private void SendInput(int mask, int yaw)
+        {
+            if (_client == null) return;
+
+            int dir = mask & Protocol.InputDirMask;
+            int attack = (mask & Protocol.InputAttack) != 0 ? 1 : 0;
+            if (dir == _lastSentDir && attack == _lastSentAttack && yaw == _lastSentYaw) return;
+
+            _lastSentDir = dir;
+            _lastSentAttack = attack;
+            _lastSentYaw = yaw;
+            _client.Send(Protocol.PackC2S(Protocol.CmdPlayerInput, 0, 0, dir, attack, 0, yaw));
+        }
+
+        private void ClientReceive()
+        {
+            while (_client.Poll(out NetEvent ev))
+            {
+                if (ev.Type == NetEventType.Connected)
+                {
+                    Joy.Host.log("[net] connected, request loading");
+                    _client.Send(Protocol.PackC2S(Protocol.CmdLoading, 0, 0, 0, 0));
+                }
+                else if (ev.Type == NetEventType.Disconnected)
+                {
+                    Ready = false;
+                    Joy.Host.log("[net] disconnected conv=" + ev.Conv);
+                }
+                else if (ev.Type == NetEventType.Message && ev.Data != null)
+                {
+                    int kind = S2CKind(ev.Data);
+                    if (kind == Protocol.S2CCmdLoading)
+                    {
+                        var entities = new List<Protocol.Entity>(MaxEntities);
+                        int n = Protocol.UnpackLoading(ev.Data,
+                            out int conv, out int frameId, out int eid,
+                            out int seed, out long randomState,
+                            out int quota, out int nextIdx, out int kills,
+                            entities, MaxEntities);
+                        if (n >= 0) HandleLoading(conv, frameId, eid, seed, randomState,
+                                                  quota, nextIdx, kills, entities);
+                    }
+                    else if (kind == Protocol.S2CCmdCommand)
+                    {
+                        _recvCommands.Enqueue(ev.Data);
+                    }
+                }
+            }
+        }
+
+        private static int S2CKind(byte[] data)
+        {
+            MsgPackValue root = MsgPack.Parse(data);
+            if (root == null || !root.IsArray || root.Count < 2) return -1;
+            MsgPackValue first = root.At(0);
+            return first == null ? -1 : (int)first.AsInt();
+        }
+
+        /// <summary>模板 handle_loading：按快照重建世界，再告知服务端本地玩家加入。</summary>
+        private void HandleLoading(int conv, int frameId, int eid, int seed, long randomState,
+                                   int quota, int nextIdx, int kills,
+                                   List<Protocol.Entity> entities)
+        {
+            Ready = true;
+            LocalConv = conv;
+            ServerFrameId = frameId;
+            _recvCommands.Clear();
+
+            _world.ResetForLoading();
+            _world.NextEntityId = eid;
+            _world.RandomSeed = seed;
+            _world.Rng = new Lcg((ulong)(uint)seed) { State = (ulong)randomState };
+            _world.EnemyQuotaRemaining = quota;
+            _world.NextEnemySpawnIdx = nextIdx;
+            _world.Kills = kills;
+            _world.FrameId = frameId;
+
+            _world.Map.PlayerSpawn(out long spawnX, out long spawnY);
+            GameWorld.SpawnDef[] enemyDefs = _world.Map.EnemyDefs();
+
+            for (int i = 0; i < entities.Count; i++)
+            {
+                Protocol.Entity e = entities[i];
+                if (e.Type == Protocol.S2CTypePlayer)
+                {
+                    CharacterDef def = CharacterCatalog.Get(e.PlayerCharId);
+                    var player = new Player(e.Id, def, spawnX, spawnY)
+                    {
+                        Conv = e.PlayerConv,
+                        Hp = (int)e.Hp,
+                    };
+                    player.RestorePosition(e.PositionX, e.PositionY);
+                    _world.Players.Add(player);
+                }
+                else if (e.Type == Protocol.S2CTypeEnemy && enemyDefs.Length > 0)
+                {
+                    int idx = (int)e.AiType;
+                    if (idx < 0 || idx >= enemyDefs.Length) idx = 0;
+                    var enemy = new Enemy(e.Id, enemyDefs[idx], idx);
+                    enemy.RestoreState(e.PositionX, e.PositionY, (int)e.Hp,
+                                       e.AiState, e.AiTimer, e.AiTargetX, e.AiTargetY);
+                    _world.Enemies.Add(enemy);
+                }
+                // S2C_TYPE_NORMAL（子弹）不进客户端：双方由同一输入确定性生成。
+            }
+
+            // 客户端从这一帧起与服务端跑同一套 Step（含刷怪维持与结算）
+            _world.BeginNetworkSession();
+
+            Joy.Host.log("[net] handle_loading frame=" + frameId + " conv=" + conv +
+                         " players=" + _world.Players.Count + " enemies=" + _world.Enemies.Count);
+
+            _client.Send(Protocol.PackC2S(Protocol.CmdPlayerJoin,
+                                          spawnX, spawnY, 0, 0, _app.SelectedCharId));
+        }
+
+        // ============================================================
+        // 服务端收包
+        // ============================================================
+
+        private void ServerReceive()
+        {
+            while (_server.Poll(out NetEvent ev))
+            {
+                if (ev.Type == NetEventType.Connected)
+                {
+                    Joy.Host.log("[net] client connected conv=" + ev.Conv);
+                }
+                else if (ev.Type == NetEventType.Disconnected)
+                {
+                    HandleDisconnect(ev.Conv);
+                }
+                else if (ev.Type == NetEventType.Message && ev.Data != null)
+                {
+                    if (!Protocol.UnpackC2S(ev.Data, out int cmd, out long joinX, out long joinY,
+                                            out int inputDir, out int inputAttack,
+                                            out int charId, out int inputYaw))
+                        continue;
+
+                    switch (cmd)
+                    {
+                        case Protocol.CmdLoading:
+                            HandleLoadingRequest(ev.Conv);
+                            break;
+                        case Protocol.CmdPlayerJoin:
+                            _pendingJoins.Add(new Protocol.PlayerJoin
+                            {
+                                Conv = ev.Conv,
+                                PositionX = joinX,
+                                PositionY = joinY,
+                                CharId = charId,
+                            });
+                            Joy.Host.log("[net] recv join conv=" + ev.Conv + " char=" + charId);
+                            break;
+                        case Protocol.CmdPlayerInput:
+                            _inputsByConv[ev.Conv] = new Protocol.PlayerInput
+                            {
+                                Conv = ev.Conv,
+                                Dir = inputDir,
+                                Attack = inputAttack,
+                                YawQ = inputYaw,
+                            };
+                            break;
+                    }
+                }
+            }
+        }
+
+        private void HandleLoadingRequest(int conv)
+        {
+            Connection conn = FindConnection(conv);
+            if (conn == null)
+            {
+                conn = new Connection { Conv = conv };
+                _connections.Add(conn);
+            }
+            conn.Loaded = false;
+            conn.FrameId = _nextFrameId;
+            Joy.Host.log("[net] recv loading request conv=" + conv + " at frame=" + _nextFrameId);
+        }
+
+        private void HandleDisconnect(int conv)
+        {
+            Connection conn = FindConnection(conv);
+            if (conn != null)
+            {
+                _connections.Remove(conn);
+                if (conn.Loaded) _pendingLeaves.Add(new Protocol.PlayerLeave { Conv = conv });
+            }
+            _inputsByConv.Remove(conv);
+            Joy.Host.log("[net] client disconnected conv=" + conv);
+        }
+
+        private Connection FindConnection(int conv)
+        {
+            for (int i = 0; i < _connections.Count; i++)
+            {
+                if (_connections[i].Conv == conv) return _connections[i];
+            }
+            return null;
+        }
+
+        public void Dispose()
+        {
+            _client?.Dispose();
+            _server?.Dispose();
+            _client = null;
+            _server = null;
+            _connections.Clear();
+            _inputsByConv.Clear();
+            _pendingJoins.Clear();
+            _pendingLeaves.Clear();
+            _commands.Clear();
+            _snapshots.Clear();
+            _recvCommands.Clear();
+        }
+    }
+}

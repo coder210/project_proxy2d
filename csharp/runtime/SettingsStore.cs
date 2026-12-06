@@ -60,7 +60,10 @@ namespace JoyGame.Runtime
                             if (value.Length > 0) ServerIp = value;
                             break;
                         case "server_port":
-                            if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int port))
+                            // 端口必须落在合法范围；旧配置里可能残留拼接多位的脏值（如 300002222），
+                            // 否则房间广播会带着非法端口，其他客户端无法连接。
+                            if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int port) &&
+                                port > 0 && port <= 65535)
                                 ServerPort = port;
                             break;
                         case "bgm_volume":

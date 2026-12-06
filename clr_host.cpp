@@ -35,7 +35,8 @@ static const int APP_H = 320;
 #if defined(JOY_ANDROID)
 /* 安卓是全屏窗口：保持 320 高、按屏幕比例放宽逻辑宽度（20:9 -> 约 711x320），
  * LETTERBOX 就不会再留左右黑边，虚拟摇杆/攻击键也能贴到真实屏幕边缘。
- * 桌面仍是 480x320，窗口缩放继续交给 LETTERBOX（避免控件不重排）。 */
+ * 桌面初始仍按 480x320 建窗；运行期由 GameHost.ApplyAdaptivePresentation
+ * 每帧按窗口实际宽高比重算逻辑宽度，拉伸窗口同样不留黑边。 */
 static int android_logical_width()
 {
     const SDL_DisplayMode* dm = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
