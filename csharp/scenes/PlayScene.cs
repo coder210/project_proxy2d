@@ -214,6 +214,15 @@ namespace JoyGame.Scenes
             _renderer.UpdateCamera(_map, _battle, _player, _renderAlpha);
         }
 
+        /// <summary>
+        /// 单个逻辑步（20Hz）。五步顺序是帧同步的硬约束，不可调换：
+        /// 1. Tick             权威端采集输入并打包/广播命令帧；客户端上报输入
+        /// 2. ConsumeCommandFrame  取下一帧命令（权威端同步推进本地队列）
+        /// 3. ApplyFrame       joins/leaves/inputs 落到世界
+        /// 4. Step             确定性模拟
+        /// 5. AfterStep        权威端存快照供后加入者回放（客户端空操作）
+        /// 顺序错了通常不会报错，而是表现为双端位置/状态逐渐发散。
+        /// </summary>
         private void LogicTick()
         {
             int mask = _inputState != null ? _inputState.Mask : 0;

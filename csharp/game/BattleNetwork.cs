@@ -17,6 +17,10 @@ namespace JoyGame.Game
     ///   连上先发 CMD_LOADING → 收到 loading 快照重建世界/RNG/刷怪记账 → 回 CMD_PLAYER_JOIN
     ///   → 每逻辑帧上报变化的输入 → 收到命令帧才模拟（确定性锁步）。
     ///
+    /// 每逻辑帧的固定调用顺序（见 PlayScene.LogicTick，不可调换）：
+    ///   Tick → ConsumeCommandFrame → ApplyFrame → BattleWorld.Step → AfterStep
+    /// 权威端 Tick 内部打包本帧命令并广播；客户端只有取到命令帧才会进入 Step。
+    ///
     /// 与模板的唯一增量：loading 额外下发 enemy_quota/next_spawn_idx/kills，
     /// 让客户端从快照帧起能与服务端跑同一套"死一个补一个"的刷怪逻辑。
     /// </summary>
@@ -514,13 +518,9 @@ namespace JoyGame.Game
                     if (kind == Protocol.S2CCmdLoading)
                     {
                         var entities = new List<Protocol.Entity>(MaxEntities);
-                        int n = Protocol.UnpackLoading(ev.Data,
-                            out int conv, out int frameId, out int eid,
-                            out int seed, out long randomState,
-                            out int quota, out int nextIdx, out int kills,
-                            entities, MaxEntities);
-                        if (n >= 0) HandleLoading(conv, frameId, eid, seed, randomState,
-                                                  quota, nextIdx, kills, entities);
+                        int n = Protocol.UnpackLoading(ev.Data, out Protocol.LoadingInfo info,
+                                                       entities, MaxEntities);
+                        if (n >= 0) HandleLoading(info, entities);
                     }
                     else if (kind == Protocol.S2CCmdCommand)
                     {
@@ -537,23 +537,21 @@ namespace JoyGame.Game
         }
 
         /// <summary>模板 handle_loading：按快照重建世界，再告知服务端本地玩家加入。</summary>
-        private void HandleLoading(int conv, int frameId, int eid, int seed, long randomState,
-                                   int quota, int nextIdx, int kills,
-                                   List<Protocol.Entity> entities)
+        private void HandleLoading(Protocol.LoadingInfo info, List<Protocol.Entity> entities)
         {
-            LocalConv = conv;
-            ServerFrameId = frameId;
+            LocalConv = info.Conv;
+            ServerFrameId = info.FrameId;
             _recvCommands.Clear();
             ResetInputCache();   // 服务端此刻没有本 conv 的输入，必须重发一次
 
             _world.ResetForLoading();
-            _world.NextEntityId = eid;
-            _world.RandomSeed = seed;
-            _world.Rng = new Lcg((ulong)(uint)seed) { State = (ulong)randomState };
-            _world.EnemyQuotaRemaining = quota;
-            _world.NextEnemySpawnIdx = nextIdx;
-            _world.Kills = kills;
-            _world.FrameId = frameId;
+            _world.NextEntityId = info.NextEntityId;
+            _world.RandomSeed = info.Seed;
+            _world.Rng = new Lcg((ulong)(uint)info.Seed) { State = (ulong)info.RandomState };
+            _world.EnemyQuotaRemaining = info.EnemyQuota;
+            _world.NextEnemySpawnIdx = info.NextSpawnIdx;
+            _world.Kills = info.Kills;
+            _world.FrameId = info.FrameId;
 
             _world.Map.PlayerSpawn(out long spawnX, out long spawnY);
             GameWorld.SpawnDef[] enemyDefs = _world.Map.EnemyDefs();
@@ -589,7 +587,7 @@ namespace JoyGame.Game
             // 客户端从这一帧起与服务端跑同一套 Step（含刷怪维持与结算）
             _world.BeginNetworkSession();
 
-            Joy.Host.log("[net] handle_loading frame=" + frameId + " conv=" + conv +
+            Joy.Host.log("[net] handle_loading frame=" + info.FrameId + " conv=" + info.Conv +
                          " players=" + _world.Players.Count + " enemies=" + _world.Enemies.Count);
 
             _client.Send(Protocol.PackC2S(Protocol.CmdPlayerJoin,

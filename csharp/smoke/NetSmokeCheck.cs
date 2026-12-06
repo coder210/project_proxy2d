@@ -136,13 +136,11 @@ namespace JoyGame.Smoke
 
             byte[] loading = Protocol.PackS2CLoading(1000, 42, 99, entities, 12345, -77L, 6, 3, 4);
             var parsed = new List<Protocol.Entity>();
-            int n = Protocol.UnpackLoading(loading, out int conv, out int frameId, out int eid,
-                                           out int seed, out long randomState,
-                                           out int enemyQuota, out int nextSpawnIdx, out int kills,
-                                           parsed, 512);
-            bool loadingOk = n == 2 && conv == 1000 && frameId == 42 && eid == 99
-                             && seed == 12345 && randomState == -77L
-                             && enemyQuota == 6 && nextSpawnIdx == 3 && kills == 4
+            int n = Protocol.UnpackLoading(loading, out Protocol.LoadingInfo info, parsed, 512);
+            bool loadingOk = n == 2 && info.Conv == 1000 && info.FrameId == 42
+                             && info.NextEntityId == 99 && info.Seed == 12345
+                             && info.RandomState == -77L && info.EnemyQuota == 6
+                             && info.NextSpawnIdx == 3 && info.Kills == 4
                              && parsed[0].Id == 1 && parsed[0].Type == Protocol.S2CTypePlayer
                              && parsed[0].PositionX == 123456789012L
                              && parsed[0].PositionY == -987654321L

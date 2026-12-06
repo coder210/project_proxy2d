@@ -341,23 +341,28 @@ namespace JoyGame.Net
         }
 
         /// <summary>
-        /// 解包 S2C loading 消息，返回实体数（失败 -1）。通过出参返回
-        /// conv/frame_id/eid/seed 以及 random 当前状态（LCG 单状态）。
+        /// loading 快照的头部信息。实体列表单独传参，避免把大集合塞进结构体反复拷贝。
         /// </summary>
-        public static int UnpackLoading(byte[] data,
-                                        out int conv, out int frameId, out int eid,
-                                        out int seed, out long randomState,
-                                        out int enemyQuota, out int nextSpawnIdx, out int kills,
+        public struct LoadingInfo
+        {
+            public int Conv;
+            public int FrameId;
+            public int NextEntityId;
+            public int Seed;
+            public long RandomState;
+            public int EnemyQuota;
+            public int NextSpawnIdx;
+            public int Kills;
+        }
+
+        /// <summary>
+        /// 解包 S2C loading 消息，返回实体数（失败 -1）。
+        /// 头部字段通过 LoadingInfo 返回，实体写入 entities。
+        /// </summary>
+        public static int UnpackLoading(byte[] data, out LoadingInfo info,
                                         List<Entity> entities, int maxEntities)
         {
-            conv = 0;
-            frameId = 0;
-            eid = 0;
-            seed = 0;
-            randomState = 0;
-            enemyQuota = 0;
-            nextSpawnIdx = 0;
-            kills = 0;
+            info = default;
             if (entities == null) return -1;
             entities.Clear();
 
@@ -366,13 +371,13 @@ namespace JoyGame.Net
             MsgPackValue pl = root.At(1);
             if (pl == null || !pl.IsArray || pl.Count < 4) return -1;
 
-            conv = (int)IntAt(pl, 0);
-            frameId = (int)IntAt(pl, 1);
+            info.Conv = (int)IntAt(pl, 0);
+            info.FrameId = (int)IntAt(pl, 1);
 
             MsgPackValue w = pl.At(2);
             if (w == null || !w.IsArray || w.Count < 2) return -1;
 
-            eid = (int)IntAt(w, 0);
+            info.NextEntityId = (int)IntAt(w, 0);
             MsgPackValue arr = w.At(1);
             if (arr == null || !arr.IsArray) return -1;
 
@@ -384,11 +389,11 @@ namespace JoyGame.Net
                 entities.Add(e);
             }
 
-            seed = (int)IntAt(pl, 3);
-            if (pl.Count >= 5) randomState = IntAt(pl, 4);
-            if (pl.Count >= 6) enemyQuota = (int)IntAt(pl, 5);
-            if (pl.Count >= 7) nextSpawnIdx = (int)IntAt(pl, 6);
-            if (pl.Count >= 8) kills = (int)IntAt(pl, 7);
+            info.Seed = (int)IntAt(pl, 3);
+            if (pl.Count >= 5) info.RandomState = IntAt(pl, 4);
+            if (pl.Count >= 6) info.EnemyQuota = (int)IntAt(pl, 5);
+            if (pl.Count >= 7) info.NextSpawnIdx = (int)IntAt(pl, 6);
+            if (pl.Count >= 8) info.Kills = (int)IntAt(pl, 7);
             return n;
         }
 
