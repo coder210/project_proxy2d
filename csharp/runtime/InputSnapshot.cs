@@ -4,17 +4,13 @@ using Joy.Api;
 namespace JoyGame.Runtime
 {
     /// <summary>
-    /// 帧输入快照：把 Joy.Input 的轮询结果 + 冒烟驱动的模拟按键合成一份状态，
-    /// 并提供 GetKeyDown（本帧刚按下）用于场景切换这类边沿触发。
-    /// 方法名对齐 Unity 的 Input.GetKey / Input.GetKeyDown。
+    /// 帧输入快照：键盘状态与按下边沿直接读 joy 的帧级输入，
+    /// C# 侧只补充鼠标逻辑坐标换算和软键盘请求。方法名对齐 Unity 的
+    /// Input.GetKey / Input.GetKeyDown。
     /// </summary>
     internal sealed class InputSnapshot
     {
         private const int KeyCount = 512;
-
-        private readonly bool[] _prev = new bool[KeyCount];
-        private readonly bool[] _now = new bool[KeyCount];
-        private readonly bool[] _simulated = new bool[KeyCount];
 
         /// <summary>窗口坐标（引擎控件命中/拖拽接口需要原始窗口坐标）。</summary>
         public float WindowX { get; private set; }
@@ -33,12 +29,10 @@ namespace JoyGame.Runtime
         public void BeginFrame(Jr2d r2d)
         {
             ApplyKeyboardRequest();
-            Array.Copy(_now, _prev, KeyCount);
             AnyKeyDown = false;
             for (int i = 0; i < KeyCount; i++)
             {
-                _now[i] = _simulated[i] || Joy.Input.key_down(i);
-                if (_now[i] && !_prev[i]) AnyKeyDown = true;
+                if (Bindings.JoyInputWasKeyPressed(i)) AnyKeyDown = true;
             }
             // 引擎控件内部会做 window→logical 换算，必须传原始窗口坐标
             WindowX = Joy.Input.mouse_x();
@@ -53,23 +47,20 @@ namespace JoyGame.Runtime
 
         public bool GetKey(int scancode)
         {
-            return scancode >= 0 && scancode < KeyCount && _now[scancode];
+            return scancode >= 0 && scancode < KeyCount && Joy.Input.key_down(scancode);
         }
 
         public bool GetKeyDown(int scancode)
         {
-            return scancode >= 0 && scancode < KeyCount && _now[scancode] && !_prev[scancode];
+            return scancode >= 0 && scancode < KeyCount &&
+                   Bindings.JoyInputWasKeyPressed(scancode);
         }
 
         /// <summary>
-        /// 本帧是否按下过该键。与 GetKeyDown 的区别：额外读取引擎的帧级按下边沿，
-        /// 因此能捕获"同一帧内 down+up"的合成按键——安卓软键盘的退格就是这种。
+        /// 保留给“同一帧 down+up”也需捕获的文字输入调用点；边沿现已统一由 joy 提供，
+        /// 与 GetKeyDown 等价。
         /// </summary>
-        public bool GetKeyWasPressed(int scancode)
-        {
-            if (scancode < 0 || scancode >= KeyCount) return false;
-            return (_now[scancode] && !_prev[scancode]) || Bindings.JoyInputWasKeyPressed(scancode);
-        }
+        public bool GetKeyWasPressed(int scancode) => GetKeyDown(scancode);
 
         /// <summary>
         /// 是否使用软键盘/IME 输入。安卓没有实体键盘，必须显式拉起输入法并消费
@@ -106,15 +97,15 @@ namespace JoyGame.Runtime
             _keyboardRequest = KbNone;
         }
 
-        /// <summary>冒烟驱动用：无窗口环境下模拟按键。</summary>
+        /// <summary>冒烟驱动用：把按键喂给 joy 输入层，边沿与持续状态一起更新。</summary>
         public void SetSimulatedKey(int scancode, bool down)
         {
-            if (scancode >= 0 && scancode < KeyCount) _simulated[scancode] = down;
+            if (scancode >= 0 && scancode < KeyCount) Bindings.JoyInputFeedKey(scancode, down);
         }
 
         public void ClearSimulatedKeys()
         {
-            for (int i = 0; i < KeyCount; i++) _simulated[i] = false;
+            for (int i = 0; i < KeyCount; i++) Bindings.JoyInputFeedKey(i, false);
         }
     }
 }

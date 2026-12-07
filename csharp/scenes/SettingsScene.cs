@@ -25,10 +25,6 @@ namespace JoyGame.Scenes
         private Inputbox _portInput;
         private Slider _bgmSlider;
         private Slider _sfxSlider;
-        private float _bgmX, _bgmY, _bgmW, _bgmH;
-        private float _sfxX, _sfxY, _sfxW, _sfxH;
-        private bool _bgmHover;
-        private bool _sfxHover;
         private Checkbox _fullscreenCb;
         private Checkbox _collisionCb;
         private Button _backButton;
@@ -90,16 +86,16 @@ namespace JoyGame.Scenes
             Bindings.InputboxSetText(_portInput, App.Settings.ServerPort.ToString(CultureInfo.InvariantCulture));
 
             Cell(2, 1, out float bx, out float by, out float bw, out float bh);
-            _bgmX = bx; _bgmY = by; _bgmW = bw; _bgmH = bh;
             _bgmSlider = Bindings.SliderCreate(App.R2d,
                 bx / App.Width, by / App.Height, bw / App.Width, bh / App.Height,
                 0.0f, 1.0f, App.Settings.BgmVolume);
+            SetSliderColors(_bgmSlider);
 
             Cell(3, 1, out bx, out by, out bw, out bh);
-            _sfxX = bx; _sfxY = by; _sfxW = bw; _sfxH = bh;
             _sfxSlider = Bindings.SliderCreate(App.R2d,
                 bx / App.Width, by / App.Height, bw / App.Width, bh / App.Height,
                 0.0f, 1.0f, App.Settings.SfxVolume);
+            SetSliderColors(_sfxSlider);
 
             Cell(4, 1, out float fx, out float fy, out float fw, out _);
             _fullscreenCb = Bindings.CheckboxCreate(fx / App.Width, fy / App.Height,
@@ -133,6 +129,25 @@ namespace JoyGame.Scenes
 
             // 模板 settings_scene：进设置页用独立设备循环试听 BGM，滑块可实时听到音乐音量。
             App.Audio.StartPreviewBgm();
+        }
+
+        // C 侧按 (rgba >> 24) / >> 16 / >> 8 / & 0xFF 取 R/G/B/A，即 0xRRGGBBAA。
+        private static uint SliderColor(int r, int g, int b)
+        {
+            return ((uint)r << 24) | ((uint)g << 16) | ((uint)b << 8) | 0xFFu;
+        }
+
+        private static void SetSliderColors(Slider slider)
+        {
+            // slot: 0=轨道, 1=填充, 2=thumb, 3=thumb_hover；沿用自绘滑块时的调色板。
+            Bindings.SliderSetColorU32(slider, 0,
+                SliderColor(UiPalette.LineR, UiPalette.LineG, UiPalette.LineB));
+            Bindings.SliderSetColorU32(slider, 1,
+                SliderColor(UiPalette.InkR, UiPalette.InkG, UiPalette.InkB));
+            Bindings.SliderSetColorU32(slider, 2,
+                SliderColor(UiPalette.CardR, UiPalette.CardG, UiPalette.CardB));
+            Bindings.SliderSetColorU32(slider, 3,
+                SliderColor(UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB));
         }
 
         public override void Update(float dt)
@@ -300,9 +315,8 @@ namespace JoyGame.Scenes
 
         private void HandleSlider(Slider slider, float mx, float my, bool click, bool held, bool released)
         {
-            bool hover = Bindings.SliderIsHovered(slider, mx, my);
-            if (slider == _bgmSlider) _bgmHover = hover;
-            else if (slider == _sfxSlider) _sfxHover = hover;
+            // 更新控件内部 hover 状态，SliderDraw 据此选择 thumb_hover 颜色。
+            Bindings.SliderIsHovered(slider, mx, my);
             if (click) Bindings.SliderIsPressed(slider, mx, my);
             if (held) Bindings.SliderDragMove(slider, mx, my);
             if (released) Bindings.SliderSetPressed(slider, false);
@@ -417,16 +431,15 @@ namespace JoyGame.Scenes
                          50, 50, 60);
             }
 
+            Bindings.ComboboxInputDraw(_ipCombo);
+            Bindings.InputboxDraw(_portInput);
+            Bindings.SliderDraw(_bgmSlider);
+            Bindings.SliderDraw(_sfxSlider);
+            // 百分比后画，避免 thumb 盖住文字。
             DrawPercent(App.Assets.FontBig, App.Settings.BgmVolume,
                         CellRight(2, out float bgmRx, out float bgmCy) + bgmRx, bgmCy);
             DrawPercent(App.Assets.FontBig, App.Settings.SfxVolume,
                         CellRight(3, out float sfxRx, out float sfxCy) + sfxRx, sfxCy);
-
-            Bindings.ComboboxInputDraw(_ipCombo);
-            Bindings.InputboxDraw(_portInput);
-            // 引擎 SliderDraw 是默认蓝色系，且 r2d 的 SetColors 未开放给 C#；改用自绘。
-            DrawSlider(_bgmSlider, _bgmX, _bgmY, _bgmW, _bgmH, _bgmHover);
-            DrawSlider(_sfxSlider, _sfxX, _sfxY, _sfxW, _sfxH, _sfxHover);
             Bindings.JoyR2dCheckboxDrawFont(_fullscreenCb, App.R2d, App.Assets.FontBig);
             Bindings.JoyR2dCheckboxDrawFont(_collisionCb, App.R2d, App.Assets.FontBig);
             Bindings.ButtonDraw(_backButton);
@@ -446,38 +459,6 @@ namespace JoyGame.Scenes
             int tw = Bindings.JoyR2dTextMeasureW(App.R2d, font, text);
             int th = Bindings.JoyR2dTextMeasureH(App.R2d, font, text);
             DrawText(font, text, rightX - tw, cy - th * 0.5f, 50, 50, 60);
-        }
-
-        /// <summary>
-        /// 自绘滑块：引擎 Slider 仅负责命中/拖动，视觉改成纸白底 + 墨绿填充 + 灰轨道。
-        /// 几何与 joy_r2d_slider_draw 一致（thumb 宽度 = 轨道高度）。
-        /// </summary>
-        private void DrawSlider(Slider slider, float x, float y, float w, float h, bool hover)
-        {
-            if (slider == null || w <= 0f || h <= 0f) return;
-
-            float value = Bindings.SliderGetValue(slider);
-            float ratio = value;
-            if (ratio < 0f) ratio = 0f;
-            else if (ratio > 1f) ratio = 1f;
-
-            float trackH = Math.Max(4.0f * Scale, h * 0.32f);
-            float ty = y + (h - trackH) * 0.5f;
-            Painter.Fill(App, x, ty, w, trackH,
-                         UiPalette.LineR, UiPalette.LineG, UiPalette.LineB);
-            Painter.Fill(App, x, ty, w * ratio, trackH,
-                         UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
-
-            float thumbW = h;
-            float tx = x + ratio * w - thumbW * 0.5f;
-            if (tx < x) tx = x;
-            else if (tx > x + w - thumbW) tx = x + w - thumbW;
-            Painter.Fill(App, tx, y, thumbW, h,
-                         UiPalette.CardR, UiPalette.CardG, UiPalette.CardB);
-            Painter.Stroke(App, tx, y, thumbW, h,
-                           hover ? UiPalette.AccentR : UiPalette.InkR,
-                           hover ? UiPalette.AccentG : UiPalette.InkG,
-                           hover ? UiPalette.AccentB : UiPalette.InkB);
         }
 
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)

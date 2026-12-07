@@ -46,6 +46,13 @@ namespace JoyGame.Game
             Rng = new Lcg((ulong)(uint)seed);
         }
 
+        /// <summary>释放本局持有的 joy 随机数句柄。</summary>
+        public void Dispose()
+        {
+            Rng?.Dispose();
+            Rng = null;
+        }
+
         public Player AddLocalPlayer(CharacterDef def)
         {
             Map.PlayerSpawn(out long x, out long y);

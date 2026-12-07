@@ -10,7 +10,7 @@ namespace JoyGame.Layers
     /// <summary>
     /// 模板 layers/pause_menu_layer.cpp 的 C# 层移植：
     /// 继续 / 设置 / 返回主菜单 / 退出，设置页含音乐与音效滑块。
-    /// 模板依赖引擎 button/slider，这里用 Painter + InputSnapshot 同几何自绘。
+    /// 按钮与滑块使用引擎 r2d 控件，面板、标题与标签仍由 Painter 绘制。
     /// </summary>
     internal sealed class PauseMenuLayer
     {
@@ -25,11 +25,6 @@ namespace JoyGame.Layers
             {
                 X = x; Y = y; W = w; H = h;
             }
-
-            public bool Contains(float x, float y)
-            {
-                return Bindings.Collision2dCheckPointRectangle(x, y, X, Y, W, H);
-            }
         }
 
         private readonly GameHost _app;
@@ -39,8 +34,17 @@ namespace JoyGame.Layers
         private Page _page = Page.None;
         private ConfirmAction _confirmAction;
         private bool _settingsDirty;
-        private bool _draggingBgm;
-        private bool _draggingSfx;
+        private bool _prevMouseLeft;
+
+        private Button _resumeButton;
+        private Button _settingsButton;
+        private Button _mainMenuButton;
+        private Button _quitButton;
+        private Button _confirmCancelButton;
+        private Button _confirmOkButton;
+        private Button _settingsBackButton;
+        private Slider _bgmSlider;
+        private Slider _sfxSlider;
 
         public bool IsOpen => _page != Page.None;
         public bool ShouldPauseSim => _singlePlayer && IsOpen;
@@ -52,6 +56,7 @@ namespace JoyGame.Layers
             _app = app;
             _input = input;
             _singlePlayer = app.Mode == GameModeKind.Single;
+            CreateControls();
         }
 
         /// <summary>触屏暂停按钮入口：与 ESC / 安卓返回键打开同一菜单。</summary>
@@ -85,15 +90,23 @@ namespace JoyGame.Layers
         {
             if (!IsOpen) return false;
 
-            float mx = input.MouseX;
-            float my = input.MouseY;
+            SyncControlLayout();
+
+            float mx = input.WindowX;
+            float my = input.WindowY;
             bool click = input.MouseLeftDown;
             bool held = input.MouseLeft;
+            bool released = !held && _prevMouseLeft;
+
+            if (_page == Page.Settings)
+            {
+                HandleSlider(_bgmSlider, mx, my, click, held);
+                HandleSlider(_sfxSlider, mx, my, click, held);
+                SyncSettingsFromSliders();
+            }
 
             if (!held)
             {
-                _draggingBgm = false;
-                _draggingSfx = false;
                 if (_settingsDirty)
                 {
                     _app.Settings.Save();
@@ -101,40 +114,27 @@ namespace JoyGame.Layers
                 }
             }
 
-            if (_page == Page.Settings && held)
-            {
-                UiRect bgm = SliderRect(0);
-                UiRect sfx = SliderRect(1);
-                if (click)
-                {
-                    if (bgm.Contains(mx, my)) _draggingBgm = true;
-                    else if (sfx.Contains(mx, my)) _draggingSfx = true;
-                }
-                if (_draggingBgm) SetSlider(bgm, mx, true);
-                if (_draggingSfx) SetSlider(sfx, mx, false);
-            }
-
             if (click)
             {
                 switch (_page)
                 {
                     case Page.Menu:
-                        if (ResumeButton().Contains(mx, my))
+                        if (ButtonPressed(_resumeButton, mx, my))
                         {
                             _app.Audio.PlayUi(UiSoundKind.Click);
                             CloseMenu();
                         }
-                        else if (SettingsButton().Contains(mx, my))
+                        else if (ButtonPressed(_settingsButton, mx, my))
                         {
                             _app.Audio.PlayUi(UiSoundKind.Click);
                             _page = Page.Settings;
                         }
-                        else if (MainMenuButton().Contains(mx, my))
+                        else if (ButtonPressed(_mainMenuButton, mx, my))
                         {
                             _app.Audio.PlayUi(UiSoundKind.Click);
                             ShowConfirm(ConfirmAction.MainMenu);
                         }
-                        else if (QuitButton().Contains(mx, my))
+                        else if (ButtonPressed(_quitButton, mx, my))
                         {
                             _app.Audio.PlayUi(UiSoundKind.Click);
                             ShowConfirm(ConfirmAction.Quit);
@@ -142,14 +142,12 @@ namespace JoyGame.Layers
                         break;
 
                     case Page.Confirm:
-                        UiRect cancel = ConfirmCancelButton();
-                        UiRect ok = ConfirmOkButton();
-                        if (cancel.Contains(mx, my))
+                        if (ButtonPressed(_confirmCancelButton, mx, my))
                         {
                             _app.Audio.PlayUi(UiSoundKind.Click);
                             _page = Page.Menu;
                         }
-                        else if (ok.Contains(mx, my))
+                        else if (ButtonPressed(_confirmOkButton, mx, my))
                         {
                             _app.Audio.PlayUi(UiSoundKind.Click);
                             if (_confirmAction == ConfirmAction.Quit)
@@ -165,7 +163,7 @@ namespace JoyGame.Layers
                         break;
 
                     case Page.Settings:
-                        if (SettingsBackButton().Contains(mx, my))
+                        if (ButtonPressed(_settingsBackButton, mx, my))
                         {
                             _app.Audio.PlayUi(UiSoundKind.Click);
                             SaveSettingsIfDirty();
@@ -174,6 +172,18 @@ namespace JoyGame.Layers
                         break;
                 }
             }
+
+            if (released) ReleaseControls();
+
+            ButtonHover(_resumeButton, mx, my);
+            ButtonHover(_settingsButton, mx, my);
+            ButtonHover(_mainMenuButton, mx, my);
+            ButtonHover(_quitButton, mx, my);
+            ButtonHover(_confirmCancelButton, mx, my);
+            ButtonHover(_confirmOkButton, mx, my);
+            ButtonHover(_settingsBackButton, mx, my);
+
+            _prevMouseLeft = held;
             return true;
         }
 
@@ -187,8 +197,7 @@ namespace JoyGame.Layers
         {
             SaveSettingsIfDirty();
             _page = Page.None;
-            _draggingBgm = false;
-            _draggingSfx = false;
+            ReleaseControls();
         }
 
         private void ShowConfirm(ConfirmAction action)
@@ -205,29 +214,154 @@ namespace JoyGame.Layers
             _settingsDirty = false;
         }
 
-        private void SetSlider(UiRect rect, float mx, bool bgm)
+        private void CreateControls()
         {
-            float v = (mx - rect.X) / rect.W;
-            if (v < 0f) v = 0f;
-            if (v > 1f) v = 1f;
-            if (bgm)
+            _resumeButton = CreateButton(ResumeButton(), "继续", false);
+            _settingsButton = CreateButton(SettingsButton(), "设置", false);
+            _mainMenuButton = CreateButton(MainMenuButton(), "返回主菜单", false);
+            _quitButton = CreateButton(QuitButton(), "退出游戏", true);
+            _confirmCancelButton = CreateButton(ConfirmCancelButton(), "取消", false);
+            _confirmOkButton = CreateButton(ConfirmOkButton(), "确定", false);
+            _settingsBackButton = CreateButton(SettingsBackButton(), "返回", false);
+
+            _bgmSlider = CreateSlider(SliderRect(0), _app.Settings.BgmVolume);
+            _sfxSlider = CreateSlider(SliderRect(1), _app.Settings.SfxVolume);
+        }
+
+        private Button CreateButton(UiRect rect, string text, bool danger)
+        {
+            Button button = Bindings.ButtonCreate(_app.R2d,
+                (rect.X + rect.W * 0.5f) / _app.Width,
+                (rect.Y + rect.H * 0.5f) / _app.Height,
+                rect.W / _app.Width,
+                rect.H / _app.Height);
+            Painter.ApplyPaperButton(button);
+            Bindings.ButtonSetTextx(button, _app.Assets.FontBig, text,
+                                    danger ? 170u : 0u,
+                                    danger ? 40u : 0u,
+                                    danger ? 40u : 0u,
+                                    255u);
+            SyncButton(button, rect);
+            return button;
+        }
+
+        private Slider CreateSlider(UiRect rect, float initial)
+        {
+            Slider slider = Bindings.SliderCreate(_app.R2d,
+                rect.X / _app.Width, rect.Y / _app.Height,
+                rect.W / _app.Width, rect.H / _app.Height,
+                0f, 1f, initial);
+            Bindings.SliderSetColorU32(slider, 0, Rgba(UiPalette.LineR, UiPalette.LineG, UiPalette.LineB));
+            Bindings.SliderSetColorU32(slider, 1, Rgba(UiPalette.InkR, UiPalette.InkG, UiPalette.InkB));
+            Bindings.SliderSetColorU32(slider, 2, Rgba(UiPalette.CardR, UiPalette.CardG, UiPalette.CardB));
+            Bindings.SliderSetColorU32(slider, 3, Rgba(UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB));
+            SyncSlider(slider, rect);
+            return slider;
+        }
+
+        private void SyncControlLayout()
+        {
+            SyncButton(_resumeButton, ResumeButton());
+            SyncButton(_settingsButton, SettingsButton());
+            SyncButton(_mainMenuButton, MainMenuButton());
+            SyncButton(_quitButton, QuitButton());
+            SyncButton(_confirmCancelButton, ConfirmCancelButton());
+            SyncButton(_confirmOkButton, ConfirmOkButton());
+            SyncButton(_settingsBackButton, SettingsBackButton());
+            SyncSlider(_bgmSlider, SliderRect(0));
+            SyncSlider(_sfxSlider, SliderRect(1));
+        }
+
+        private void SyncButton(Button button, UiRect rect)
+        {
+            if (button == null) return;
+            Bindings.ButtonSetPosition(button, rect.X, rect.Y);
+            Bindings.ButtonSetSize(button, rect.W, rect.H);
+            Bindings.ButtonSetTextOffset(button, 0f, 2f * Scale);
+        }
+
+        private static void SyncSlider(Slider slider, UiRect rect)
+        {
+            if (slider == null) return;
+            Bindings.SliderSetRect(slider, rect.X, rect.Y, rect.W, rect.H);
+        }
+
+        private static bool ButtonPressed(Button button, float mx, float my)
+        {
+            return button != null && Bindings.ButtonIsPressed(button, mx, my);
+        }
+
+        private static void ButtonHover(Button button, float mx, float my)
+        {
+            if (button != null) Bindings.ButtonIsHovered(button, mx, my);
+        }
+
+        private void HandleSlider(Slider slider, float mx, float my, bool click, bool held)
+        {
+            if (slider == null) return;
+            Bindings.SliderIsHovered(slider, mx, my);
+            if (click) Bindings.SliderIsPressed(slider, mx, my);
+            if (held) Bindings.SliderDragMove(slider, mx, my);
+        }
+
+        private void SyncSettingsFromSliders()
+        {
+            if (_bgmSlider != null)
             {
-                if (Math.Abs(v - _app.Settings.BgmVolume) < 0.001f) return;
-                _app.Settings.BgmVolume = v;
-                _app.Audio.SetBgmVolume(v);
+                float v = Bindings.SliderGetValue(_bgmSlider);
+                if (Math.Abs(v - _app.Settings.BgmVolume) >= 0.001f)
+                {
+                    _app.Settings.BgmVolume = v;
+                    _app.Audio.SetBgmVolume(v);
+                    _settingsDirty = true;
+                }
             }
-            else
+
+            if (_sfxSlider != null)
             {
-                if (Math.Abs(v - _app.Settings.SfxVolume) < 0.001f) return;
-                _app.Settings.SfxVolume = v;
-                _app.Audio.SetSfxVolume(v);
+                float v = Bindings.SliderGetValue(_sfxSlider);
+                if (Math.Abs(v - _app.Settings.SfxVolume) >= 0.001f)
+                {
+                    _app.Settings.SfxVolume = v;
+                    _app.Audio.SetSfxVolume(v);
+                    _settingsDirty = true;
+                }
             }
-            _settingsDirty = true;
+        }
+
+        private void ReleaseControls()
+        {
+            ButtonSetPressed(_resumeButton, false);
+            ButtonSetPressed(_settingsButton, false);
+            ButtonSetPressed(_mainMenuButton, false);
+            ButtonSetPressed(_quitButton, false);
+            ButtonSetPressed(_confirmCancelButton, false);
+            ButtonSetPressed(_confirmOkButton, false);
+            ButtonSetPressed(_settingsBackButton, false);
+            SliderSetPressed(_bgmSlider, false);
+            SliderSetPressed(_sfxSlider, false);
+        }
+
+        private static void ButtonSetPressed(Button button, bool pressed)
+        {
+            if (button != null) Bindings.ButtonSetPressed(button, pressed);
+        }
+
+        private static void SliderSetPressed(Slider slider, bool pressed)
+        {
+            if (slider != null) Bindings.SliderSetPressed(slider, pressed);
+        }
+
+        private static uint Rgba(int r, int g, int b)
+        {
+            return ((uint)(byte)r << 24) | ((uint)(byte)g << 16) | ((uint)(byte)b << 8) | 255u;
         }
 
         public void Render()
         {
             if (!IsOpen) return;
+
+            SyncControlLayout();
 
             float s = Scale;
 
@@ -239,10 +373,10 @@ namespace JoyGame.Layers
                 DrawTextCentered(_app.Assets.FontBig, "暂 停",
                                  panel.X + panel.W * 0.5f, panel.Y + 18f * s,
                                  InkR, InkG, InkB);
-                DrawButton(ResumeButton(), "继续", false);
-                DrawButton(SettingsButton(), "设置", false);
-                DrawButton(MainMenuButton(), "返回主菜单", false);
-                DrawButton(QuitButton(), "退出游戏", true);
+                Bindings.ButtonDraw(_resumeButton);
+                Bindings.ButtonDraw(_settingsButton);
+                Bindings.ButtonDraw(_mainMenuButton);
+                Bindings.ButtonDraw(_quitButton);
                 return;
             }
 
@@ -258,8 +392,8 @@ namespace JoyGame.Layers
                 DrawTextCentered(_app.Assets.FontBig, sub,
                                  panel.X + panel.W * 0.5f, panel.Y + 56f * s,
                                  90, 90, 98);
-                DrawButton(ConfirmCancelButton(), "取消", false);
-                DrawButton(ConfirmOkButton(), "确定", false);
+                Bindings.ButtonDraw(_confirmCancelButton);
+                Bindings.ButtonDraw(_confirmOkButton);
                 return;
             }
 
@@ -274,9 +408,9 @@ namespace JoyGame.Layers
                          InkR, InkG, InkB);
                 DrawText(_app.Assets.FontBig, "音效", panel.X + 22f * s, panel.Y + 112f * s,
                          InkR, InkG, InkB);
-                DrawSlider(SliderRect(0), _app.Settings.BgmVolume, _draggingBgm);
-                DrawSlider(SliderRect(1), _app.Settings.SfxVolume, _draggingSfx);
-                DrawButton(SettingsBackButton(), "返回", false);
+                Bindings.SliderDraw(_bgmSlider);
+                Bindings.SliderDraw(_sfxSlider);
+                Bindings.ButtonDraw(_settingsBackButton);
             }
         }
 
@@ -360,54 +494,6 @@ namespace JoyGame.Layers
             Painter.Fill(_app, r.X, r.Y, r.W, r.H, 248, 246, 240);
         }
 
-        private void DrawButton(UiRect r, string text, bool danger)
-        {
-            float mx = _app.Input.MouseX;
-            float my = _app.Input.MouseY;
-            bool hover = r.Contains(mx, my);
-            bool down = hover && _app.Input.MouseLeft;
-            int cr = down ? UiPalette.ButtonPressedR : (hover ? UiPalette.ButtonHoverR : 255);
-            int cg = down ? UiPalette.ButtonPressedG : (hover ? UiPalette.ButtonHoverG : 255);
-            int cb = down ? UiPalette.ButtonPressedB : (hover ? UiPalette.ButtonHoverB : 255);
-            Painter.Fill(_app, r.X, r.Y, r.W, r.H, cr, cg, cb);
-            // 引擎 button_draw：1px 外框 + 内缩 1px 再描一圈（约 2px 黑框）。
-            Painter.Stroke(_app, r.X, r.Y, r.W, r.H, 0, 0, 0);
-            Painter.Stroke(_app, r.X + 1f, r.Y + 1f, r.W - 2f, r.H - 2f, 0, 0, 0);
-            Painter.TextCenter(_app, text, r.X + r.W * 0.5f, r.Y + r.H * 0.5f + 2f * Scale,
-                               big: true,
-                               r: danger ? 170 : 0,
-                               g: danger ? 40 : 0,
-                               b: danger ? 40 : 0);
-        }
-
-        private void DrawSlider(UiRect r, float value, bool dragging)
-        {
-            float s = Scale;
-            float ratio = Clamp(value, 0f, 1f);
-            float trackH = Math.Max(4f * s, r.H * 0.32f);
-            float ty = r.Y + (r.H - trackH) * 0.5f;
-            Painter.Fill(_app, r.X, ty, r.W, trackH,
-                         UiPalette.LineR, UiPalette.LineG, UiPalette.LineB);
-            Painter.Fill(_app, r.X, ty, r.W * ratio, trackH,
-                         UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
-
-            float thumbW = r.H;
-            float tx = r.X + r.W * ratio - thumbW * 0.5f;
-            if (tx < r.X) tx = r.X;
-            else if (tx > r.X + r.W - thumbW) tx = r.X + r.W - thumbW;
-            Painter.Fill(_app, tx, r.Y, thumbW, r.H,
-                         UiPalette.CardR, UiPalette.CardG, UiPalette.CardB);
-            Painter.Stroke(_app, tx, r.Y, thumbW, r.H,
-                           dragging ? UiPalette.AccentR : UiPalette.InkR,
-                           dragging ? UiPalette.AccentG : UiPalette.InkG,
-                           dragging ? UiPalette.AccentB : UiPalette.InkB);
-        }
-
-        private static float Clamp(float v, float lo, float hi)
-        {
-            return v < lo ? lo : (v > hi ? hi : v);
-        }
-
         private int TextWidth(Font font, string text)
         {
             if (font == null || string.IsNullOrEmpty(text)) return 0;
@@ -430,9 +516,32 @@ namespace JoyGame.Layers
         {
             SaveSettingsIfDirty();
             _page = Page.None;
-            _draggingBgm = false;
-            _draggingSfx = false;
+            Free(_resumeButton, Bindings.ButtonDestroy);
+            Free(_settingsButton, Bindings.ButtonDestroy);
+            Free(_mainMenuButton, Bindings.ButtonDestroy);
+            Free(_quitButton, Bindings.ButtonDestroy);
+            Free(_confirmCancelButton, Bindings.ButtonDestroy);
+            Free(_confirmOkButton, Bindings.ButtonDestroy);
+            Free(_settingsBackButton, Bindings.ButtonDestroy);
+            Free(_bgmSlider, Bindings.SliderDestroy);
+            Free(_sfxSlider, Bindings.SliderDestroy);
+            _resumeButton = null;
+            _settingsButton = null;
+            _mainMenuButton = null;
+            _quitButton = null;
+            _confirmCancelButton = null;
+            _confirmOkButton = null;
+            _settingsBackButton = null;
+            _bgmSlider = null;
+            _sfxSlider = null;
             if (_input != null) _input.ClearAll();
+        }
+
+        private static void Free<T>(T obj, Action<T> destroy)
+        {
+            if (obj == null) return;
+            GC.SuppressFinalize(obj);
+            destroy(obj);
         }
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Joy.Api;
 using JoyGame.Net;
 using JoyGame.Runtime;
@@ -6,10 +7,11 @@ using JoyGame.Runtime;
 namespace JoyGame.Layers
 {
     /// <summary>
-    /// 模板 layers/gameplay_controls_layer.cpp 的 C# 自绘版本：
-    /// 左下八向摇杆（同时提供移动方向与瞄准角）+ 右下攻击键（按住连续攻击）。
-    /// C# 绑定未导出 joystick_create/get_direction，因此用 Painter + InputSnapshot 实现。
-    /// 所有触摸命中用逻辑坐标，绘制也用逻辑坐标；与键盘共享 GameplayInputState。
+    /// 模板 layers/gameplay_controls_layer.cpp 的 joy 控件版：
+    /// 左下八向摇杆（移动 + 瞄准角）+ 右下攻击键 + 右上暂停键，全部交给引擎
+    /// Joystick / Button 控件绘制和命中。C# 侧只保留 click 门控、0.25 死区与
+    /// GameplayInputState 同步；引擎控件吃窗口像素（input.WindowX/Y），
+    /// 布局尺寸仍按逻辑像素（Width/Height/Scale）每帧下发。
     /// </summary>
     internal sealed class GameplayControlsLayer
     {
@@ -27,15 +29,33 @@ namespace JoyGame.Layers
         private const float PauseRightDesign = 8f;
         private const float PauseTopDesign = 8f;
 
+        // 引擎 joystick 内部死区是 0.1，手感要求沿用旧的 0.25；读值后再套一层。
+        private const float StickDeadzone = 0.25f;
+        // joy_joystick_dir_mode：0=全向，1=四向，2=八向；吸附交给引擎。
+        private const int DirMode8Way = 2;
+
+        // 与 AssetLibrary.Load 的 sprites/ui 贴图一致；JoystickSetTextures 按路径加载
+        // 并由 JoystickDestroy 释放，Button 贴图则由各 Button 自己持有。
+        private const string StickPadPath = "sprites/ui/joystick_circle_pad_c.png";
+        private const string StickNubPath = "sprites/ui/joystick_circle_nub_b.png";
+        private const string ButtonNormalPath = "sprites/ui/button_circle.png";
+        private const string ButtonPressedPath = "sprites/ui/button_circle_highlight.png";
+
         private readonly GameHost _app;
         private readonly GameplayInputState _input;
         private readonly Action _onPause;
 
+        private Joystick _stick;
+        private Button _attackButton;
+        private Button _pauseButton;
+        // 每个控件独占一份 Image：ButtonDestroy 默认会释放贴图指针，所以销毁前先
+        // ButtonClearImages 解绑，再自行释放；不能复用 AssetLibrary 的共享句柄。
+        private readonly List<Image> _buttonImages = new List<Image>();
+
         private bool _stickDragging;
         private bool _attackHeld;
         private bool _prevMouseLeft;
-        private float _nubX;
-        private float _nubY;
+        private bool _showPauseButton = true;
 
         private float Scale => _app.Height / 320.0f;
 
@@ -62,24 +82,85 @@ namespace JoyGame.Layers
             _app = app;
             _input = input;
             _onPause = onPause;
+
+            float w = _app.Width > 0 ? _app.Width : 1f;
+            float h = _app.Height > 0 ? _app.Height : 1f;
+            // JoystickCreate 的 cx/cy/radius_frac 是比例；后续尺寸变化由 SyncLayout 下发逻辑像素。
+            _stick = Bindings.JoystickCreate(_app.R2d, StickX / w, StickY / h, StickRadius / w);
+            Bindings.JoystickSetTextures(_stick, StickPadPath, StickNubPath);
+            Bindings.JoystickSetDirMode(_stick, DirMode8Way);
+
+            _attackButton = CreateButton((AttackX + AttackSize * 0.5f) / w,
+                                         (AttackY + AttackSize * 0.5f) / h,
+                                         AttackSize / w, AttackSize / h, "攻");
+            _pauseButton = CreateButton((PauseX + PauseSize * 0.5f) / w,
+                                        (PauseY + PauseSize * 0.5f) / h,
+                                        PauseSize / w, PauseSize / h, "||");
+            SyncLayout();
+        }
+
+        private Button CreateButton(float cx, float cy, float wf, float hf, string label)
+        {
+            Button btn = Bindings.ButtonCreate(_app.R2d, cx, cy, wf, hf);
+            Painter.ApplyPaperButton(btn);
+            if (_app.Assets.FontBig != null)
+            {
+                Bindings.ButtonSetTextx(btn, _app.Assets.FontBig, label, 0, 0, 0, 255);
+                Bindings.ButtonSetTextOffset(btn, 0f, 3f * Scale);
+            }
+
+            Image normal = TryLoadImage(ButtonNormalPath);
+            if (normal != null)
+            {
+                _buttonImages.Add(normal);
+                Bindings.ButtonSetImage(btn, normal);
+            }
+            Image pressed = TryLoadImage(ButtonPressedPath);
+            if (pressed != null)
+            {
+                _buttonImages.Add(pressed);
+                Bindings.ButtonSetPressedImage(btn, pressed);
+            }
+            return btn;
+        }
+
+        private Image TryLoadImage(string path)
+        {
+            try { return Bindings.ImageCreate(_app.R2d, path); }
+            catch (InvalidOperationException) { return null; }
+        }
+
+        /// <summary>Width/Height/Scale 变化时同步逻辑像素几何；命中与绘制共用同一份。</summary>
+        private void SyncLayout()
+        {
+            if (_stick == null) return;
+            Bindings.JoystickSetPosition(_stick, StickX, StickY);
+            Bindings.JoystickSetRadius(_stick, StickRadius);
+            Bindings.ButtonSetPosition(_attackButton, AttackX, AttackY);
+            Bindings.ButtonSetSize(_attackButton, AttackSize, AttackSize);
+            Bindings.ButtonSetPosition(_pauseButton, PauseX, PauseY);
+            Bindings.ButtonSetSize(_pauseButton, PauseSize, PauseSize);
         }
 
         /// <summary>
-        /// 与模板HandleEvent相同的语义：攻击键优先，摇杆仅在半径内激活；
-        /// 攻击按下置位、任意松手清位；摇杆每次移动先清四方向再重建。
+        /// click 门控照旧：按下沿才命中按钮/摇杆，任意松开清攻击与摇杆；
+        /// 优先级暂停 > 攻击 > 摇杆，引擎控件命中统一传窗口像素。
         /// </summary>
         public void HandleUiEvent(InputSnapshot input)
         {
-            float mx = input.MouseX;
-            float my = input.MouseY;
+            SyncLayout();
+
+            float wx = input.WindowX;
+            float wy = input.WindowY;
             bool pressed = input.MouseLeft;
             bool justPressed = input.MouseLeftDown;
             bool justReleased = !pressed && _prevMouseLeft;
 
-            // 触屏暂停按钮：命中优先于攻击/摇杆，避免同一次点击既暂停又开火。
-            if (justPressed && Bindings.Collision2dCheckPointRectangle(mx, my, PauseX, PauseY, PauseSize, PauseSize))
+            // 暂停优先：点暂停后吞掉本次 click，避免同一次点击既暂停又开火。
+            if (justPressed && _showPauseButton && Bindings.ButtonIsPressed(_pauseButton, wx, wy))
             {
                 ClearTouchState();
+                Bindings.ButtonSetPressed(_pauseButton, false);
                 _prevMouseLeft = true;
                 _app.Audio.PlayUi(UiSoundKind.Click);
                 _onPause?.Invoke();
@@ -88,216 +169,115 @@ namespace JoyGame.Layers
 
             if (justPressed)
             {
-                if (Bindings.Collision2dCheckPointRectangle(mx, my, AttackX, AttackY, AttackSize, AttackSize))
+                if (Bindings.ButtonIsPressed(_attackButton, wx, wy))
                 {
                     _attackHeld = true;
                     _input.SetTouchAttack(true);
+                    Bindings.ButtonSetPressed(_attackButton, true);
                 }
-                else if (Bindings.Collision2dCheckPointCircle(mx, my, StickX, StickY, StickRadius))
+                else
                 {
-                    _stickDragging = true;
-                    UpdateStick(mx, my);
+                    // TouchDown 内部做 window→logical 换算；半径外的点击不进入拖拽。
+                    Bindings.JoystickTouchDown(_stick, wx, wy);
+                    _stickDragging = Bindings.JoystickIsDragging(_stick);
+                    if (_stickDragging) ApplyStickFromJoy();
                 }
             }
             else if (pressed && _stickDragging)
             {
-                UpdateStick(mx, my);
+                Bindings.JoystickTouchMove(_stick, wx, wy);
+                ApplyStickFromJoy();
             }
 
             if (justReleased)
             {
-                // 模板：无论在哪松开都清攻击位，避免残留导致“一直打”。
+                // 任意位置松开都清攻击位，避免残留导致“一直打”。
                 if (_attackHeld)
                 {
                     _attackHeld = false;
                     _input.SetTouchAttack(false);
                 }
+                Bindings.ButtonSetPressed(_attackButton, false);
+                Bindings.ButtonSetPressed(_pauseButton, false);
                 if (_stickDragging)
                 {
+                    Bindings.JoystickTouchUp(_stick);
                     _stickDragging = false;
                     _input.ClearStickDirections();
-                    _nubX = 0f;
-                    _nubY = 0f;
-                    // 瞄准角保持锁存，仍可朝最后方向开火。
+                    // 瞄准角 AimStickYawQ 由 PlayScene 按方向掩码锁存，这里不清它。
                 }
             }
 
+            Bindings.ButtonIsHovered(_attackButton, wx, wy);
+            if (_showPauseButton) Bindings.ButtonIsHovered(_pauseButton, wx, wy);
             _prevMouseLeft = pressed;
+        }
+
+        /// <summary>
+        /// 引擎死区 0.1 之后再做旧手感要求的 0.25 死区；方向已由 8WAY 模式吸附。
+        /// </summary>
+        private void ApplyStickFromJoy()
+        {
+            JoystickGetDirectionResult dir = Bindings.JoystickGetDirection(_stick);
+            float len = Bindings.JoystickGetMagnitude(_stick);
+            if (len < StickDeadzone)
+            {
+                _input.SetStick(0f, 0f, 0f);
+                return;
+            }
+            _input.SetStick(dir.X, dir.Y, len);
         }
 
         private void ClearTouchState()
         {
             if (_attackHeld) _input.SetTouchAttack(false);
             _attackHeld = false;
-            if (_stickDragging) _input.ClearStickDirections();
-            _stickDragging = false;
-            _nubX = 0f;
-            _nubY = 0f;
-        }
-
-        private void UpdateStick(float mx, float my)
-        {
-            float dx = (mx - StickX) / StickRadius;
-            float dy = (my - StickY) / StickRadius;
-            float len = (float)Math.Sqrt(dx * dx + dy * dy);
-            if (len > 1f)
+            Bindings.ButtonSetPressed(_attackButton, false);
+            if (_stickDragging)
             {
-                dx /= len;
-                dy /= len;
-                len = 1f;
+                Bindings.JoystickTouchUp(_stick);
+                _stickDragging = false;
+                _input.ClearStickDirections();
             }
-
-            // 模板 joystick_update_drag：死区内清零方向并把摇杆头回中。
-            if (len < 0.25f)
-            {
-                _nubX = 0f;
-                _nubY = 0f;
-                _input.SetStick(0f, 0f, 0f);
-                return;
-            }
-
-            // 模板 joystick_apply_dir_mode(JOYSTICK_DIR_8WAY)：吸附到最近 45°，
-            // 保留原始强度；摇杆头也沿吸附后的方向滑动。
-            const float step = (float)(Math.PI * 0.25);
-            float ang = (float)Math.Atan2(dy, dx);
-            float snap = (float)Math.Floor(Math.Abs(ang) / step + 0.5f) * Math.Sign(ang) * step;
-            dx = (float)Math.Cos(snap) * len;
-            dy = (float)Math.Sin(snap) * len;
-
-            _nubX = dx;
-            _nubY = dy;
-            _input.SetStick(dx, dy, len);
         }
 
         /// <summary>
-        /// showPauseButton：暂停菜单打开时不画右上角「||」，
-        /// 与模板 PauseMenuLayer 仅在 PAGE_NONE 绘制暂停按钮的行为一致。
+        /// showPauseButton：暂停菜单打开时不绘制/不命中右上角暂停键；
+        /// 键盘方向/攻击只同步控件视觉，玩法位仍由 PlayScene 的 GameplayInputState 维护。
         /// </summary>
         public void Render(bool showPauseButton = true)
         {
-            float s = Scale;
-            float cx = StickX;
-            float cy = StickY;
-            float r = StickRadius;
+            _showPauseButton = showPauseButton;
+            SyncLayout();
 
-            // 键盘方向同步到摇杆显示（模板 Render 的 set_vector 等价），触摸时不覆盖。
-            float showX = _nubX;
-            float showY = _nubY;
             if (!_stickDragging)
             {
+                // JoystickSetVector 会置 dragging=true；触摸拖拽时绝不覆盖它的状态。
+                float sx = 0f;
+                float sy = 0f;
                 int kb = _input.KeyboardMask;
-                showX = 0f;
-                showY = 0f;
-                if ((kb & Protocol.InputRight) != 0) showX += 1f;
-                if ((kb & Protocol.InputLeft) != 0) showX -= 1f;
-                if ((kb & Protocol.InputDown) != 0) showY += 1f;
-                if ((kb & Protocol.InputUp) != 0) showY -= 1f;
-                if (showX != 0f || showY != 0f)
+                if ((kb & Protocol.InputRight) != 0) sx += 1f;
+                if ((kb & Protocol.InputLeft) != 0) sx -= 1f;
+                if ((kb & Protocol.InputDown) != 0) sy += 1f;
+                if ((kb & Protocol.InputUp) != 0) sy -= 1f;
+                if (sx != 0f || sy != 0f)
                 {
-                    float len = (float)Math.Sqrt(showX * showX + showY * showY);
-                    showX /= len;
-                    showY /= len;
+                    float len = (float)Math.Sqrt(sx * sx + sy * sy);
+                    sx /= len;
+                    sy /= len;
                 }
+                // (0,0) 走 JoystickReset，键盘松开时摇杆头回中。
+                Bindings.JoystickSetVector(_stick, sx, sy);
             }
+            Bindings.JoystickDraw(_stick);
 
-            // 模板 joy_r2d_joystick_draw：底图铺满直径 2*radius，摇杆头直径 0.8*radius，
-            // 头中心按方向偏移 radius（不再用旧自绘的 0.62*radius/18px 固定头）。
-            if (_app.Assets.JoystickPadImage != null)
-            {
-                Painter.Sprite(_app, _app.Assets.JoystickPadImage, cx, cy, r * 2f,
-                               UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB);
-            }
-            else
-            {
-                DrawDisk(cx, cy, r, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 210);
-                DrawRing(cx, cy, r, UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB, 230);
-                DrawRing(cx, cy, r * 0.62f, UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 140);
-                Painter.Line(_app, cx - r * 0.55f, cy, cx + r * 0.55f, cy,
-                             UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 130);
-                Painter.Line(_app, cx, cy - r * 0.55f, cx, cy + r * 0.55f,
-                             UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 130);
-            }
-
-            float nubR = r * 0.4f;
-            float nx = cx + showX * r;
-            float ny = cy + showY * r;
-            if (_app.Assets.JoystickNubImage != null)
-            {
-                Painter.Sprite(_app, _app.Assets.JoystickNubImage, nx, ny, nubR * 2f,
-                               UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
-            }
-            else
-            {
-                DrawDisk(nx, ny, nubR, UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 245);
-                DrawRing(nx, ny, nubR, UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255);
-            }
-
-            float ax = AttackX + AttackSize * 0.5f;
-            float ay = AttackY + AttackSize * 0.5f;
-            float ar = AttackSize * 0.5f;
-            bool attackPressed = _attackHeld || (_input.KeyboardMask & Protocol.InputAttack) != 0;
-            if (attackPressed && _app.Assets.AttackButtonHighlightImage != null)
-            {
-                Painter.Sprite(_app, _app.Assets.AttackButtonHighlightImage, ax, ay, AttackSize,
-                               UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB);
-            }
-            else if (_app.Assets.AttackButtonImage != null)
-            {
-                Painter.Sprite(_app, _app.Assets.AttackButtonImage, ax, ay, AttackSize,
-                               UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
-            }
-            else
-            {
-                DrawDisk(ax, ay, ar,
-                         attackPressed ? UiPalette.ButtonPressedR : UiPalette.PaperR,
-                         attackPressed ? UiPalette.ButtonPressedG : UiPalette.PaperG,
-                         attackPressed ? UiPalette.ButtonPressedB : UiPalette.PaperB, 245);
-                DrawRing(ax, ay, ar, UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 255);
-                DrawRing(ax, ay, ar - 3f * s,
-                         UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB, 170);
-            }
-            Painter.TextCenter(_app, "攻", ax, ay + 3f * s,
-                               big: true, r: UiPalette.InkR, g: UiPalette.InkG, b: UiPalette.InkB);
+            bool kbAttack = (_input.KeyboardMask & Protocol.InputAttack) != 0;
+            // 鼠标/触摸按住时以轮询状态为准，避免键盘视觉同步破坏 ButtonIsPressed。
+            if (!_attackHeld) Bindings.ButtonSetPressed(_attackButton, kbAttack);
+            Bindings.ButtonDraw(_attackButton);
 
             if (!showPauseButton) return;
-
-            // 模板暂停按钮：applyPaperButton 的纸白/悬停/按下三态 + 墨色「||」文字。
-            float px = PauseX;
-            float py = PauseY;
-            float ps = PauseSize;
-            bool pauseHover = Bindings.Collision2dCheckPointRectangle(_app.Input.MouseX, _app.Input.MouseY, px, py, ps, ps);
-            bool pauseDown = pauseHover && _app.Input.MouseLeft;
-            Painter.Fill(_app, px, py, ps, ps,
-                         pauseDown ? UiPalette.ButtonPressedR : (pauseHover ? UiPalette.ButtonHoverR : UiPalette.CardR),
-                         pauseDown ? UiPalette.ButtonPressedG : (pauseHover ? UiPalette.ButtonHoverG : UiPalette.CardG),
-                         pauseDown ? UiPalette.ButtonPressedB : (pauseHover ? UiPalette.ButtonHoverB : UiPalette.CardB));
-            Painter.Stroke(_app, px, py, ps, ps,
-                           UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
-            Painter.TextCenter(_app, "||", px + ps * 0.5f, py + ps * 0.5f + 1f * s,
-                               big: true,
-                               r: UiPalette.InkR, g: UiPalette.InkG, b: UiPalette.InkB);
-        }
-
-        // 圆的分段数：与原来手画折线一致（32 段），保证替换后外形不变。
-        private const int CircleSegments = 32;
-
-        private void DrawDisk(float cx, float cy, float radius,
-                              int r, int g, int b, int a)
-        {
-            SetColor(r, g, b, a);
-            Bindings.ShapeDrawCircle(_app.R2d, "fill", cx, cy, radius, CircleSegments);
-        }
-
-        private void DrawRing(float cx, float cy, float radius,
-                              int r, int g, int b, int a)
-        {
-            SetColor(r, g, b, a);
-            Bindings.ShapeDrawCircle(_app.R2d, "line", cx, cy, radius, CircleSegments);
-        }
-
-        private void SetColor(int r, int g, int b, int a)
-        {
-            Bindings.R2dSetColorf(_app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
+            Bindings.ButtonDraw(_pauseButton);
         }
 
         public void Destroy()
@@ -307,8 +287,26 @@ namespace JoyGame.Layers
             _stickDragging = false;
             _attackHeld = false;
             _prevMouseLeft = false;
-            _nubX = 0f;
-            _nubY = 0f;
+
+            // 先解绑，避免 ButtonDestroy 顺带释放我们持有的 Image；随后自行释放。
+            if (_attackButton != null) Bindings.ButtonClearImages(_attackButton);
+            if (_pauseButton != null) Bindings.ButtonClearImages(_pauseButton);
+            foreach (Image img in _buttonImages) Free(img, Bindings.ImageDestroy);
+            _buttonImages.Clear();
+
+            Free(_stick, Bindings.JoystickDestroy);
+            Free(_attackButton, Bindings.ButtonDestroy);
+            Free(_pauseButton, Bindings.ButtonDestroy);
+            _stick = null;
+            _attackButton = null;
+            _pauseButton = null;
+        }
+
+        private static void Free<T>(T obj, Action<T> destroy)
+        {
+            if (obj == null) return;
+            GC.SuppressFinalize(obj);
+            destroy(obj);
         }
     }
 }

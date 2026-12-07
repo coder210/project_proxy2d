@@ -353,6 +353,7 @@ namespace JoyGame.Scenes
             _results = null;
             _net?.Dispose();
             _net = null;
+            _battle?.Dispose();
             _battle = null;
             _map = null;
         }

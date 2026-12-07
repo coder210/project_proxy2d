@@ -1,22 +1,33 @@
+using Joy.Api;
+
 namespace JoyGame.Runtime
 {
-    /// <summary>模板的 lcg_random_*：单 uint64 状态，next 取高 32 位。</summary>
-    internal sealed class Lcg
+    /// <summary>
+    /// joy LcgRandom 的薄封装：算法与状态全部在 joy 侧，C# 只保留
+    /// State / Next 两个调用形状，避免帧同步业务代码感知句柄类型。
+    /// </summary>
+    internal sealed class Lcg : System.IDisposable
     {
-        private const ulong A = 6364136223846793005UL;
-        private const ulong C = 1442695040888963407UL;
-
-        public ulong State;
+        private LcgNum _native;
 
         public Lcg(ulong seed)
         {
-            State = seed != 0 ? seed : 0x9e3779b97f4a7c15UL;
+            _native = Bindings.LcgRandomCreate(seed);
         }
 
-        public uint Next()
+        public ulong State
         {
-            State = unchecked(A * State + C);
-            return (uint)(State >> 32);
+            get => Bindings.LcgRandomGetState(_native);
+            set => Bindings.LcgRandomSetState(_native, value);
+        }
+
+        public uint Next() => Bindings.LcgRandomNext(_native);
+
+        public void Dispose()
+        {
+            if (_native == null) return;
+            Bindings.LcgRandomDestroy(_native);
+            _native = null;
         }
     }
 }

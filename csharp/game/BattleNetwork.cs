@@ -547,7 +547,9 @@ namespace JoyGame.Game
             _world.ResetForLoading();
             _world.NextEntityId = info.NextEntityId;
             _world.RandomSeed = info.Seed;
-            _world.Rng = new Lcg((ulong)(uint)info.Seed) { State = (ulong)info.RandomState };
+            _world.Rng?.Dispose();
+            _world.Rng = new Lcg((ulong)(uint)info.Seed);
+            _world.Rng.State = (ulong)info.RandomState;
             _world.EnemyQuotaRemaining = info.EnemyQuota;
             _world.NextEnemySpawnIdx = info.NextSpawnIdx;
             _world.Kills = info.Kills;

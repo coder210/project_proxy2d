@@ -5,10 +5,11 @@ using JoyGame.Runtime;
 namespace JoyGame.Layers
 {
     /// <summary>
-    /// 模板 layers/menu_layer.cpp 的 1:1 移植：
+    /// 模板 layers/menu_layer.cpp 的移植：
     /// 白底黑框四按钮（单人游戏/联机游戏/设置/退出），命中互斥，
     /// 点击时 push_user_event(MENU_EVENT, code)。
-    /// 引擎的 r2d 按钮控件未导出给 C#，这里用 Painter 同几何自绘 + InputSnapshot 命中。
+    /// 四枚按钮走 Joy.Api 的 r2d Button 控件（Painter.ApplyPaperButton 纸白配色），
+    /// 每帧同步逻辑像素矩形，命中用窗口像素坐标。
     /// </summary>
     internal sealed class MenuLayer
     {
@@ -22,16 +23,24 @@ namespace JoyGame.Layers
         private static readonly int[] Codes = { MenuStart, MenuOnline, MenuSettings, MenuExit };
 
         private readonly GameHost _app;
+        private readonly Button[] _buttons = new Button[Labels.Length];
         private bool _prevMouseLeft;
-
-        // 模板引擎 button_draw 的显示色：每帧向目标色靠拢 15%，悬停/按下是渐变而不是瞬变。
-        private readonly float[] _dispR = { 255f, 255f, 255f, 255f };
-        private readonly float[] _dispG = { 255f, 255f, 255f, 255f };
-        private readonly float[] _dispB = { 255f, 255f, 255f, 255f };
 
         public MenuLayer(GameHost app)
         {
             _app = app;
+
+            float s = Scale;
+            for (int i = 0; i < _buttons.Length; i++)
+            {
+                Cell(i, out float x, out float y, out float w, out float h);
+                _buttons[i] = Bindings.ButtonCreate(_app.R2d,
+                    (x + w * 0.5f) / _app.Width, (y + h * 0.5f) / _app.Height,
+                    w / _app.Width, h / _app.Height);
+                Painter.ApplyPaperButton(_buttons[i]);
+                Bindings.ButtonSetTextOffset(_buttons[i], 0, 3f * s);
+                Bindings.ButtonSetTextx(_buttons[i], _app.Assets.FontBig, Labels[i], 0, 0, 0, 255);
+            }
         }
 
         private float Scale => _app.Height / 320.0f;
@@ -45,62 +54,79 @@ namespace JoyGame.Layers
             float gap = 12.0f * s;
             float block = h * 4 + gap * 3;
             float startY = (_app.Height - block) * 0.5f + 20.0f * s;
+            // 按当前逻辑宽度居中：宽屏下等价于设计稿中心 240*s 加 UiOffsetX。
             x = (_app.Width - w) * 0.5f;
             y = startY + (h + gap) * i;
         }
 
+        /// <summary>逻辑分辨率随窗口变化，按钮控件用逻辑像素，因此事件/绘制前都要同步矩形。</summary>
+        private void SyncButtons()
+        {
+            for (int i = 0; i < _buttons.Length; i++)
+            {
+                if (_buttons[i] == null) continue;
+                Cell(i, out float x, out float y, out float w, out float h);
+                Bindings.ButtonSetPosition(_buttons[i], x, y);
+                Bindings.ButtonSetSize(_buttons[i], w, h);
+            }
+        }
+
         public void HandleUiEvent(InputSnapshot input)
         {
-            bool pressed = input.MouseLeft;
-            bool justPressed = input.MouseLeftDown;
-            bool justReleased = !pressed && _prevMouseLeft;
+            SyncButtons();
 
-            for (int i = 0; i < Labels.Length; i++)
+            float mx = input.WindowX;
+            float my = input.WindowY;
+            bool held = input.MouseLeft;
+            bool click = input.MouseLeftDown;
+            bool released = !held && _prevMouseLeft;
+
+            if (click)
             {
-                Cell(i, out float x, out float y, out float w, out float h);
-                bool hover = Bindings.Collision2dCheckPointRectangle(input.MouseX, input.MouseY, x, y, w, h);
-
-                if (justPressed && hover)
+                for (int i = 0; i < _buttons.Length; i++)
                 {
+                    if (_buttons[i] == null || !Bindings.ButtonIsPressed(_buttons[i], mx, my)) continue;
                     // 模板必须互斥，否则一次多点会连发（EXIT 最后会退出）
                     _app.Audio.PlayUi(UiSoundKind.Click);
                     _app.Scenes.PostUserEvent(MenuEvent, Codes[i]);
-                    break;
+                    _prevMouseLeft = held;
+                    return;
                 }
-                if (justReleased) { /* 按下态只在绘制期按 hover/pressed 计算，无需持久 */ }
             }
-            _prevMouseLeft = pressed;
+
+            if (released)
+            {
+                for (int i = 0; i < _buttons.Length; i++)
+                    if (_buttons[i] != null) Bindings.ButtonSetPressed(_buttons[i], false);
+            }
+
+            for (int i = 0; i < _buttons.Length; i++)
+                if (_buttons[i] != null) Bindings.ButtonIsHovered(_buttons[i], mx, my);
+
+            _prevMouseLeft = held;
         }
 
         public void Render()
         {
-            for (int i = 0; i < Labels.Length; i++)
+            SyncButtons();
+            for (int i = 0; i < _buttons.Length; i++)
+                if (_buttons[i] != null) Bindings.ButtonDraw(_buttons[i]);
+        }
+
+        public void Destroy()
+        {
+            for (int i = 0; i < _buttons.Length; i++)
             {
-                Cell(i, out float x, out float y, out float w, out float h);
-
-                bool hover = Bindings.Collision2dCheckPointRectangle(_app.Input.MouseX, _app.Input.MouseY, x, y, w, h);
-                bool down = hover && _app.Input.MouseLeft;
-
-                // 模板 UIStyle::applyPaperButton：常态纯白、悬停浅灰蓝、按下更深。
-                int tr = down ? UiPalette.ButtonPressedR : (hover ? UiPalette.ButtonHoverR : 255);
-                int tg = down ? UiPalette.ButtonPressedG : (hover ? UiPalette.ButtonHoverG : 255);
-                int tb = down ? UiPalette.ButtonPressedB : (hover ? UiPalette.ButtonHoverB : 255);
-                const float t = 0.15f;
-                _dispR[i] += (tr - _dispR[i]) * t;
-                _dispG[i] += (tg - _dispG[i]) * t;
-                _dispB[i] += (tb - _dispB[i]) * t;
-                Painter.Fill(_app, x, y, w, h, (int)_dispR[i], (int)_dispG[i], (int)_dispB[i]);
-
-                // 模板引擎按钮：1px 外框 + 内缩 1px 再描一圈，形成约 2px 黑框。
-                Painter.Stroke(_app, x, y, w, h, 0, 0, 0);
-                Painter.Stroke(_app, x + 1f, y + 1f, w - 2f, h - 2f, 0, 0, 0);
-
-                // 模板 menu_layer.cpp：font24、纯黑字、文字下沉 3。
-                Painter.TextCenter(_app, Labels[i], x + w * 0.5f, y + h * 0.5f + 3.0f * Scale,
-                                   big: true, r: 0, g: 0, b: 0);
+                Free(_buttons[i], Bindings.ButtonDestroy);
+                _buttons[i] = null;
             }
         }
 
-        public void Destroy() { }
+        private static void Free<T>(T obj, Action<T> destroy)
+        {
+            if (obj == null) return;
+            GC.SuppressFinalize(obj);
+            destroy(obj);
+        }
     }
 }
