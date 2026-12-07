@@ -165,10 +165,10 @@ namespace JoyGame.Scenes
         }
 
         public void Render(GameWorld map, BattleWorld battle, Player localPlayer,
-                           float renderAlpha, int logicTicks)
+                           float renderAlpha, int logicTicks, int logicFps)
         {
             DrawMap(map, battle, renderAlpha);
-            DrawHud(battle, localPlayer, logicTicks);
+            DrawHud(battle, localPlayer, logicTicks, logicFps);
         }
 
         /// <summary>释放纯渲染缓存（不动原生 tilemap/贴图句柄，生命周期与原实现一致）。</summary>
@@ -424,13 +424,10 @@ namespace JoyGame.Scenes
             }
         }
 
-        private void DrawHud(BattleWorld battle, Player localPlayer, int logicTicks)
+        private void DrawHud(BattleWorld battle, Player localPlayer, int logicTicks, int logicFps)
         {
             if (battle == null) return;
             float s = Scale;
-
-            string debug = "FPS " + ((int)_app.Fps) + "    FRAME " + _app.Frame +
-                          "    TICK " + logicTicks + "    HP " + (localPlayer != null ? localPlayer.Hp : 0);
 
             int total = GameWorld.EnemyTotal(_app.SelectedLevel);
             int remaining = total - battle.Kills;
@@ -461,9 +458,57 @@ namespace JoyGame.Scenes
                 Painter.Text(_app, counter, x + padX * s, y + padY * s, tr, tg, tb);
             }
 
-            if (!ShowDebugHud || localPlayer == null) return;
-            // 模板 frame_display_pass：白色描边 + 深灰字，透明底。
-            DrawTextShadowed(debug, 8f * s, 20f * s);
+            if (!ShowDebugHud) return;
+
+            // 模板 draw_fps_pass：顶行 FPS @ (8,4)；0.5s 均值刷新在 GameHost::Tick 里。
+            DrawTextShadowed("FPS: " + (int)(_app.Fps + 0.5f), 8f * s, 4f * s);
+
+            // 模板 player_status_hud_pass：@ (8,20)。POS 用实体中心（米），
+            // 逻辑坐标是左上角（格），所以加半宽半高再输出。
+            string status;
+            if (localPlayer == null)
+            {
+                status = "HP: --  POS:(--, --)  ST: --";
+            }
+            else
+            {
+                float posX = Fixed.ToFloat(localPlayer.X) + Fixed.ToFloat(localPlayer.Width) * 0.5f;
+                float posY = Fixed.ToFloat(localPlayer.Y) + Fixed.ToFloat(localPlayer.Height) * 0.5f;
+                string pos = "POS:(" + Fmt1(posX) + ", " + Fmt1(posY) + ")";
+                if (localPlayer.Dead)
+                {
+                    // 模板：respawn_timer / 20.0f 秒
+                    status = "HP: 0/" + localPlayer.MaxHp + "  " + pos + "  ST:DEAD 重生" +
+                             Fmt1(localPlayer.DeathTimer * GameConfig.FixedTimestep) + "s";
+                }
+                else
+                {
+                    string st = localPlayer.AttackTimer > 0 ? "ATTACK"
+                              : (localPlayer.MoveBits != 0 ? "WALK" : "IDLE");
+                    string dir = localPlayer.FaceDir == 0 ? "D"
+                               : localPlayer.FaceDir == 1 ? "L"
+                               : localPlayer.FaceDir == 2 ? "R" : "U";
+                    status = "HP: " + localPlayer.Hp + "/" + localPlayer.MaxHp + "  " + pos +
+                             "  ST:" + st + " " + dir;
+                }
+            }
+            DrawTextShadowed(status, 8f * s, 20f * s);
+
+            // 模板 frame_display_pass：@ (8,36)。Enemies 只数存活敌人（模板死亡实体立即销毁）。
+            int alive = 0;
+            for (int i = 0; i < battle.Enemies.Count; i++)
+            {
+                if (!battle.Enemies[i].Dead) alive++;
+            }
+            DrawTextShadowed("Frame: " + logicTicks + "  LogicFPS: " + logicFps +
+                             "  Enemies: " + alive + "  EID: " + battle.NextEntityId,
+                             8f * s, 36f * s);
+        }
+
+        /// <summary>调试 HUD 的定点小数格式，固定用 '.' 小数点（模板 printf 的 %.1f）。</summary>
+        private static string Fmt1(float v)
+        {
+            return v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         /// <summary>模板 jtext_printf_scaled 的 1px 白色描边（暗/亮背景都可读）。</summary>

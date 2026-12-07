@@ -37,6 +37,10 @@ namespace JoyGame.Scenes
         // 渲染插值系数：0 = 上一逻辑帧，1 = 当前逻辑帧（= 累加器余量 / 固定步长）。
         private float _renderAlpha = 1f;
         private int _logicTicks;
+        // 模板 GlobalState.logic_fps：每秒统计真正跑过的逻辑步数，供调试 HUD 显示。
+        private int _logicFps;
+        private int _logicFpsSteps;
+        private float _logicFpsTimer;
 
         // 联机：权威端每逻辑帧采集命令并广播，客户端按命令帧锁步模拟。
         private BattleNetwork _net;
@@ -68,6 +72,9 @@ namespace JoyGame.Scenes
             _map = _battle.Map;
             _accumulator = 0f;
             _logicTicks = 0;
+            _logicFps = 0;
+            _logicFpsSteps = 0;
+            _logicFpsTimer = 0f;
             _renderAlpha = 1f;
             _renderer = new BattleRenderer(App);
             _renderer.Reset();
@@ -207,6 +214,15 @@ namespace JoyGame.Scenes
                 LogicTick();
             }
 
+            // 模板 GlobalState.logic_fps：每秒刷新一次实测逻辑帧率（暂停时为 0）。
+            _logicFpsTimer += dt;
+            if (_logicFpsTimer >= 1f)
+            {
+                _logicFps = (int)(_logicFpsSteps / _logicFpsTimer + 0.5f);
+                _logicFpsSteps = 0;
+                _logicFpsTimer = 0f;
+            }
+
             // 逻辑跑完后按累加器余量算插值系数，再让相机跟随插值后的玩家。
             // 暂停时余量被清零，强制取 1 冻结在当前逻辑帧，避免画面回退一帧。
             _renderAlpha = simPaused ? 1f
@@ -241,6 +257,7 @@ namespace JoyGame.Scenes
             if (!simulated) return;
 
             _logicTicks++;
+            _logicFpsSteps++;
             _battle.Step();
             _net.AfterStep();
 
@@ -316,7 +333,7 @@ namespace JoyGame.Scenes
 
         public override void Render()
         {
-            _renderer.Render(_map, _battle, _player, _renderAlpha, _logicTicks);
+            _renderer.Render(_map, _battle, _player, _renderAlpha, _logicTicks, _logicFps);
             // 暂停菜单打开时不再画右上角「||」，避免和模板一样在菜单后残留一个暂停按钮。
             if (_gcl != null) _gcl.Render(_pauseLayer == null || !_pauseLayer.IsOpen);
             if (_pauseLayer != null) _pauseLayer.Render();   // 暂停菜单在最上层
