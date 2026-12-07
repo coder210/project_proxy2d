@@ -1,6 +1,6 @@
 using System;
 using JoyGame.Config;
-using JoyGame.Systems;
+using JoyGame.World;
 
 namespace JoyGame.Game
 {

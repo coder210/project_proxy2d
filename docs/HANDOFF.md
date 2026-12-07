@@ -129,7 +129,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 
 ### 2.4 玩法数据
 
-- `csharp/systems/GameWorld.cs`（**当前唯一纳入编译的 systems 文件**）：模板 `map_def.h + spawn_def.h` 的移植。提供 `Width/Height/Grid/PlayerCell/EnemyCells/EnemyCount`、`At(x,y)`、`Collidable(x,y)`、`EnemyTotal(level)`、`EnemyDefs()`（含 `PatrolRadius/DetectRadius/AttackRadius`）、`PlayerSpawn(out x,out y)`、按关卡缓存。
+- `csharp/world/GameWorld.cs`（`JoyGame.World`，关卡数据）：模板 `map_def.h + spawn_def.h` 的移植。提供 `Width/Height/Grid/PlayerCell/EnemyCells/EnemyCount`、`At(x,y)`、`Collidable(x,y)`、`EnemyTotal(level)`、`EnemyDefs()`（含 `PatrolRadius/DetectRadius/AttackRadius`）、`PlayerSpawn(out x,out y)`、按关卡缓存。
 - `csharp/config/`：`CharacterCatalog`、`WeaponCatalog`、`GameConfig`（模板常量集合）、`LevelCatalog`。
 
 ---
@@ -144,18 +144,16 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 
 已新建 `csharp/scenes/GameOverScene.cs`：白底、居中标题/摘要/提示、纸白按钮（`再战一局` / `重试本关` → LevelSelect（沿用当前模式），`回主菜单` → MainScene）。模板 `victory_scene.cpp` 只是胜利支路，本项目用 `GameResultKind`（Victory/Defeat/Timeout/Aborted）+ `GameResult` 统一承载成功/失败/超时/中断。PlayScene 在逻辑帧从同一份运行时状态判定（HP<=0 失败，当前敌人槽位清零胜利并延时 1.2s），经 `GameHost.PostGameResult` → `GameResultEvent` → `GameOverScene`；Dedicated Server 不切场景。冒烟可用 `PROXY2D_START_PLAY=1` + `PROXY2D_FORCE_GAME_RESULT=1|2|3|4` 直达结算页。
 
-### 3.3 `csharp/systems/*` 与 `csharp/components/*` 是**未编译的半成品**
+### 3.3 C# 侧没有 ECS（旧的 systems/components 底稿已删除）
 
-除 `GameWorld.cs` 外，这些文件都不在 csproj 里，且字段与当前组件不一致，**不要直接把 `systems\**` 加进工程**。实测编译错误（节选）：
+早期未完成移植的 5 个 `csharp/components/*` 与 12 个 `csharp/systems/*` 底稿已在提交 `151f6dd` 删除（共 1768 行）。当前战斗核心是 `csharp/game/` 的 OOP 聚合根 `BattleWorld`（取代模板的 registry + 多 System 调度），`Protocol.Entity` 只是联机快照的线格式，不是 ECS 实体。
 
-- `GameHost` 缺 `ModeConfig`、`Net`、`Rng`
-- `CharacterDef` 缺 `MaxHealth`、`Speed`、`FireInterval`
-- `Player` 缺 `FireIntervalTicks`、`FireCooldownTicks`、`FacingX/FacingY`、`WeaponKind`（枚举不存在）
-- `Enemy` 缺 `Speed`；`Bullet` 缺 `OwnerConv`
-- `GameConfig` 缺 `PlayerRadius`、`EnemyRadius`、`BulletRadius`、`BulletKillMargin`、`PlayerMuzzleOffset`、`EnemyContactDamage`
-- `SpawnSystem` 缺 `EnemySpeedFor`
+保留下来的 3 个文件已按职责重排，并全部纳入 `csharp/JoyGame.csproj` 编译：
 
-这些是早期一次未完成的玩法移植，只能当参考底稿，需按模板逐个校正后再启用。
+- `csharp/world/GameWorld.cs` → `JoyGame.World`：tilemap → 格网/出生点
+- `csharp/render/PlayerAnimator.cs`、`HeldWeaponRenderer.cs` → `JoyGame.Render`：纯渲染辅助
+
+目录名不再使用 `systems/` / `components/`；它们是模板对照坐标，不代表 C# 侧存在 ECS。
 
 ### 3.4 模式参数还没接通
 
@@ -166,12 +164,12 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 
 接 PlayScene 时应同时处理：读取上述环境变量、设置 `GameHost.Mode`，Server 模式跳过菜单。
 
-### 3.5 工作区未提交
+### 3.5 工作区状态（历史快照，2026-11-30）
 
-主仓与 joy 子模块都有未提交改动，都是此前工作的成果，**不要回滚**：
+以下清单记录的是当时的未提交成果，**不要回滚**；当前主仓与 joy 子模块工作区均已干净，改动已提交并推送。
 
 - 主仓（未跟踪）：`csharp/net/`、`csharp/smoke/NetSmokeCheck.cs`、`csharp/scenes/{CharacterSelect,LevelSelect,Loading,Online}Scene.cs`、`csharp/runtime/LanDiscovery.cs`、`csharp/config/WeaponCatalog.cs`、`assets/sprites/characters/`
-- 主仓（已改）：`csharp/JoyGame.csproj`、`csharp/runtime/{GameHost,InputSnapshot,JoyEntry,SettingsStore}.cs`、`csharp/config/CharacterCatalog.cs`、`csharp/scenes/SettingsScene.cs`、`csharp/systems/GameWorld.cs`
+- 主仓（已改）：`csharp/JoyGame.csproj`、`csharp/runtime/{GameHost,InputSnapshot,JoyEntry,SettingsStore}.cs`、`csharp/config/CharacterCatalog.cs`、`csharp/scenes/SettingsScene.cs`、`csharp/world/GameWorld.cs`
 - joy 子模块（已改）：`src/jr2d.{c,h}`、`api/idl/joy.idl`、`api/generated/*`、`modules/cs/bindings/api/api_generated.c`、`modules/cs/scripts/Api.generated.cs`、`api/generated/coverage.md`
 - 未跟踪的 `--verbose/` 目录来源不明，不要提交，可忽略/询问后再删。
 
@@ -222,7 +220,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 
 需要的组件（模板 `components/`）：`id`、`logic_position/rect/velocity`、`player`、`player_event_input`、`player_state_input`、`enemy`、`ai`、`action_state`、`health`、`bullet`、`knockback`、`pathfinding`、`net`、`net_session`、`global_state`、`game_runtime`、`connection`、`spawn_point`。
 
-旧 `csharp/systems/` 与 `csharp/components/` 底稿已确认不参与编译并已删除；当前实现是 `csharp/game/` 的 OOP 聚合根（`systems/` 仅保留 GameWorld / PlayerAnimator / HeldWeaponRenderer）。
+旧 `csharp/systems/` 与 `csharp/components/` 底稿已删除；当前实现是 `csharp/game/` 的 OOP 聚合根，保留的关卡数据与渲染辅助分别在 `csharp/world/`（`JoyGame.World`）与 `csharp/render/`（`JoyGame.Render`）。
 
 ### 阶段 D：帧同步网络接入
 
@@ -245,7 +243,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 
 ### 阶段 E：收尾
 
-1. 删除 `csharp/systems/`、`csharp/components/` 中已被新实现取代的旧文件；保留的必须进编译。
+1. 旧 `csharp/systems/`、`csharp/components/` 底稿已删除；保留文件已迁到 `csharp/world/`、`csharp/render/` 且全部进编译。
 2. CI（`.github/workflows/desktop.yml`）增加 `--net-smoke 20` 断言（`[net-smoke] PASS`）。
 3. 更新本文件的状态。
 

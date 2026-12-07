@@ -1,0 +1,172 @@
+using System;
+using Joy.Api;
+using JoyGame.Config;
+using JoyGame.Runtime;
+
+namespace JoyGame.Render
+{
+    /// <summary>
+    /// 模板 passes/draw_player_pass.h 的动画部分：状态机与帧推进现在直接用 joy 的
+    /// Janimator（jscene.c），本类只做三件事：
+    /// - 读 characters.json 的 anims，把横向等帧精灵表切成 clip 注册给 Janimator
+    ///   （帧宽 = 图高，帧数 = 图宽 / 图高，统一 12 FPS）；
+    /// - 每帧写入 speed / attack / knocked / dead 参数并调用 JanimatorUpdate；
+    /// - 按"帧高 = 1 格、绕帧中心、沿朝向翻转"绘制，并给武器渲染提供对齐基准。
+    ///
+    /// 纯渲染层：不回写逻辑坐标/血量，不进快照。
+    /// </summary>
+    internal sealed class PlayerAnimator
+    {
+        public const float SpriteFps = 12.0f;
+        private const int MaxClips = 16;   // 精灵表横向帧数上限（模板 SPRITE_ANIM_MAX_CLIPS）
+
+        // joy_anim_cond_mode_t（include/joy/jtypes.h）：与 JanimatorTransitionAddCond 的 mode 对应
+        private const int CondGreater = 0;
+        private const int CondEquals = 2;
+        private const int CondIfTrue = 4;
+        private const int CondTrigger = 6;
+
+        private readonly GameHost _app;
+        private readonly CharacterDef _def;
+        private readonly Janimator _anim;
+        private float _frameH = 64f;
+        private bool _flipH;
+
+        /// <summary>素材是否可用（idle 至少有一帧）。false 时调用方应退回占位画法。</summary>
+        public bool Available { get; private set; }
+
+        /// <summary>当前帧是否水平翻转（武器绘制与世界表现共用）。</summary>
+        public bool FlipH => _flipH;
+
+        /// <summary>角色帧缩放 = 目标格宽 / 当前帧高；武器按同一基准缩放。</summary>
+        public float RoleScale(float cell) => _frameH > 0f ? cell / _frameH : cell / 64f;
+
+        public PlayerAnimator(GameHost app, CharacterDef def)
+        {
+            _app = app;
+            _def = def;
+            _anim = Bindings.JanimatorCreate(app.R2d);
+            Build();
+        }
+
+        /// <summary>建 joy 动画器：六个状态 + 静止/步行、攻击、击退、死亡过渡。</summary>
+        private void Build()
+        {
+            foreach (string name in new[] { "idle", "walk", "attack", "hit", "death", "knocked" })
+                Bindings.JanimatorAddState(_anim, name);
+
+            int idleFrames = AddClips("idle", "idle");
+            AddClips("walk", "walk");
+            AddClips("attack", "attack");
+            AddClips("hit", "hit");
+            AddClips("death", "death");
+            AddClips("knocked", "knocked");
+
+            Available = idleFrames > 0;
+            Bindings.JanimatorSetDefaultState(_anim, "idle");
+
+            // hit / knocked 与模板一样是"已定义但暂无触发源"的休眠状态：
+            // 本场景还没有受击/击退结算点去置 trigger，日后接上即可播放。
+
+            // 任意态 → 死亡（bool dead）：放第一条，优先于攻击/击退；死亡态无出向过渡。
+            int t = Bindings.JanimatorAddAnyTransition(_anim, "death");
+            Bindings.JanimatorTransitionAddCond(_anim, t, "dead", CondIfTrue, 0f);
+
+            // 任意态 → 攻击（trigger），但死亡时不触发；攻击播完 → idle
+            t = Bindings.JanimatorAddAnyTransition(_anim, "attack");
+            Bindings.JanimatorTransitionAddCond(_anim, t, "attack", CondTrigger, 0f);
+            Bindings.JanimatorTransitionAddCond(_anim, t, "alive", CondIfTrue, 0f);
+            t = Bindings.JanimatorAddTransition(_anim, "attack", "idle");
+            Bindings.JanimatorTransitionSetExitTime(_anim, t, GameConfig.AttackDuration / 20.0f);
+
+            // 任意态 → 击退（trigger，死亡时不触发）；播完 → idle
+            t = Bindings.JanimatorAddAnyTransition(_anim, "knocked");
+            Bindings.JanimatorTransitionAddCond(_anim, t, "knocked", CondTrigger, 0f);
+            Bindings.JanimatorTransitionAddCond(_anim, t, "alive", CondIfTrue, 0f);
+            t = Bindings.JanimatorAddTransition(_anim, "knocked", "idle");
+            Bindings.JanimatorTransitionSetExitTime(_anim, t, GameConfig.KnockbackTicks / 20.0f);
+
+            // 静止 ↔ 步行（按 speed 参数）
+            t = Bindings.JanimatorAddTransition(_anim, "idle", "walk");
+            Bindings.JanimatorTransitionAddCond(_anim, t, "speed", CondGreater, 0f);
+            t = Bindings.JanimatorAddTransition(_anim, "walk", "idle");
+            Bindings.JanimatorTransitionAddCond(_anim, t, "speed", CondEquals, 0f);
+        }
+
+        /// <summary>
+        /// 把一整条横向精灵表展开成若干 clip 注册给 joy。素材缺失时该状态无 clip，
+        /// 由 CharacterDef.AnimPath 统一降级到 idle；连 idle 都没有则该状态画不出来。
+        /// 这里临时建一张 Image 只读尺寸，纹理本身由 Janimator 按路径自行缓存。
+        /// </summary>
+        private int AddClips(string state, string animName)
+        {
+            string path = _def.AnimPath(animName);
+            if (string.IsNullOrEmpty(path)) return 0;
+
+            Image img = null;
+            int frames = 0;
+            try
+            {
+                img = Bindings.ImageCreate(_app.R2d, path);
+                float w = Bindings.JoyR2dGetImageSizeW(img);
+                float h = Bindings.JoyR2dGetImageSizeH(img);
+                if (h <= 0f) return 0;
+
+                frames = (int)(w / h);
+                if (frames <= 0) return 0;
+                if (frames > MaxClips) frames = MaxClips;
+
+                for (int i = 0; i < frames; i++)
+                    Bindings.JanimatorStateAddClip(_anim, state, path, 1.0f / SpriteFps,
+                                                   (float)i * h, 0f, h, h);
+                if (state == "idle") _frameH = h;
+                return frames;
+            }
+            catch (InvalidOperationException)
+            {
+                return 0;
+            }
+            finally
+            {
+                if (img != null) Bindings.ImageDestroy(img);
+            }
+        }
+
+        /// <summary>
+        /// 推进动画。speed/dir/attack/knocked 与模板 player_render_pass 的传参一致：
+        /// 只有"移动中"才进 walk；向上/下移动保持上一次的左右朝向，避免抖动。
+        /// </summary>
+        public void Update(float dt, bool moving, int dir, bool attackTrigger, bool knockedTrigger, bool dead)
+        {
+            bool alive = !dead;
+            Bindings.JanimatorSetFloat(_anim, "speed", alive && moving ? 1f : 0f);
+            Bindings.JanimatorSetBool(_anim, "alive", alive);
+            Bindings.JanimatorSetBool(_anim, "dead", dead);
+            if (alive && attackTrigger) Bindings.JanimatorSetTrigger(_anim, "attack");
+            if (alive && knockedTrigger) Bindings.JanimatorSetTrigger(_anim, "knocked");
+
+            // 复活时 joy 没有 set_state，用 set_default_state 强制切回 idle（内部会 enter_state）
+            if (alive && Bindings.JanimatorCurrentState(_anim) == "death")
+                Bindings.JanimatorSetDefaultState(_anim, "idle");
+
+            // 图集只有朝左的一套，向右走时需要水平翻转；上/下沿用上一次朝向
+            if (dir == 2) _flipH = true;        // 右
+            else if (dir == 1) _flipH = false;  // 左
+            Bindings.JanimatorSetFlipH(_anim, _flipH);
+
+            Bindings.JanimatorUpdate(_anim, dt);
+        }
+
+        /// <summary>
+        /// 以 (cx, cy) 为中心画当前帧。帧高 = 一格（模板：1 米）；翻转交给 Janimator
+        /// 的 flip_h，DrawEx 只负责缩放与原点。素材缺失时什么都不画。
+        /// </summary>
+        public void Draw(float cx, float cy, float cell)
+        {
+            if (!Available) return;
+            float scale = RoleScale(cell);
+            Bindings.JanimatorDrawEx(_anim, cx, cy, scale, scale,
+                                     _frameH * 0.5f, _frameH * 0.5f);
+        }
+    }
+}

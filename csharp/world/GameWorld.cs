@@ -5,7 +5,7 @@ using System.IO;
 using Joy.Api;
 using JoyGame.Runtime;
 
-namespace JoyGame.Systems
+namespace JoyGame.World
 {
     /// <summary>
     /// 模板 systems/map_def.h + spawn_def.h 的 C# 移植：

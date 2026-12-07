@@ -30,12 +30,10 @@
     <Compile Include="config\**\*.cs" />
     <!-- 网络底层：msgpack / 协议 / 传输封装 / 状态指纹（不依赖玩法场景） -->
     <Compile Include="net\**\*.cs" />
-    <!-- 选关页只读地图网格，纳入 GameWorld 数据加载器 -->
-    <Compile Include="systems\GameWorld.cs" />
-    <!-- 玩家序列帧动画：纯渲染状态机 + 角色动画定义（不依赖 ECS/网络） -->
-    <Compile Include="components\SpriteAnim.cs" />
-    <Compile Include="systems\PlayerAnimator.cs" />
-    <Compile Include="systems\HeldWeaponRenderer.cs" />
+    <!-- 关卡数据：tilemap → 格网/出生点（纯逻辑，不依赖 ECS/渲染） -->
+    <Compile Include="world\**\*.cs" />
+    <!-- 纯渲染辅助：玩家动画（状态机走 joy Janimator）/ 手持武器 -->
+    <Compile Include="render\**\*.cs" />
     <!-- OOP 战斗骨架：Actor/Player/Enemy/Bullet/BattleWorld/EnemySpawner/PathFinder -->
     <Compile Include="game\**\*.cs" />
     <Compile Include="scenes\**\*.cs" />

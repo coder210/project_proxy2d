@@ -5,7 +5,8 @@ using JoyGame.Config;
 using JoyGame.Game;
 using JoyGame.Net;
 using JoyGame.Runtime;
-using JoyGame.Systems;
+using JoyGame.Render;
+using JoyGame.World;
 
 namespace JoyGame.Scenes
 {
@@ -197,7 +198,9 @@ namespace JoyGame.Scenes
 
         private PlayerVisual EnsureVisual(Player p)
         {
-            if (_visuals.TryGetValue(p.Id, out PlayerVisual visual)) return visual;
+            // 键必须用 Conv：RemoveStaleVisuals 走 BattleWorld.FindPlayer(conv)，
+            // 而 Player.Id 是 entity id（单机里是 11），按 Id 存会每帧被误判为离场并重建。
+            if (_visuals.TryGetValue(p.Conv, out PlayerVisual visual)) return visual;
 
             CharacterDef def = CharacterCatalog.Get(p.CharId);
             visual = new PlayerVisual
@@ -205,7 +208,7 @@ namespace JoyGame.Scenes
                 Anim = new PlayerAnimator(_app, def),
                 Weapon = new HeldWeaponRenderer(_app, def),
             };
-            _visuals[p.Id] = visual;
+            _visuals[p.Conv] = visual;
             return visual;
         }
 

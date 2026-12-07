@@ -6,7 +6,7 @@ using JoyGame.Game;
 using JoyGame.Net;
 using JoyGame.Runtime;
 
-namespace JoyGame.Systems
+namespace JoyGame.Render
 {
     /// <summary>
     /// 模板 passes/draw_player_pass.h 的 draw_held_weapon() 移植：

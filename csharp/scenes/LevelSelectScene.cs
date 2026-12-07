@@ -5,7 +5,7 @@ using System.Text;
 using Joy.Api;
 using JoyGame.Config;
 using JoyGame.Runtime;
-using JoyGame.Systems;
+using JoyGame.World;
 
 namespace JoyGame.Scenes
 {
