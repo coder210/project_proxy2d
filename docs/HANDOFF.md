@@ -107,7 +107,7 @@ UI 层：`csharp/layers/MenuLayer.cs`、`PauseMenuLayer.cs`、`GameplayControlsL
 - `Lcg`、`Xorshift32`、`SettingsStore`（`ServerIp` 默认 `192.168.2.28`、`ServerPort` 默认 `30000`）。
 - `LanDiscovery`（`csharp/runtime/LanDiscovery.cs`）：UDP 30001 广播，`StartBeacon/SetBeaconPlayers/StopBeacon/Update`，协议与模板 `lan_discovery.h` 一致。
 
-图片绘制可用：`Bindings.ImageCreate` + `Bindings.ImageDrawRect` / `JoyR2dImageDrawExScalar`（全标量版，绕开 `jrect_t*` 未开放的问题）。中文文本用 `Bindings.JtextPrintx` 时 **len 必须是 UTF-8 字节数**（`Encoding.UTF8.GetByteCount`），传 `string.Length` 会截断中文。
+图片绘制可用：`Joy.R2d.Image.Create` + `Joy.R2d.Image.DrawRect` / `JoyR2dImageDrawExScalar`（全标量版，绕开 `jrect_t*` 未开放的问题）。中文文本用 `Joy.R2d.Text.Printx` 时 **len 必须是 UTF-8 字节数**（`Encoding.UTF8.GetByteCount`），传 `string.Length` 会截断中文。
 
 ### 2.3 网络底层（已完成，已编译）
 
@@ -115,7 +115,7 @@ UI 层：`csharp/layers/MenuLayer.cs`、`PauseMenuLayer.cs`、`GameplayControlsL
 
 | 文件 | 内容 |
 | --- | --- |
-| `MsgPack.cs` | msgpack 编解码层：`MsgPackWriter`/`MsgPack.Parse` 走 IDL 生成的 `Joy.Api.Bindings.JoyCodecMsgpack*`（33 条 codec API 已开放），二进制输入用 `byteArrayIn` 标注，输出经标量 byte accessor 拷贝；`int` 字段用 `pack_int`，`long` 字段用 `pack_int64`；解析失败返回 null |
+| `MsgPack.cs` | msgpack 编解码层：`MsgPackWriter`/`MsgPack.Parse` 走 IDL 生成的 `Joy.Codec.Msgpack.*`（33 条 codec API 已开放），二进制输入用 `byteArrayIn` 标注，输出经标量 byte accessor 拷贝；`int` 字段用 `pack_int`，`long` 字段用 `pack_int64`；解析失败返回 null |
 | `Protocol.cs` | `protocol.h` 逐条移植：常量、`Entity/PlayerJoin/PlayerLeave/PlayerInput`、`PackC2S/PackWorld/PackS2CLoading/PackS2CCommand`、`UnpackC2S/UnpackWorld/UnpackLoading/UnpackCommand`、`HasDir/InputToDir/AimYawQuantize` |
 | `NetPeer.cs` | `NetServer/NetClient`（`Update/Poll/Send/Broadcast/Offline/Dispose`）、`NetFactory.CreateServer/CreateClient`、`NetEvent/NetEventType/NetServerType/NetClientType` |
 | `StateChecksum.cs` | `ChecksumEntry`、`ChecksumRecord`、`Compute`、`EntriesString`、`ServerInputFingerprint`、`ClientInputFingerprint` |
@@ -125,7 +125,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 
 自检：`csharp/smoke/NetSmokeCheck.cs`，覆盖 msgpack 往返、C++ 原生向量与 C# 协议字节一致性、协议三类消息往返、指纹已知向量、真实 WebSocket 回环。
 
-**销毁语义坑（重要）**：joy 的 `create` 系句柄由 `joy_obj_register(..., dtor)` 注册，GC 终结时会自动析构。`NetServer/NetClient.Dispose()` 与 `MsgPackWriter.Dispose()` / `MsgPack.Parse()` 里先 `Bindings.*Destroy` 再 `GC.SuppressFinalize(handle)`，避免 double free。改这块时务必保留这个顺序，并用 `--net-smoke` 验证（自检里会强制 GC）。
+**销毁语义坑（重要）**：joy 的 `create` 系句柄由 `joy_obj_register(..., dtor)` 注册，GC 终结时会自动析构。`NetServer/NetClient.Dispose()` 与 `MsgPackWriter.Dispose()` / `MsgPack.Parse()` 里先调对应的 `Joy.Net.*` / `Joy.Codec.Msgpack.*` 的 `Destroy`，再 `GC.SuppressFinalize(handle)`，避免 double free。改这块时务必保留这个顺序，并用 `--net-smoke` 验证（自检里会强制 GC）。
 
 ### 2.4 玩法数据
 
@@ -270,7 +270,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 ## 6. 约定与坑
 
 1. **临时调试入口**：过去调试新场景时会临时在 `GameHost.Start()` 里按环境变量直接 `Scenes.Push(new XxxScene(this))`，验证完**必须撤除**。
-2. **中文字宽**：`JtextPrintx` 的 `len` 是 UTF-8 字节数；居中用 `Bindings.JoyR2dTextMeasureW` 或 `Painter.TextWidth`，不要用字符数估算（模板有 `jtext_measurex`）。
+2. **中文字宽**：`Joy.R2d.Text.Printx` 的 `len` 是 UTF-8 字节数；居中用 `Joy.R2d.Jr2d.TextMeasureW` 或 `Painter.TextWidth`，不要用字符数估算（模板有 `jtext_measurex`）。
 3. **图片**：用 `ImageDrawRect` / `JoyR2dImageDrawExScalar`（全标量），不要用 `jrect_t*` 版本。
 4. **场景切换**：场景内用 `App.Scenes.RequestTransition(...)`（延迟到本帧事件结束），不要在 `Render` 里直接 `Change`。
 5. **两仓检查**：提交前分别执行 `git diff --check`（主仓与 `third_party/joy`）。joy 的改动要先在子模块提交，再更新主仓 gitlink。

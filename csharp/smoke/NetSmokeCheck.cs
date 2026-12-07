@@ -13,7 +13,7 @@ namespace JoyGame.Smoke
     ///   2) 协议 C2S / S2C loading / command 的打包解包往返；
     ///   3) 状态指纹与模板公式逐字节一致；
     ///   4) 真实 WebSocket 回环：客户端连服务端、收 CONNECTED、互发消息；
-    ///   5) joy sys UDP 回环：bind / sendto / Bindings.SysRecvfrom（局域网发现用的同一套 API）。
+    ///   5) joy sys UDP 回环：bind / sendto / Joy.Sys.Socket.Recvfrom（局域网发现用的同一套 API）。
     /// </summary>
     internal static class NetSmokeCheck
     {
@@ -340,29 +340,29 @@ namespace JoyGame.Smoke
                 int port = 0;
                 for (int p = 32140; p <= 32144 && port == 0; p++)
                 {
-                    listen = Joy.Api.Bindings.SysUdp();
+                    listen = Joy.Sys.Socket.Udp();
                     if (listen < 0) { detail = "udp socket failed"; return false; }
-                    Joy.Api.Bindings.SysSetSockReuseaddr(listen);
-                    if (Joy.Api.Bindings.SysBind(listen, "127.0.0.1", p)) port = p;
-                    else { Joy.Api.Bindings.SysClosesocket(listen); listen = -1; }
+                    Joy.Sys.Socket.SetSockReuseaddr(listen);
+                    if (Joy.Sys.Socket.Bind(listen, "127.0.0.1", p)) port = p;
+                    else { Joy.Sys.Socket.Closesocket(listen); listen = -1; }
                 }
                 if (port == 0) { detail = "bind failed"; return false; }
 
                 // 与模板一致：1ms 收超时，保证 recvfrom 不会阻塞主线程。
-                Joy.Api.Bindings.SysSetSockRcvtimeo(listen, 1);
-                Joy.Api.Bindings.SysSetSockAccpettimeo(listen, 1);
+                Joy.Sys.Socket.SetSockRcvtimeo(listen, 1);
+                Joy.Sys.Socket.SetSockAccpettimeo(listen, 1);
 
-                tx = Joy.Api.Bindings.SysUdp();
+                tx = Joy.Sys.Socket.Udp();
                 if (tx < 0) { detail = "udp tx socket failed"; return false; }
 
                 int len = System.Text.Encoding.UTF8.GetByteCount(text);
-                int sent = Joy.Api.Bindings.SysSendto(tx, text, len, "127.0.0.1", port);
+                int sent = Joy.Sys.Socket.Sendto(tx, text, len, "127.0.0.1", port);
                 if (sent != len) { detail = "sendto=" + sent; return false; }
 
-                long deadline = (long)Joy.Api.Bindings.GetTicks() + 500;
-                while ((long)Joy.Api.Bindings.GetTicks() <= deadline)
+                long deadline = (long)Joy.Core.App.GetTicks() + 500;
+                while ((long)Joy.Core.App.GetTicks() <= deadline)
                 {
-                    var recv = Joy.Api.Bindings.SysRecvfrom(listen, 1024, 128);
+                    var recv = Joy.Sys.Socket.Recvfrom(listen, 1024, 128);
                     int n = recv.Ret;
                     if (n <= 0) continue;
                     string got = System.Text.Encoding.UTF8.GetString(recv.Buf, 0, n);
@@ -375,8 +375,8 @@ namespace JoyGame.Smoke
             }
             finally
             {
-                if (tx >= 0) Joy.Api.Bindings.SysClosesocket(tx);
-                if (listen >= 0) Joy.Api.Bindings.SysClosesocket(listen);
+                if (tx >= 0) Joy.Sys.Socket.Closesocket(tx);
+                if (listen >= 0) Joy.Sys.Socket.Closesocket(listen);
             }
         }
     }

@@ -1,9 +1,9 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using JoyGame.Runtime;
 using JoyGame.Smoke;
 using JoyGame.Scenes;
+using Env = Joy.Core.Env;
 
 namespace JoyGame
 {
@@ -57,11 +57,11 @@ namespace JoyGame
         {
             // 网络环境（WinSock）与模板 game.cpp 一致，在 SDL 初始化之前启动；
             // 之后所有 joy_sys_* socket（含局域网房间发现）都依赖它。
-            Joy.Api.Bindings.SysInitNetenv();
+            Joy.Sys.Socket.InitNetenv();
 
-            // SDL 子系统必须显式初始化：窗口由托管侧经 Joy.Api.Bindings 创建。
+            // SDL 子系统必须显式初始化：窗口由托管侧经 Joy.<域>.<类>.<方法> 创建。
             // SDL_Init 是引用计数的，Android 原生侧若已初始化过也可安全重复调用。
-            if (!Joy.Api.Bindings.InitEnv())
+            if (!Joy.Core.Env.Init())
             {
                 Joy.Host.log("[host] SDL init failed, SDL_VIDEODRIVER=" +
                              (Environment.GetEnvironmentVariable("SDL_VIDEODRIVER") ?? "<unset>"));
@@ -97,7 +97,7 @@ namespace JoyGame
                 _app.Scenes.Reset();
                 _app.Audio.Shutdown();
             }
-            Joy.Api.Bindings.SysReleaseNetenv();
+            Joy.Sys.Socket.ReleaseNetenv();
         }
     }
 }

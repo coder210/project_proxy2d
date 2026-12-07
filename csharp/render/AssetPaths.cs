@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace JoyGame.Runtime
+namespace JoyGame.Render
 {
     /// <summary>
     /// 数据文件根目录：桌面 CWD 就是仓库根，直接返回相对路径；

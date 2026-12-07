@@ -2,8 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using Joy.Api;
-using JoyGame.Runtime;
+using JoyGame.Numerics;
+using JoyGame.Render;
+using Jtilemap = Joy.Scene.Jtilemap;
+using JtilemapObjectLayer = Joy.Scene.JtilemapObjectLayer;
+using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.World
 {
@@ -55,7 +58,7 @@ namespace JoyGame.World
             {
                 try
                 {
-                    tm = Bindings.JtilemapLoadFileJson(path);
+                    tm = Joy.Scene.Jtilemap.LoadFileJson(path);
                 }
                 catch (InvalidOperationException)
                 {
@@ -73,10 +76,10 @@ namespace JoyGame.World
                 return w;
             }
 
-            w.Width = Bindings.JtilemapGetWidth(tm);
-            w.Height = Bindings.JtilemapGetHeight(tm);
-            int tileW = Bindings.JtilemapGetTilewidth(tm);
-            int tileH = Bindings.JtilemapGetTileheight(tm);
+            w.Width = Joy.Scene.Jtilemap.GetWidth(tm);
+            w.Height = Joy.Scene.Jtilemap.GetHeight(tm);
+            int tileW = Joy.Scene.Jtilemap.GetTilewidth(tm);
+            int tileH = Joy.Scene.Jtilemap.GetTileheight(tm);
             int total = w.Width * w.Height;
             for (int i = 0; i < total && i < MaxCells; i++) w.Grid[i] = '.';
 
@@ -101,7 +104,7 @@ namespace JoyGame.World
             {
                 try
                 {
-                    return Bindings.JtilemapFindObjectLayer(tm, name);
+                    return Joy.Scene.Jtilemap.FindObjectLayer(tm, name);
                 }
                 catch (InvalidOperationException)
                 {
@@ -113,10 +116,10 @@ namespace JoyGame.World
         private void Rasterize(JtilemapObjectLayer layer, int tileW, int tileH)
         {
             if (layer == null || tileW <= 0 || tileH <= 0) return;
-            int count = Bindings.JoySceneTilemapObjectLayerGetCount(layer);
+            int count = Joy.Scene.Scene.JoySceneTilemapObjectLayerGetCount(layer);
             for (int i = 0; i < count; i++)
             {
-                var o = Bindings.JoySceneTilemapObjectLayerGet(layer, i);
+                var o = Joy.Scene.Scene.JoySceneTilemapObjectLayerGet(layer, i);
                 if (!o.Found) continue;
                 int c0 = (int)Math.Floor(o.X / tileW);
                 int r0 = (int)Math.Floor(o.Y / tileH);
@@ -135,10 +138,10 @@ namespace JoyGame.World
         private void ParseSpawns(JtilemapObjectLayer layer, int tileW, int tileH, bool enemy)
         {
             if (layer == null || tileW <= 0 || tileH <= 0) return;
-            int count = Bindings.JoySceneTilemapObjectLayerGetCount(layer);
+            int count = Joy.Scene.Scene.JoySceneTilemapObjectLayerGetCount(layer);
             for (int i = 0; i < count; i++)
             {
-                var o = Bindings.JoySceneTilemapObjectLayerGet(layer, i);
+                var o = Joy.Scene.Scene.JoySceneTilemapObjectLayerGet(layer, i);
                 if (!o.Found) continue;
                 float cx = o.X;
                 float cy = o.Y;

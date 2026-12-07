@@ -1,11 +1,11 @@
 using System;
-using Joy.Api;
 using JoyGame.Config;
 using JoyGame.Game;
 using JoyGame.Layers;
 using JoyGame.Net;
-using JoyGame.Runtime;
 using JoyGame.World;
+using JoyGame.Input;
+using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.Scenes
 {

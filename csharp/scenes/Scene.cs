@@ -1,4 +1,6 @@
-using JoyGame.Runtime;
+
+using JoyGame.Input;
+using SceneManager = Joy.Scene.SceneManager;
 
 namespace JoyGame.Scenes
 {

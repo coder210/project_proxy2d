@@ -25,8 +25,11 @@
     <ProjectReference Include="$(JoyCSharpDir)/Joy.Bindings.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- 最小程序：运行时骨架 + 模板式场景类（当前只有 SplashScene） -->
-    <Compile Include="runtime\**\*.cs" />
+    <!-- 应用入口 JoyEntry 位于 csharp 根目录 -->
+    <Compile Include="*.cs" />
+    <Compile Include="input\**\*.cs" />
+    <Compile Include="audio\**\*.cs" />
+    <Compile Include="numerics\**\*.cs" />
     <Compile Include="config\**\*.cs" />
     <!-- 网络底层：msgpack / 协议 / 传输封装 / 状态指纹（不依赖玩法场景） -->
     <Compile Include="net\**\*.cs" />

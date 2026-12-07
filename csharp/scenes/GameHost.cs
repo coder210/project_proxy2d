@@ -1,8 +1,14 @@
 using System;
-using Joy.Api;
 using JoyGame.Scenes;
+using JoyGame.Audio;
+using JoyGame.Config;
+using JoyGame.Input;
+using JoyGame.Render;
+using Jwindow = Joy.Core.Jwindow;
+using Jr2d = Joy.R2d.Jr2d;
+using SceneManager = Joy.Scene.SceneManager;
 
-namespace JoyGame.Runtime
+namespace JoyGame.Scenes
 {
     /// <summary>
     /// 最小宿主：只持有窗口/渲染句柄、资源、输入与 SceneManager。
@@ -59,10 +65,10 @@ namespace JoyGame.Runtime
             ApplyLaunchOverrides();
             // 模板 SDL_AppInit：设置读完后预热 UI 音效（提前开设备、解码，避免首声延迟）
             Audio.Initialize(Settings);
-            Window = Bindings.CreateWindow("project_proxy2d", width, height);
-            R2d = Bindings.R2dCreate(Window);
+            Window = Joy.Core.Window.Create("project_proxy2d", width, height);
+            R2d = Joy.R2d.Jr2d.Create(Window);
             // 模板 main.cpp:143：全局开启 BLEND，否则半透明阴影/HUD 会被画成不透明黑块
-            Bindings.R2dSetBlendMode(R2d, 1);   // JR2D_BLEND_BLEND
+            Joy.R2d.Jr2d.SetBlendMode(R2d, 1);   // JR2D_BLEND_BLEND
             // 全屏不再持久化，启动时始终按窗口化模式创建
             ApplyAdaptivePresentation();
         }
@@ -101,8 +107,8 @@ namespace JoyGame.Runtime
         /// </summary>
         private void ApplyAdaptivePresentation()
         {
-            int outW = Bindings.JoyR2dGetSizeW(R2d);
-            int outH = Bindings.JoyR2dGetSizeH(R2d);
+            int outW = Joy.R2d.Jr2d.GetSizeW(R2d);
+            int outH = Joy.R2d.Jr2d.GetSizeH(R2d);
             if (outW <= 0 || outH <= 0) return;   // 窗口最小化/尚未就绪
 
             // 取偶数宽度，避免 0.5 像素造成的采样抖动
@@ -112,7 +118,7 @@ namespace JoyGame.Runtime
             if (logicalW == Width) return;
 
             Width = logicalW;
-            Bindings.R2dSetLogicalPresentationMode(R2d, Width, Height, 2);   // 2 = LETTERBOX
+            Joy.R2d.Jr2d.SetLogicalPresentationMode(R2d, Width, Height, 2);   // 2 = LETTERBOX
         }
 
         /// <summary>模板 reset_context_for_mode 中的 ctx->mode = mode（本最小宿主暂无网络/ECS 可清）。</summary>
@@ -234,10 +240,10 @@ namespace JoyGame.Runtime
             Scenes.ProcessPending();
 
             // 模板 main.cpp 的清屏色是纯白，和纸片风 UI 统一。
-            Bindings.R2dSetColorf(R2d, 1f, 1f, 1f, 1f);
-            Bindings.R2dBegin(R2d);
+            Joy.R2d.Jr2d.SetColorf(R2d, 1f, 1f, 1f, 1f);
+            Joy.R2d.Jr2d.Begin(R2d);
             Scenes.Render();
-            Bindings.R2dEnd(R2d);
+            Joy.R2d.Jr2d.End(R2d);
         }
     }
 }

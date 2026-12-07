@@ -1,7 +1,10 @@
 using System;
-using Joy.Api;
 using JoyGame.Config;
-using JoyGame.Runtime;
+using JoyGame.Scenes;
+using Image = Joy.R2d.Image;
+using Jr2d = Joy.R2d.Jr2d;
+using Janimator = Joy.Scene.Janimator;
+using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.Render
 {
@@ -45,7 +48,7 @@ namespace JoyGame.Render
         {
             _app = app;
             _def = def;
-            _anim = Bindings.JanimatorCreate(app.R2d);
+            _anim = Joy.Scene.Animator.Create(app.R2d);
             Build();
         }
 
@@ -53,7 +56,7 @@ namespace JoyGame.Render
         private void Build()
         {
             foreach (string name in new[] { "idle", "walk", "attack", "hit", "death", "knocked" })
-                Bindings.JanimatorAddState(_anim, name);
+                Joy.Scene.Animator.AddState(_anim, name);
 
             int idleFrames = AddClips("idle", "idle");
             AddClips("walk", "walk");
@@ -63,34 +66,34 @@ namespace JoyGame.Render
             AddClips("knocked", "knocked");
 
             Available = idleFrames > 0;
-            Bindings.JanimatorSetDefaultState(_anim, "idle");
+            Joy.Scene.Animator.SetDefaultState(_anim, "idle");
 
             // hit / knocked 与模板一样是"已定义但暂无触发源"的休眠状态：
             // 本场景还没有受击/击退结算点去置 trigger，日后接上即可播放。
 
             // 任意态 → 死亡（bool dead）：放第一条，优先于攻击/击退；死亡态无出向过渡。
-            int t = Bindings.JanimatorAddAnyTransition(_anim, "death");
-            Bindings.JanimatorTransitionAddCond(_anim, t, "dead", CondIfTrue, 0f);
+            int t = Joy.Scene.Animator.AddAnyTransition(_anim, "death");
+            Joy.Scene.Animator.TransitionAddCond(_anim, t, "dead", CondIfTrue, 0f);
 
             // 任意态 → 攻击（trigger），但死亡时不触发；攻击播完 → idle
-            t = Bindings.JanimatorAddAnyTransition(_anim, "attack");
-            Bindings.JanimatorTransitionAddCond(_anim, t, "attack", CondTrigger, 0f);
-            Bindings.JanimatorTransitionAddCond(_anim, t, "alive", CondIfTrue, 0f);
-            t = Bindings.JanimatorAddTransition(_anim, "attack", "idle");
-            Bindings.JanimatorTransitionSetExitTime(_anim, t, GameConfig.AttackDuration / 20.0f);
+            t = Joy.Scene.Animator.AddAnyTransition(_anim, "attack");
+            Joy.Scene.Animator.TransitionAddCond(_anim, t, "attack", CondTrigger, 0f);
+            Joy.Scene.Animator.TransitionAddCond(_anim, t, "alive", CondIfTrue, 0f);
+            t = Joy.Scene.Animator.AddTransition(_anim, "attack", "idle");
+            Joy.Scene.Animator.TransitionSetExitTime(_anim, t, GameConfig.AttackDuration / 20.0f);
 
             // 任意态 → 击退（trigger，死亡时不触发）；播完 → idle
-            t = Bindings.JanimatorAddAnyTransition(_anim, "knocked");
-            Bindings.JanimatorTransitionAddCond(_anim, t, "knocked", CondTrigger, 0f);
-            Bindings.JanimatorTransitionAddCond(_anim, t, "alive", CondIfTrue, 0f);
-            t = Bindings.JanimatorAddTransition(_anim, "knocked", "idle");
-            Bindings.JanimatorTransitionSetExitTime(_anim, t, GameConfig.KnockbackTicks / 20.0f);
+            t = Joy.Scene.Animator.AddAnyTransition(_anim, "knocked");
+            Joy.Scene.Animator.TransitionAddCond(_anim, t, "knocked", CondTrigger, 0f);
+            Joy.Scene.Animator.TransitionAddCond(_anim, t, "alive", CondIfTrue, 0f);
+            t = Joy.Scene.Animator.AddTransition(_anim, "knocked", "idle");
+            Joy.Scene.Animator.TransitionSetExitTime(_anim, t, GameConfig.KnockbackTicks / 20.0f);
 
             // 静止 ↔ 步行（按 speed 参数）
-            t = Bindings.JanimatorAddTransition(_anim, "idle", "walk");
-            Bindings.JanimatorTransitionAddCond(_anim, t, "speed", CondGreater, 0f);
-            t = Bindings.JanimatorAddTransition(_anim, "walk", "idle");
-            Bindings.JanimatorTransitionAddCond(_anim, t, "speed", CondEquals, 0f);
+            t = Joy.Scene.Animator.AddTransition(_anim, "idle", "walk");
+            Joy.Scene.Animator.TransitionAddCond(_anim, t, "speed", CondGreater, 0f);
+            t = Joy.Scene.Animator.AddTransition(_anim, "walk", "idle");
+            Joy.Scene.Animator.TransitionAddCond(_anim, t, "speed", CondEquals, 0f);
         }
 
         /// <summary>
@@ -107,9 +110,9 @@ namespace JoyGame.Render
             int frames = 0;
             try
             {
-                img = Bindings.ImageCreate(_app.R2d, path);
-                float w = Bindings.JoyR2dGetImageSizeW(img);
-                float h = Bindings.JoyR2dGetImageSizeH(img);
+                img = Joy.R2d.Image.Create(_app.R2d, path);
+                float w = Joy.R2d.Jr2d.GetImageSizeW(img);
+                float h = Joy.R2d.Jr2d.GetImageSizeH(img);
                 if (h <= 0f) return 0;
 
                 frames = (int)(w / h);
@@ -117,7 +120,7 @@ namespace JoyGame.Render
                 if (frames > MaxClips) frames = MaxClips;
 
                 for (int i = 0; i < frames; i++)
-                    Bindings.JanimatorStateAddClip(_anim, state, path, 1.0f / SpriteFps,
+                    Joy.Scene.Animator.StateAddClip(_anim, state, path, 1.0f / SpriteFps,
                                                    (float)i * h, 0f, h, h);
                 if (state == "idle") _frameH = h;
                 return frames;
@@ -128,7 +131,7 @@ namespace JoyGame.Render
             }
             finally
             {
-                if (img != null) Bindings.ImageDestroy(img);
+                if (img != null) Joy.R2d.Image.Destroy(img);
             }
         }
 
@@ -139,22 +142,22 @@ namespace JoyGame.Render
         public void Update(float dt, bool moving, int dir, bool attackTrigger, bool knockedTrigger, bool dead)
         {
             bool alive = !dead;
-            Bindings.JanimatorSetFloat(_anim, "speed", alive && moving ? 1f : 0f);
-            Bindings.JanimatorSetBool(_anim, "alive", alive);
-            Bindings.JanimatorSetBool(_anim, "dead", dead);
-            if (alive && attackTrigger) Bindings.JanimatorSetTrigger(_anim, "attack");
-            if (alive && knockedTrigger) Bindings.JanimatorSetTrigger(_anim, "knocked");
+            Joy.Scene.Animator.SetFloat(_anim, "speed", alive && moving ? 1f : 0f);
+            Joy.Scene.Animator.SetBool(_anim, "alive", alive);
+            Joy.Scene.Animator.SetBool(_anim, "dead", dead);
+            if (alive && attackTrigger) Joy.Scene.Animator.SetTrigger(_anim, "attack");
+            if (alive && knockedTrigger) Joy.Scene.Animator.SetTrigger(_anim, "knocked");
 
             // 复活时 joy 没有 set_state，用 set_default_state 强制切回 idle（内部会 enter_state）
-            if (alive && Bindings.JanimatorCurrentState(_anim) == "death")
-                Bindings.JanimatorSetDefaultState(_anim, "idle");
+            if (alive && Joy.Scene.Animator.CurrentState(_anim) == "death")
+                Joy.Scene.Animator.SetDefaultState(_anim, "idle");
 
             // 图集只有朝左的一套，向右走时需要水平翻转；上/下沿用上一次朝向
             if (dir == 2) _flipH = true;        // 右
             else if (dir == 1) _flipH = false;  // 左
-            Bindings.JanimatorSetFlipH(_anim, _flipH);
+            Joy.Scene.Animator.SetFlipH(_anim, _flipH);
 
-            Bindings.JanimatorUpdate(_anim, dt);
+            Joy.Scene.Animator.Update(_anim, dt);
         }
 
         /// <summary>
@@ -165,7 +168,7 @@ namespace JoyGame.Render
         {
             if (!Available) return;
             float scale = RoleScale(cell);
-            Bindings.JanimatorDrawEx(_anim, cx, cy, scale, scale,
+            Joy.Scene.Animator.DrawEx(_anim, cx, cy, scale, scale,
                                      _frameH * 0.5f, _frameH * 0.5f);
         }
     }

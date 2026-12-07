@@ -2,9 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
-using Joy.Api;
 using JoyGame.Config;
-using JoyGame.Runtime;
+using JoyGame.Audio;
+using JoyGame.Input;
+using JoyGame.Render;
+using Button = Joy.R2d.Button;
+using Font = Joy.R2d.Font;
+using Image = Joy.R2d.Image;
+using Inputbox = Joy.R2d.Inputbox;
+using Jr2d = Joy.R2d.Jr2d;
+using Scrollview = Joy.R2d.Scrollview;
+using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.Scenes
 {
@@ -78,11 +86,11 @@ namespace JoyGame.Scenes
             float lw = App.Width;
             float lh = App.Height;
 
-            _cardView = Bindings.ScrollviewCreate(App.R2d, 0f, 0f, 1f, 1f);
+            _cardView = Joy.R2d.Scrollview.Create(App.R2d, 0f, 0f, 1f, 1f);
             if (_cardView != null)
             {
-                Bindings.ScrollviewSetViewPx(_cardView, ListX * s + App.UiOffsetX, ListY * s, ListW * s, ListH * s);
-                Bindings.ScrollviewSetContent(_cardView, ListW * s,
+                Joy.R2d.Scrollview.SetViewPx(_cardView, ListX * s + App.UiOffsetX, ListY * s, ListW * s, ListH * s);
+                Joy.R2d.Scrollview.SetContent(_cardView, ListW * s,
                     (ListY + n * RowSpacing + 8f) * s);
             }
 
@@ -90,7 +98,7 @@ namespace JoyGame.Scenes
             {
                 float cxPx = (ListX + ListW * 0.5f) * s + App.UiOffsetX;
                 float cyPx = (ListY + i * RowSpacing + RowH * 0.5f) * s;
-                _cards[i] = Bindings.ButtonCreate(App.R2d, cxPx / lw, cyPx / lh,
+                _cards[i] = Joy.R2d.Button.Create(App.R2d, cxPx / lw, cyPx / lh,
                     (ListW * s) / lw, (RowH * s) / lh);
                 ApplyPaperButton(_cards[i]);
                 _cardX[i] = ListX * s + App.UiOffsetX;
@@ -103,44 +111,44 @@ namespace JoyGame.Scenes
 
             // 模板：昵称输入框锚定右边缘，x=LW-150、126x24、y=8。
             float ixPx = lw - 150f * s;
-            _nickname = Bindings.InputboxCreate(App.R2d, ixPx / lw, (8f * s) / lh,
+            _nickname = Joy.R2d.Inputbox.Create(App.R2d, ixPx / lw, (8f * s) / lh,
                 (126f * s) / lw, (24f * s) / lh, font24);
-            Bindings.InputboxSetText(_nickname, App.SelectedNickname);
+            Joy.R2d.Inputbox.SetText(_nickname, App.SelectedNickname);
 
             // 模板 character_select_scene.cpp：右下「开始游戏」中心 LW-82、116x32。
             float cx = lw - 82f * s;
-            _confirm = Bindings.ButtonCreate(App.R2d, cx / lw, (286f * s) / lh,
+            _confirm = Joy.R2d.Button.Create(App.R2d, cx / lw, (286f * s) / lh,
                 (116f * s) / lw, (32f * s) / lh);
             ApplyPaperButton(_confirm);
-            Bindings.ButtonSetTextOffset(_confirm, 0, 3f * s);
-            Bindings.ButtonSetTextx(_confirm, font24, "开始游戏", 0, 0, 0, 255);
+            Joy.R2d.Button.SetTextOffset(_confirm, 0, 3f * s);
+            Joy.R2d.Button.SetTextx(_confirm, font24, "开始游戏", 0, 0, 0, 255);
 
             // 模板：左下「返回」中心 230、96x32。
             cx = 230f * s + App.UiOffsetX;
-            _back = Bindings.ButtonCreate(App.R2d, cx / lw, (286f * s) / lh,
+            _back = Joy.R2d.Button.Create(App.R2d, cx / lw, (286f * s) / lh,
                 (96f * s) / lw, (32f * s) / lh);
             ApplyPaperButton(_back);
-            Bindings.ButtonSetTextOffset(_back, 0, 3f * s);
-            Bindings.ButtonSetTextx(_back, font24, "返回", 0, 0, 0, 255);
+            Joy.R2d.Button.SetTextOffset(_back, 0, 3f * s);
+            Joy.R2d.Button.SetTextx(_back, font24, "返回", 0, 0, 0, 255);
         }
 
         private static void ApplyPaperButton(Button btn)
         {
             if (btn == null) return;
-            Bindings.ButtonSetNormalColor(btn, 255, 255, 255, 255);
-            Bindings.ButtonSetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 255);
-            Bindings.ButtonSetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
+            Joy.R2d.Button.SetNormalColor(btn, 255, 255, 255, 255);
+            Joy.R2d.Button.SetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 255);
+            Joy.R2d.Button.SetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
         }
 
         private void ApplyCardScroll()
         {
             if (_cardView == null) return;
-            float off = Bindings.ScrollviewGetOffsetY(_cardView);
+            float off = Joy.R2d.Scrollview.GetOffsetY(_cardView);
             int n = Math.Min(CharacterCatalog.All.Count, MaxCharacters);
             for (int i = 0; i < n; i++)
             {
                 _cardY[i] = (ListY + i * RowSpacing) * Scale + off;
-                if (_cards[i] != null) Bindings.ButtonSetPosition(_cards[i], _cardX[i], _cardY[i]);
+                if (_cards[i] != null) Joy.R2d.Button.SetPosition(_cards[i], _cardX[i], _cardY[i]);
             }
         }
 
@@ -151,15 +159,15 @@ namespace JoyGame.Scenes
             if (_selected < 0 || _selected >= n) return;
 
             float s = Scale;
-            float off = Bindings.ScrollviewGetOffsetY(_cardView);
+            float off = Joy.R2d.Scrollview.GetOffsetY(_cardView);
             float viewTop = ListY * s;
             float viewBot = (ListY + ListH) * s;
             float rowTop = (ListY + _selected * RowSpacing) * s + off;
             float rowBot = rowTop + RowH * s;
             if (rowTop < viewTop) off += viewTop - rowTop;
             else if (rowBot > viewBot) off -= rowBot - viewBot;
-            Bindings.ScrollviewSetOffset(_cardView, 0f, off);
-            Bindings.ScrollviewClamp(_cardView);
+            Joy.R2d.Scrollview.SetOffset(_cardView, 0f, off);
+            Joy.R2d.Scrollview.Clamp(_cardView);
             ApplyCardScroll();
         }
 
@@ -178,23 +186,23 @@ namespace JoyGame.Scenes
                 _hovered = -1;
                 for (int i = 0; i < n; i++)
                 {
-                    if (_cards[i] != null && Bindings.ButtonIsHovered(_cards[i], input.WindowX, input.WindowY))
+                    if (_cards[i] != null && Joy.R2d.Button.IsHovered(_cards[i], input.WindowX, input.WindowY))
                     {
                         _hovered = i;
                         _pressRow = i;
-                        Bindings.ButtonSetPressed(_cards[i], true);
+                        Joy.R2d.Button.SetPressed(_cards[i], true);
                         break;
                     }
                 }
 
                 if (!_scrollConsumed && _confirm != null &&
-                    Bindings.ButtonIsHovered(_confirm, input.WindowX, input.WindowY))
+                    Joy.R2d.Button.IsHovered(_confirm, input.WindowX, input.WindowY))
                 {
                     App.Audio.PlayUi(UiSoundKind.Click);
                     Confirm();
                 }
                 else if (!_scrollConsumed && _back != null &&
-                    Bindings.ButtonIsHovered(_back, input.WindowX, input.WindowY))
+                    Joy.R2d.Button.IsHovered(_back, input.WindowX, input.WindowY))
                 {
                     App.Audio.PlayUi(UiSoundKind.Click);
                     GoBack();
@@ -206,7 +214,7 @@ namespace JoyGame.Scenes
                 if (!_scrollConsumed && _pressRow >= 0)
                 {
                     Button card = _cards[_pressRow];
-                    if (card != null && Bindings.ButtonIsHovered(card, input.WindowX, input.WindowY))
+                    if (card != null && Joy.R2d.Button.IsHovered(card, input.WindowX, input.WindowY))
                     {
                         App.Audio.PlayUi(UiSoundKind.Click);
                         _selected = _pressRow;
@@ -214,9 +222,9 @@ namespace JoyGame.Scenes
                     }
                 }
                 _pressRow = -1;
-                for (int i = 0; i < n; i++) if (_cards[i] != null) Bindings.ButtonSetPressed(_cards[i], false);
-                if (_confirm != null) Bindings.ButtonSetPressed(_confirm, false);
-                if (_back != null) Bindings.ButtonSetPressed(_back, false);
+                for (int i = 0; i < n; i++) if (_cards[i] != null) Joy.R2d.Button.SetPressed(_cards[i], false);
+                if (_confirm != null) Joy.R2d.Button.SetPressed(_confirm, false);
+                if (_back != null) Joy.R2d.Button.SetPressed(_back, false);
                 _scrollConsumed = false;
             }
 
@@ -224,10 +232,10 @@ namespace JoyGame.Scenes
             {
                 _hovered = -1;
                 for (int i = 0; i < n; i++)
-                    if (_cards[i] != null && Bindings.ButtonIsHovered(_cards[i], input.WindowX, input.WindowY))
+                    if (_cards[i] != null && Joy.R2d.Button.IsHovered(_cards[i], input.WindowX, input.WindowY))
                         _hovered = i;
-                if (_confirm != null) Bindings.ButtonIsHovered(_confirm, input.WindowX, input.WindowY);
-                if (_back != null) Bindings.ButtonIsHovered(_back, input.WindowX, input.WindowY);
+                if (_confirm != null) Joy.R2d.Button.IsHovered(_confirm, input.WindowX, input.WindowY);
+                if (_back != null) Joy.R2d.Button.IsHovered(_back, input.WindowX, input.WindowY);
             }
             _prevMouseLeft = pressed;
         }
@@ -237,7 +245,7 @@ namespace JoyGame.Scenes
             if (_cardView == null) return;
             if (down)
             {
-                _scrollDragging = Bindings.ScrollviewHit(_cardView, input.WindowX, input.WindowY);
+                _scrollDragging = Joy.R2d.Scrollview.Hit(_cardView, input.WindowX, input.WindowY);
                 _dragLastY = input.MouseY;
                 _dragMoved = 0f;
             }
@@ -245,9 +253,9 @@ namespace JoyGame.Scenes
             {
                 float dy = input.MouseY - _dragLastY;
                 _dragLastY = input.MouseY;
-                float off = Bindings.ScrollviewGetOffsetY(_cardView) + dy;
-                Bindings.ScrollviewSetOffset(_cardView, 0f, off);
-                Bindings.ScrollviewClamp(_cardView);
+                float off = Joy.R2d.Scrollview.GetOffsetY(_cardView) + dy;
+                Joy.R2d.Scrollview.SetOffset(_cardView, 0f, off);
+                Joy.R2d.Scrollview.Clamp(_cardView);
                 _dragMoved += Math.Abs(dy);
                 ApplyCardScroll();
             }
@@ -263,18 +271,18 @@ namespace JoyGame.Scenes
             if (_nickname == null) return;
             if (down)
             {
-                _nicknameFocused = Bindings.InputboxIsPressed(_nickname, input.WindowX, input.WindowY);
+                _nicknameFocused = Joy.R2d.Inputbox.IsPressed(_nickname, input.WindowX, input.WindowY);
                 if (_nicknameFocused) input.ShowSoftKeyboard();
                 else
                 {
-                    Bindings.InputboxDefocus(_nickname);
+                    Joy.R2d.Inputbox.Defocus(_nickname);
                     input.HideSoftKeyboard();
                 }
             }
             if (!_nicknameFocused) return;
 
             if (input.GetKeyWasPressed(Scancodes.Backspace))
-                Bindings.InputboxBackspace(_nickname);
+                Joy.R2d.Inputbox.Backspace(_nickname);
 
             // 软键盘/IME：安卓没有可轮询的字符按键，只能读本帧提交的文字。
             string typed = input.TakeTypedText();
@@ -283,7 +291,7 @@ namespace JoyGame.Scenes
                 StringBuilder sb = new StringBuilder(typed.Length);
                 for (int i = 0; i < typed.Length; i++)
                     if (typed[i] >= ' ' && typed[i] != '\x7f') sb.Append(typed[i]);
-                if (sb.Length > 0) Bindings.InputboxInsert(_nickname, sb.ToString());
+                if (sb.Length > 0) Joy.R2d.Inputbox.Insert(_nickname, sb.ToString());
                 return;
             }
 
@@ -291,24 +299,24 @@ namespace JoyGame.Scenes
             {
                 if (!input.GetKeyWasPressed(sc)) continue;
                 string s = ((char)('a' + (sc - 4))).ToString();
-                Bindings.InputboxInsert(_nickname, s);
+                Joy.R2d.Inputbox.Insert(_nickname, s);
             }
             for (int d = 0; d <= 9; d++)
             {
                 // 注意：SDLK 数字键 1..9 对应 scancode 30..38，0 是 39，不能直接用 30+d。
                 if (!input.GetKeyWasPressed(Scancodes.DigitKey(d))) continue;
                 string s = ((char)('0' + d)).ToString();
-                Bindings.InputboxInsert(_nickname, s);
+                Joy.R2d.Inputbox.Insert(_nickname, s);
             }
             if (input.GetKeyWasPressed(Scancodes.Space))
-                Bindings.InputboxInsert(_nickname, " ");
+                Joy.R2d.Inputbox.Insert(_nickname, " ");
         }
 
         private void Confirm()
         {
             // 输入框里存的是 UTF-8 字节，必须整体按 UTF-8 解码；
             // 逐字节 (char) 转换会把中文拆成 U+00E7 之类，存回去再编码就成乱码。
-            string nick = (Bindings.InputboxGetText(_nickname) ?? string.Empty).TrimStart(' ', '\t');
+            string nick = (Joy.R2d.Inputbox.GetText(_nickname) ?? string.Empty).TrimStart(' ', '\t');
             if (nick.Length == 0) nick = "玩家";
             App.SelectedNickname = nick;
             App.SelectedCharId = _selected;
@@ -342,17 +350,17 @@ namespace JoyGame.Scenes
             DrawText(App.Assets.FontBig, "选择角色", 16f * s, 6f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
             DrawText(App.Assets.FontBig, "昵称", 278f * s, 8f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
 
-            if (_nickname != null) Bindings.InputboxDraw(_nickname);
+            if (_nickname != null) Joy.R2d.Inputbox.Draw(_nickname);
 
             ApplyCardScroll();
-            if (_cardView != null) Bindings.ScrollviewBegin(_cardView);
+            if (_cardView != null) Joy.R2d.Scrollview.Begin(_cardView);
             int n = Math.Min(CharacterCatalog.All.Count, MaxCharacters);
             for (int i = 0; i < n; i++) DrawCard(i);
-            if (_cardView != null) Bindings.ScrollviewEnd(_cardView);
+            if (_cardView != null) Joy.R2d.Scrollview.End(_cardView);
 
             DrawPreviewPanel(_selected);
-            if (_confirm != null) Bindings.ButtonDraw(_confirm);
-            if (_back != null) Bindings.ButtonDraw(_back);
+            if (_confirm != null) Joy.R2d.Button.Draw(_confirm);
+            if (_back != null) Joy.R2d.Button.Draw(_back);
         }
 
         private void DrawCard(int i)
@@ -461,35 +469,35 @@ namespace JoyGame.Scenes
             Image img;
             if (!_images.TryGetValue(path, out img))
             {
-                try { img = Bindings.ImageCreate(App.R2d, path); }
+                try { img = Joy.R2d.Image.Create(App.R2d, path); }
                 catch (InvalidOperationException) { img = null; }
                 _images[path] = img;
             }
             if (img == null) return;
-            float ih = Bindings.JoyR2dGetImageSizeH(img);
+            float ih = Joy.R2d.Jr2d.GetImageSizeH(img);
             if (ih <= 0f) return;
             float baseScale = Scale;
             float scale = designH * baseScale / ih;
-            Bindings.JoyR2dImageDrawExScalar(img, 0f, 0f, ih, ih,
+            Joy.R2d.Jr2d.ImageDrawExScalar(img, 0f, 0f, ih, ih,
                 cx, cy, 0f, scale, scale, ih * 0.5f, ih * 0.5f);
         }
 
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
         {
             if (font == null) return;
-            Bindings.JtextPrintx(App.R2d, font, text,
+            Joy.R2d.Text.Printx(App.R2d, font, text,
                 (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 
         public override void Destroy()
         {
             App.Input.HideSoftKeyboard();
-            Free(_cardView, Bindings.ScrollviewDestroy);
-            Free(_nickname, Bindings.InputboxDestroy);
-            Free(_confirm, Bindings.ButtonDestroy);
-            Free(_back, Bindings.ButtonDestroy);
-            for (int i = 0; i < MaxCharacters; i++) Free(_cards[i], Bindings.ButtonDestroy);
-            foreach (Image img in _images.Values) Free(img, Bindings.ImageDestroy);
+            Free(_cardView, Joy.R2d.Scrollview.Destroy);
+            Free(_nickname, Joy.R2d.Inputbox.Destroy);
+            Free(_confirm, Joy.R2d.Button.Destroy);
+            Free(_back, Joy.R2d.Button.Destroy);
+            for (int i = 0; i < MaxCharacters; i++) Free(_cards[i], Joy.R2d.Button.Destroy);
+            foreach (Image img in _images.Values) Free(img, Joy.R2d.Image.Destroy);
             _images.Clear();
         }
 

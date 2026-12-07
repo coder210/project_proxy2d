@@ -288,7 +288,7 @@ set_target_properties(${EXECUTABLE_NAME} PROPERTIES
     RESOURCE "${RESOURCE_FILES}"
 )
 
-# ---------- C# 程序集：dotnet build 产出 JoyGame.dll + Joy.Bindings.dll ----------
+# ---------- C# 程序集：dotnet build 产出 JoyGame.dll + Joy.dll ----------
 if(JOY_MODULE_CS AND TARGET joy_module_cs AND NOT EMSCRIPTEN)
     joy_ide_source_groups()
 
@@ -312,7 +312,7 @@ if(JOY_MODULE_CS AND TARGET joy_module_cs AND NOT EMSCRIPTEN)
         COMMAND ${_cs_dotnet} build "${_cs_proj}" -c $<IF:$<CONFIG:Debug>,Debug,Release> -o "${_cs_out}"
         BYPRODUCTS
             "${_cs_out}/JoyGame.dll"
-            "${_cs_out}/Joy.Bindings.dll"
+            "${_cs_out}/Joy.dll"
         COMMENT "dotnet build csharp -> JoyGame.dll"
         VERBATIM)
     add_dependencies(project_proxy2d_cs_managed project_proxy2d_cs_restore)
@@ -342,8 +342,8 @@ if(JOY_MODULE_CS AND TARGET joy_module_cs AND NOT EMSCRIPTEN)
             COMMAND ${CMAKE_COMMAND} -E make_directory "${_cs_runtime_dir}/lib"
             ${_copy_lib_cmds}
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${_cs_out}/Joy.Bindings.dll" "${_cs_runtime_dir}/lib/Joy.Bindings.dll"
-            COMMENT "Deploying Android BCL + Joy.Bindings.dll")
+                    "${_cs_out}/Joy.dll" "${_cs_runtime_dir}/lib/Joy.dll"
+            COMMENT "Deploying Android BCL + Joy.dll")
 
         # MonoVM 主库 + libSystem.* shim 必须进 APK 的 lib/<abi>（assets 里的 .so 不可 dlopen）。
         file(GLOB _clr_shims "${_clr_bin}/libSystem.*.so")
@@ -383,7 +383,7 @@ if(JOY_MODULE_CS AND TARGET joy_module_cs AND NOT EMSCRIPTEN)
         include("${JOY_REPO_DIR}/cmake/JoySelfContained.cmake")
         joy_deploy_selfcontained(${EXECUTABLE_NAME} "${_cs_proj}" "${_cs_out}"
                                  "${_runtime_dir}" "$<IF:$<CONFIG:Debug>,Debug,Release>")
-        # publish 也会编译 Joy.Bindings / JoyGame，必须排在 restore + dotnet build 之后，
+        # publish 也会编译 Joy.dll / JoyGame，必须排在 restore + dotnet build 之后，
         # 否则与 managed 并行时会抢写同一 csproj 的 obj/（NETSDK1004 / CS2012）。
         add_dependencies(${EXECUTABLE_NAME}_sc_publish project_proxy2d_cs_managed)
         add_dependencies(${EXECUTABLE_NAME}_sc_deploy project_proxy2d_cs_managed)
@@ -392,11 +392,11 @@ if(JOY_MODULE_CS AND TARGET joy_module_cs AND NOT EMSCRIPTEN)
         add_dependencies(project_proxy2d_cs_deploy ${EXECUTABLE_NAME}_sc_deploy)
         add_dependencies(${EXECUTABLE_NAME} project_proxy2d_cs_deploy)
 
-        # Joy.Bindings 必须与 JoyGame 同目录（同一 AssemblyLoadContext 解析依赖）。
+        # Joy.dll 必须与 JoyGame 同目录（同一 AssemblyLoadContext 解析依赖）。
         add_custom_command(TARGET ${EXECUTABLE_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${_cs_out}/Joy.Bindings.dll" "${_runtime_dir}/Joy.Bindings.dll"
-            COMMENT "Deploying Joy.Bindings.dll")
+                    "${_cs_out}/Joy.dll" "${_runtime_dir}/Joy.dll"
+            COMMENT "Deploying Joy.dll")
         # 自包含 runtimeconfig.json（无 framework 节点）与 exe 同目录。
         add_custom_command(TARGET ${EXECUTABLE_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different

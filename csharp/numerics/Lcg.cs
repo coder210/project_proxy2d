@@ -1,6 +1,6 @@
-using Joy.Api;
+using LcgNum = Joy.Core.LcgNum;
 
-namespace JoyGame.Runtime
+namespace JoyGame.Numerics
 {
     /// <summary>
     /// joy LcgRandom 的薄封装：算法与状态全部在 joy 侧，C# 只保留
@@ -12,21 +12,21 @@ namespace JoyGame.Runtime
 
         public Lcg(ulong seed)
         {
-            _native = Bindings.LcgRandomCreate(seed);
+            _native = Joy.Core.Lcg.RandomCreate(seed);
         }
 
         public ulong State
         {
-            get => Bindings.LcgRandomGetState(_native);
-            set => Bindings.LcgRandomSetState(_native, value);
+            get => Joy.Core.Lcg.RandomGetState(_native);
+            set => Joy.Core.Lcg.RandomSetState(_native, value);
         }
 
-        public uint Next() => Bindings.LcgRandomNext(_native);
+        public uint Next() => Joy.Core.Lcg.RandomNext(_native);
 
         public void Dispose()
         {
             if (_native == null) return;
-            Bindings.LcgRandomDestroy(_native);
+            Joy.Core.Lcg.RandomDestroy(_native);
             _native = null;
         }
     }

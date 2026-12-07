@@ -1,7 +1,7 @@
 using System;
 using JoyGame.Config;
-using JoyGame.Runtime;
 using JoyGame.World;
+using JoyGame.Numerics;
 
 namespace JoyGame.Game
 {

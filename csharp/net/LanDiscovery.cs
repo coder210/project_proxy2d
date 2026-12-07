@@ -1,9 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using Joy.Api;
 
-namespace JoyGame.Runtime
+namespace JoyGame.Net
 {
     /// <summary>模板 network/room_info.h 的 RoomInfo。</summary>
     internal sealed class RoomInfo
@@ -59,23 +58,23 @@ namespace JoyGame.Runtime
         public bool StartListen()
         {
             if (_listenFd >= 0) return true;
-            long fd = Bindings.SysUdp();
+            long fd = Joy.Sys.Socket.Udp();
             if (fd < 0)
             {
                 Joy.Host.log("[lobby] listen failed: joy_sys_udp");
                 return false;
             }
-            Bindings.SysSetSockReuseaddr(fd);
-            if (!Bindings.SysBind(fd, "0.0.0.0", BeaconPort))
+            Joy.Sys.Socket.SetSockReuseaddr(fd);
+            if (!Joy.Sys.Socket.Bind(fd, "0.0.0.0", BeaconPort))
             {
-                Bindings.SysClosesocket(fd);
+                Joy.Sys.Socket.Closesocket(fd);
                 Joy.Host.log("[lobby] listen failed: bind 0.0.0.0:" + BeaconPort);
                 return false;
             }
             // 双保险：非阻塞 + 1ms 收超时。某些平台 ioctlsocket(FIONBIO) 失败时
             // 仍会阻塞，rcvtimeo 保证 recvfrom 一定会很快返回（与模板一致）。
-            Bindings.SysSetSockAccpettimeo(fd, 1);
-            Bindings.SysSetSockRcvtimeo(fd, 1);
+            Joy.Sys.Socket.SetSockAccpettimeo(fd, 1);
+            Joy.Sys.Socket.SetSockRcvtimeo(fd, 1);
             _listenFd = fd;
             return true;
         }
@@ -83,14 +82,14 @@ namespace JoyGame.Runtime
         public void StopListen()
         {
             if (_listenFd < 0) return;
-            Bindings.SysClosesocket(_listenFd);
+            Joy.Sys.Socket.Closesocket(_listenFd);
             _listenFd = -1;
         }
 
         public bool StartBeacon(string name, int gamePort, int mapId, int maxPlayers)
         {
             StopBeacon();
-            long fd = Bindings.SysUdp();
+            long fd = Joy.Sys.Socket.Udp();
             if (fd < 0)
             {
                 Joy.Host.log("[lobby] beacon failed: joy_sys_udp");
@@ -98,8 +97,8 @@ namespace JoyGame.Runtime
             }
             // 非阻塞：广播 sendto 在部分系统/防火墙/无广播路由时会阻塞若干秒，
             // 放在游戏线程里会周期性卡顿（每秒一次）。
-            Bindings.SysSetSockAccpettimeo(fd, 1);
-            Bindings.SysSetSockBroadcast(fd);
+            Joy.Sys.Socket.SetSockAccpettimeo(fd, 1);
+            Joy.Sys.Socket.SetSockBroadcast(fd);
             _beaconFd = fd;
             _beaconRoom.Port = gamePort;
             _beaconRoom.Players = 1;
@@ -115,7 +114,7 @@ namespace JoyGame.Runtime
         public void StopBeacon()
         {
             if (_beaconFd < 0) return;
-            Bindings.SysClosesocket(_beaconFd);
+            Joy.Sys.Socket.Closesocket(_beaconFd);
             _beaconFd = -1;
         }
 
@@ -124,7 +123,7 @@ namespace JoyGame.Runtime
 
         private void Tick()
         {
-            long now = (long)Bindings.GetTicks();
+            long now = (long)Joy.Core.App.GetTicks();
 
             if (_beaconFd >= 0 &&
                 (_lastBeaconMs == 0 || now - _lastBeaconMs >= BeaconIntervalMs))
@@ -133,7 +132,7 @@ namespace JoyGame.Runtime
                              _beaconRoom.Players + "|" + _beaconRoom.MaxPlayers + "|" +
                              _beaconRoom.MapId + "|" + _beaconRoom.Name;
                 int len = Encoding.UTF8.GetByteCount(msg);
-                int sent = Bindings.SysSendto(_beaconFd, msg, len, "255.255.255.255", BeaconPort);
+                int sent = Joy.Sys.Socket.Sendto(_beaconFd, msg, len, "255.255.255.255", BeaconPort);
                 if (sent < 0) Joy.Host.log("[lobby] beacon send failed");
                 _lastBeaconMs = now;
             }
@@ -142,7 +141,7 @@ namespace JoyGame.Runtime
             // 每帧最多处理 32 个包，避免一次涌入大量广播时长时间占用主线程
             for (int guard = 0; guard < 32; guard++)
             {
-                int n = SysExt.Recvfrom(_listenFd, _recvBuf, out string ip, out _);
+                int n = Joy.Sys.SysExt.Recvfrom(_listenFd, _recvBuf, out string ip, out _);
                 if (n <= 0) break;
                 if (n > RecvBufferSize) n = RecvBufferSize;
                 string text = Encoding.UTF8.GetString(_recvBuf, 0, n).TrimEnd('\0');

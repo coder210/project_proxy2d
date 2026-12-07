@@ -1,5 +1,5 @@
 using JoyGame.Config;
-using JoyGame.Runtime;
+using JoyGame.Numerics;
 
 namespace JoyGame.Game
 {

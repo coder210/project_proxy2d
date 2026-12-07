@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
-using Joy.Api;
 using JoyGame.Config;
 using JoyGame.Game;
 using JoyGame.Net;
-using JoyGame.Runtime;
+using JoyGame.Scenes;
+using Image = Joy.R2d.Image;
+using Jr2d = Joy.R2d.Jr2d;
 
 namespace JoyGame.Render
 {
@@ -146,14 +147,14 @@ namespace JoyGame.Render
             float angle = (aim - wd.HoldAngle) * Pi / 180f;
             float originX = wd.GripX >= 0f ? wd.GripX : srcW * 0.5f;
             float originY = wd.GripY >= 0f ? wd.GripY : srcH * 0.5f;
-            Bindings.JoyR2dImageDrawExScalar(wimg, srcX, srcY, srcW, srcH,
+            Joy.R2d.Jr2d.ImageDrawExScalar(wimg, srcX, srcY, srcW, srcH,
                 px, py, angle, scale, scale, originX, originY);
 
             // 手：角色目录下的 hand.png 画在握点上，盖住武器。
             Image hand = GetImage(_handPath);
             if (hand == null) return;
-            float hw = Bindings.JoyR2dGetImageSizeW(hand);
-            float hh = Bindings.JoyR2dGetImageSizeH(hand);
+            float hw = Joy.R2d.Jr2d.GetImageSizeW(hand);
+            float hh = Joy.R2d.Jr2d.GetImageSizeH(hand);
             if (hw <= 0f || hh <= 0f) return;
 
             float handX = px;
@@ -185,7 +186,7 @@ namespace JoyGame.Render
         private static void DrawHand(Image hand, float hw, float hh,
                                      float x, float y, float scale)
         {
-            Bindings.JoyR2dImageDrawExScalar(hand, 0f, 0f, hw, hh,
+            Joy.R2d.Jr2d.ImageDrawExScalar(hand, 0f, 0f, hw, hh,
                 x, y, 0f, scale, scale, hw * 0.5f, hh * 0.5f);
         }
 
@@ -207,7 +208,7 @@ namespace JoyGame.Render
             if (string.IsNullOrEmpty(path)) return null;
             Image img;
             if (_images.TryGetValue(path, out img)) return img;
-            try { img = Bindings.ImageCreate(_app.R2d, path); }
+            try { img = Joy.R2d.Image.Create(_app.R2d, path); }
             catch (InvalidOperationException) { img = null; }
             _images[path] = img;
             return img;

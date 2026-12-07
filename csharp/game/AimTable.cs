@@ -1,5 +1,4 @@
-using Joy.Api;
-using JoyGame.Runtime;
+using JoyGame.Numerics;
 
 namespace JoyGame.Game
 {
@@ -20,8 +19,8 @@ namespace JoyGame.Game
             for (int i = 0; i <= MaxYaw; i++)
             {
                 long rad = Fixed.Div(Fixed.Mul(Fixed.FromInt(i), TwoPi), Fixed.FromInt(MaxYaw + 1));
-                CosTable[i] = Bindings.JoyMathFpCos(rad);
-                SinTable[i] = Bindings.JoyMathFpSin(rad);
+                CosTable[i] = Joy.Jmath.Fp.Cos(rad);
+                SinTable[i] = Joy.Jmath.Fp.Sin(rad);
             }
         }
 

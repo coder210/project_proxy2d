@@ -1,12 +1,16 @@
 using System;
 using System.Collections.Generic;
-using Joy.Api;
 using JoyGame.Config;
 using JoyGame.Game;
 using JoyGame.Net;
-using JoyGame.Runtime;
 using JoyGame.Render;
 using JoyGame.World;
+using JoyGame.Numerics;
+using Font = Joy.R2d.Font;
+using Image = Joy.R2d.Image;
+using Jr2d = Joy.R2d.Jr2d;
+using JtilemapRender = Joy.Scene.JtilemapRender;
+using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.Scenes
 {
@@ -39,6 +43,7 @@ namespace JoyGame.Scenes
         private const float EnemyDrawCells = 1.0f;
 
         private readonly GameHost _app;
+        private readonly HpBarRenderer _hpBars;
         private readonly Dictionary<int, PlayerVisual> _visuals =
             new Dictionary<int, PlayerVisual>();
         private readonly List<int> _staleIds = new List<int>();
@@ -67,6 +72,7 @@ namespace JoyGame.Scenes
         public BattleRenderer(GameHost app)
         {
             _app = app;
+            _hpBars = new HpBarRenderer(app);
         }
 
         /// <summary>每次进关卡重置纯渲染状态；不动逻辑世界。</summary>
@@ -179,14 +185,14 @@ namespace JoyGame.Scenes
         private float RenderCenterX(Actor actor, float renderAlpha)
         {
             // 插值碰撞盒中心 = 插值左上角 + 半宽（宽高在逻辑帧间不变）
-            float x = Bindings.JmathFtLerp(Fixed.ToFloat(actor.PrevX),
+            float x = Joy.Jmath.Ft.Lerp(Fixed.ToFloat(actor.PrevX),
                                            Fixed.ToFloat(actor.X), renderAlpha);
             return x + Fixed.ToFloat(actor.Width) * 0.5f;
         }
 
         private float RenderCenterY(Actor actor, float renderAlpha)
         {
-            float y = Bindings.JmathFtLerp(Fixed.ToFloat(actor.PrevY),
+            float y = Joy.Jmath.Ft.Lerp(Fixed.ToFloat(actor.PrevY),
                                            Fixed.ToFloat(actor.Y), renderAlpha);
             return y + Fixed.ToFloat(actor.Height) * 0.5f;
         }
@@ -287,6 +293,9 @@ namespace JoyGame.Scenes
                 if (hasSprite && visual.Weapon != null && weaponFront)
                     visual.Weapon.Draw(player, playerPx, playerPy, roleScale, cell,
                                        visual.Anim.FlipH);
+
+                // 模板 draw_player_pass：血条画在角色/武器之后，长轴沿瞄准方向。
+                _hpBars.DrawPlayer(player, playerPx, playerPy, cell, cell * 0.5f);
             }
 
             // 敌人实体：模板 draw_enemy_pass 的占位表现（贴图缺失时退回墨色方块）。
@@ -301,17 +310,8 @@ namespace JoyGame.Scenes
                 Painter.Sprite(_app, _app.Assets.EnemyImage, ex, ey,
                                cell * EnemyDrawCells, 40, 40, 45);
 
-                float ratio = enemy.MaxHp > 0 ? (float)enemy.Hp / enemy.MaxHp : 0f;
-                float bw = cell * 0.5f;
-                float bh = cell * 0.06f;
-                float bx = ex - bw * 0.5f;
-                float by = ey - cell * 0.55f;
-                Painter.Fill(_app, bx, by, bw, bh, 40, 40, 45, 220);
-                if (ratio > 0f)
-                {
-                    Painter.Fill(_app, bx + 1f, by + 1f,
-                                 (bw - 2f) * ratio, bh - 2f, 200, 60, 50, 255);
-                }
+                // 模板 draw_enemy_pass：与玩家同款胶囊血条，水平悬浮在精灵正上方。
+                _hpBars.DrawEnemy(enemy, ex, ey, cell, cell * EnemyDrawCells);
             }
 
             // 飞行中的箭：模板 draw_bullet_pass 的 tilesheet row9 col7 箭贴图，
@@ -331,7 +331,7 @@ namespace JoyGame.Scenes
                         ? 0f
                         : (float)Math.Atan2(vy, vx) + (float)(Math.PI * 0.5);
                     float scale = cell / 64f;   // 箭贴图 1 米 = 1 格
-                    Bindings.JoyR2dImageDrawExScalar(arrow, 448f, 576f, 64f, 64f,
+                    Joy.R2d.Jr2d.ImageDrawExScalar(arrow, 448f, 576f, 64f, 64f,
                         x1, y1, ang, scale, scale, 32f, 32f);
                 }
                 else
@@ -350,7 +350,7 @@ namespace JoyGame.Scenes
         {
             if (_arrowImageTried) return _arrowImage;
             _arrowImageTried = true;
-            try { _arrowImage = Bindings.ImageCreate(_app.R2d, "tilesheet.png"); }
+            try { _arrowImage = Joy.R2d.Image.Create(_app.R2d, "tilesheet.png"); }
             catch (InvalidOperationException) { _arrowImage = null; }
             return _arrowImage;
         }
@@ -368,7 +368,7 @@ namespace JoyGame.Scenes
             {
                 try
                 {
-                    _tileRender = Bindings.JtilemapRenderCreate(_app.R2d, AssetPaths.TileBase, null, null);
+                    _tileRender = Joy.Scene.JtilemapRender.Create(_app.R2d, AssetPaths.TileBase, null, null);
                 }
                 catch (InvalidOperationException)
                 {
@@ -378,8 +378,8 @@ namespace JoyGame.Scenes
             }
 
             // 每格画布像素随窗口缩放变化，逐帧同步；相机是画布像素偏移。
-            Bindings.JtilemapRenderSetTilePx(_tileRender, cell);
-            return Bindings.JtilemapRenderLayer(_tileRender, map.Tilemap, layerName,
+            Joy.Scene.JtilemapRender.SetTilePx(_tileRender, cell);
+            return Joy.Scene.JtilemapRender.Layer(_tileRender, map.Tilemap, layerName,
                                                 _camX, _camY, (uint)(_elapsedSeconds * 1000f));
         }
 
@@ -471,14 +471,14 @@ namespace JoyGame.Scenes
         {
             Font font = _app.Assets.FontSmall;
             if (font == null || string.IsNullOrEmpty(text)) return;
-            Bindings.JtextPrintx(_app.R2d, font, text, 255u, 255u, 255u, 170u, x + 1f, y + 1f);
-            Bindings.JtextPrintx(_app.R2d, font, text, 60u, 60u, 70u, 235u, x, y);
+            Joy.R2d.Text.Printx(_app.R2d, font, text, 255u, 255u, 255u, 170u, x + 1f, y + 1f);
+            Joy.R2d.Text.Printx(_app.R2d, font, text, 60u, 60u, 70u, 235u, x, y);
         }
 
         private int TextWidth(Font font, string text)
         {
             if (font == null || string.IsNullOrEmpty(text)) return 0;
-            return Bindings.JoyR2dTextMeasureW(_app.R2d, font, text);
+            return Joy.R2d.Jr2d.TextMeasureW(_app.R2d, font, text);
         }
     }
 }

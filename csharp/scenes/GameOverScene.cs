@@ -1,9 +1,14 @@
 using System;
 using System.Globalization;
 using System.Text;
-using Joy.Api;
 using JoyGame.Config;
-using JoyGame.Runtime;
+using JoyGame.Audio;
+using JoyGame.Input;
+using JoyGame.Render;
+using Button = Joy.R2d.Button;
+using Font = Joy.R2d.Font;
+using Jr2d = Joy.R2d.Jr2d;
+using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.Scenes
 {
@@ -64,19 +69,19 @@ namespace JoyGame.Scenes
             float s = Scale;
             string retryLabel = _result.Kind == GameResultKind.Defeat ? "重试本关" : "再战一局";
             // 模板 victory_scene.cpp：底部两枚 160x50 纸白按钮，中心 (150,275) / (330,275)。
-            _retryButton = Bindings.ButtonCreate(App.R2d,
+            _retryButton = Joy.R2d.Button.Create(App.R2d,
                 ((150.0f * s) + App.UiOffsetX) / App.Width, (275.0f * s) / App.Height,
                 (160.0f * s) / App.Width, (50.0f * s) / App.Height);
             Painter.ApplyPaperButton(_retryButton);
-            Bindings.ButtonSetTextOffset(_retryButton, 0, 3.0f * s);
-            Bindings.ButtonSetTextx(_retryButton, App.Assets.FontBig, retryLabel, 0, 0, 0, 255);
+            Joy.R2d.Button.SetTextOffset(_retryButton, 0, 3.0f * s);
+            Joy.R2d.Button.SetTextx(_retryButton, App.Assets.FontBig, retryLabel, 0, 0, 0, 255);
 
-            _menuButton = Bindings.ButtonCreate(App.R2d,
+            _menuButton = Joy.R2d.Button.Create(App.R2d,
                 ((330.0f * s) + App.UiOffsetX) / App.Width, (275.0f * s) / App.Height,
                 (160.0f * s) / App.Width, (50.0f * s) / App.Height);
             Painter.ApplyPaperButton(_menuButton);
-            Bindings.ButtonSetTextOffset(_menuButton, 0, 3.0f * s);
-            Bindings.ButtonSetTextx(_menuButton, App.Assets.FontBig, "回主菜单", 0, 0, 0, 255);
+            Joy.R2d.Button.SetTextOffset(_menuButton, 0, 3.0f * s);
+            Joy.R2d.Button.SetTextx(_menuButton, App.Assets.FontBig, "回主菜单", 0, 0, 0, 255);
         }
 
         public override void Update(float dt)
@@ -90,14 +95,14 @@ namespace JoyGame.Scenes
 
             if (click)
             {
-                if (Bindings.ButtonIsPressed(_retryButton, mx, my))
+                if (Joy.R2d.Button.IsPressed(_retryButton, mx, my))
                 {
                     App.Audio.PlayUi(UiSoundKind.Click);
                     App.Scenes.RequestTransition(new LevelSelectScene(App, _result.Mode));
                     _prevMouseLeft = held;
                     return;
                 }
-                if (Bindings.ButtonIsPressed(_menuButton, mx, my))
+                if (Joy.R2d.Button.IsPressed(_menuButton, mx, my))
                 {
                     App.Audio.PlayUi(UiSoundKind.Click);
                     App.Scenes.RequestTransition(new MainScene(App));
@@ -108,11 +113,11 @@ namespace JoyGame.Scenes
 
             if (released)
             {
-                Bindings.ButtonSetPressed(_retryButton, false);
-                Bindings.ButtonSetPressed(_menuButton, false);
+                Joy.R2d.Button.SetPressed(_retryButton, false);
+                Joy.R2d.Button.SetPressed(_menuButton, false);
             }
-            Bindings.ButtonIsHovered(_retryButton, mx, my);
-            Bindings.ButtonIsHovered(_menuButton, mx, my);
+            Joy.R2d.Button.IsHovered(_retryButton, mx, my);
+            Joy.R2d.Button.IsHovered(_menuButton, mx, my);
 
             if (input.GetKeyDown(Scancodes.Escape))
                 App.Scenes.RequestTransition(new MainScene(App));
@@ -145,14 +150,14 @@ namespace JoyGame.Scenes
             DrawCentered(App.Assets.FontBig, tip, 168.0f * s,
                          UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
 
-            Bindings.ButtonDraw(_retryButton);
-            Bindings.ButtonDraw(_menuButton);
+            Joy.R2d.Button.Draw(_retryButton);
+            Joy.R2d.Button.Draw(_menuButton);
         }
 
         public override void Destroy()
         {
-            Free(_retryButton, Bindings.ButtonDestroy);
-            Free(_menuButton, Bindings.ButtonDestroy);
+            Free(_retryButton, Joy.R2d.Button.Destroy);
+            Free(_menuButton, Joy.R2d.Button.Destroy);
             _retryButton = null;
             _menuButton = null;
         }
@@ -160,9 +165,9 @@ namespace JoyGame.Scenes
         private void DrawCentered(Font font, string text, float y, int r, int g, int b)
         {
             if (font == null || string.IsNullOrEmpty(text)) return;
-            int tw = Bindings.JoyR2dTextMeasureW(App.R2d, font, text);
-            int th = Bindings.JoyR2dTextMeasureH(App.R2d, font, text);
-            Bindings.JtextPrintx(App.R2d, font, text,
+            int tw = Joy.R2d.Jr2d.TextMeasureW(App.R2d, font, text);
+            int th = Joy.R2d.Jr2d.TextMeasureH(App.R2d, font, text);
+            Joy.R2d.Text.Printx(App.R2d, font, text,
                                  (uint)r, (uint)g, (uint)b, 255u,
                                  (App.Width - tw) * 0.5f, y - th * 0.5f);
         }

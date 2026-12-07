@@ -1,8 +1,9 @@
 using System;
 using System.Globalization;
 using System.IO;
+using JoyGame.Render;
 
-namespace JoyGame.Runtime
+namespace JoyGame.Config
 {
     /// <summary>
     /// 用户设置（照抄 joy_topdown_template/settings.h + settings.cpp）：

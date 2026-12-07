@@ -1,7 +1,7 @@
 using System;
 using System.Reflection;
+using Scene = Joy.Scene.Scene;
 
-using JoyGame.Runtime;
 
 namespace JoyGame.Smoke
 {
@@ -23,9 +23,9 @@ namespace JoyGame.Smoke
 
         private static void CreateAndDrop(ulong seed)
         {
-            var rng = Joy.Api.Bindings.LcgRandomCreate(seed);
-            uint a = Joy.Api.Bindings.LcgRandomNext(rng);
-            uint b = Joy.Api.Bindings.LcgRandomNext(rng);
+            var rng = Joy.Core.Lcg.RandomCreate(seed);
+            uint a = Joy.Core.Lcg.RandomNext(rng);
+            uint b = Joy.Core.Lcg.RandomNext(rng);
             if (a == b) throw new InvalidOperationException("joy_core_lcg_random_next returned identical values");
         }
 
@@ -35,18 +35,18 @@ namespace JoyGame.Smoke
         private static bool CheckRealCalls()
         {
             // joy_scene_procmap_wave_seed(base, wave) = base + wave * 1000003（jprocmap.c:285）
-            uint seed = Joy.Api.Bindings.JpmWaveSeed(12345u, 2);
+            uint seed = Joy.Scene.Jpm.WaveSeed(12345u, 2);
             bool seedOk = seed == 2012351u;
 
-            ulong h1 = Joy.Api.Bindings.Murmur3Hash("joy");
-            ulong h2 = Joy.Api.Bindings.Murmur3Hash("joy");
-            ulong h3 = Joy.Api.Bindings.Murmur3Hash("Joy");
+            ulong h1 = Joy.Core.App.Murmur3Hash("joy");
+            ulong h2 = Joy.Core.App.Murmur3Hash("joy");
+            ulong h3 = Joy.Core.App.Murmur3Hash("Joy");
             bool hashOk = h1 != 0 && h1 == h2 && h1 != h3;
 
             // jmath.h 的 vec2_add / vec2_dot：{1,2} + {3,4} == {4,6}，点积 11
-            float vx = Joy.Api.Bindings.JmathVec2AddX(1f, 2f, 3f, 4f);
-            float vy = Joy.Api.Bindings.JmathVec2AddY(1f, 2f, 3f, 4f);
-            float dot = Joy.Api.Bindings.JmathVec2Dot(1f, 2f, 3f, 4f);
+            float vx = Joy.Jmath.Vec2.AddX(1f, 2f, 3f, 4f);
+            float vy = Joy.Jmath.Vec2.AddY(1f, 2f, 3f, 4f);
+            float dot = Joy.Jmath.Vec2.Dot(1f, 2f, 3f, 4f);
             _vec2Detail = vx + "," + vy + " dot=" + dot;
             bool vec2Ok = System.Math.Abs(vx - 4f) < 0.001f
                        && System.Math.Abs(vy - 6f) < 0.001f
@@ -54,21 +54,21 @@ namespace JoyGame.Smoke
 
             // 借用字符串返回（borrowed char*）：thunk 的 JOY_V_STR 必须能拷成托管 string，
             // 且 public 签名里不能出现 byte* / IntPtr。
-            string err = Joy.Api.Bindings.GetError();
+            string err = Joy.Core.App.GetError();
             bool textOk = err != null;
 
             // 出参链路：thunk 把多值返回打包成结果结构体，直接读字段。
-            var now = Joy.Api.Bindings.JoyCoreUtilsGetCurrentTime();
+            var now = Joy.Core.Utils.GetCurrentTime();
             bool outOk = now.Ok && now.MsTicks > 0;
 
             // inout 出参：pos 既是输入也是输出。utf8_next("Aé", 3, pos) 必须能逐字符推进，
             // 否则 thunk 只会把 pos 当纯输出（永远从 0 开始），迭代语义就坏了。
-            int decCode = Joy.Api.Bindings.Utf8Decode("A").Code;
-            var utf8Next1 = Joy.Api.Bindings.Utf8Next("A\u00e9", 0);
+            int decCode = Joy.Core.Utf8.Decode("A").Code;
+            var utf8Next1 = Joy.Core.Utf8.Next("A\u00e9", 0);
             int n1 = utf8Next1.Result;
             ulong pos1 = utf8Next1.Pos;
             int code1 = utf8Next1.Code;
-            var utf8Next2 = Joy.Api.Bindings.Utf8Next("A\u00e9", pos1);
+            var utf8Next2 = Joy.Core.Utf8.Next("A\u00e9", pos1);
             int n2 = utf8Next2.Result;
             ulong pos2 = utf8Next2.Pos;
             int code2 = utf8Next2.Code;
@@ -79,7 +79,7 @@ namespace JoyGame.Smoke
 
             // 结构体按值返回：bundle 里放结构体字段，直接读结果结构体字段。
             // 射线 (0,0)→(1,0) 打圆心 (5,0) 半径 1 的圆：命中点 (4,0)、距离 4、法线 (-1,0)。
-            var ray = Joy.Api.Bindings.Collision2dGetRayCircle(0f, 0f, 1f, 0f, 5f, 0f, 1f);
+            var ray = Joy.Collision.Collision2d.GetRayCircle(0f, 0f, 1f, 0f, 5f, 0f, 1f);
             bool rayOk = ray.Hit
                       && System.Math.Abs(ray.Distance - 4f) < 0.001f
                       && System.Math.Abs(ray.PointX - 4f) < 0.001f
@@ -90,11 +90,11 @@ namespace JoyGame.Smoke
                        + " n=" + ray.NormalX + "," + ray.NormalY;
 
             // r3d L3 手写适配：7 个 internal call 用空句柄跑通（headless 安全，不碰 GPU）
-            bool r3dOk = Joy.Api.R3dExt.SelfTest(out _r3dDetail);
+            bool r3dOk = Joy.R3d.R3dExt.SelfTest(out _r3dDetail);
 
             // r3d L3/L2 手写适配第二批：18 个 internal call 空句柄自检
             string r3dPlusDetail;
-            bool r3dPlusOk = Joy.Api.R3dExtPlus.SelfTest(out r3dPlusDetail);
+            bool r3dPlusOk = Joy.R3d.R3dExtPlus.SelfTest(out r3dPlusDetail);
             _r3dDetail += " | plus=" + r3dPlusDetail;
             r3dOk = r3dOk && r3dPlusOk;
 
@@ -104,13 +104,22 @@ namespace JoyGame.Smoke
         /* P4 前置检查：新链路 public 入口不能把 IntPtr / 裸句柄暴露给业务层。 */
         private static bool PublicApiHasNoRawPointers()
         {
-            foreach (MethodInfo m in typeof(Joy.Api.Bindings).GetMethods(
-                BindingFlags.Public | BindingFlags.Static))
+            foreach (Type t in typeof(Joy.Diagnostics).Assembly.GetTypes())
             {
-                if (m.ReturnType == typeof(IntPtr)) return false;
-                foreach (ParameterInfo p in m.GetParameters())
+                if (t.Namespace == null || !t.Namespace.StartsWith("Joy", StringComparison.Ordinal)) continue;
+                if (t.Namespace == "Joy.Internal") continue;
+                /* 宿主互操作入口天然收/吐 IntPtr（lookup 函数指针、借用的原生句柄、
+                 * 手写 r3d 适配的纹理 ID），它们不属于脚本公开 API，不参与「无裸指针」约束。 */
+                if (t == typeof(Joy.NativeFuncs) || t == typeof(Joy.HostHandles)
+                    || t == typeof(Joy.R3d.R3dExt) || t == typeof(Joy.R3d.R3dExtPlus)) continue;
+                foreach (MethodInfo m in t.GetMethods(
+                    BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
                 {
-                    if (p.ParameterType == typeof(IntPtr)) return false;
+                    if (m.ReturnType == typeof(IntPtr)) return false;
+                    foreach (ParameterInfo p in m.GetParameters())
+                    {
+                        if (p.ParameterType == typeof(IntPtr)) return false;
+                    }
                 }
             }
             return true;
@@ -120,21 +129,21 @@ namespace JoyGame.Smoke
         {
             try
             {
-                uint live0 = Joy.Api.Diagnostics.LiveCount;
-                uint dead0 = Joy.Api.Diagnostics.DestroyCount;
+                uint live0 = Joy.Diagnostics.LiveCount;
+                uint dead0 = Joy.Diagnostics.DestroyCount;
 
-                ulong ticks = Joy.Api.Bindings.GetTicks();
-                int cached = Joy.Api.Bindings.JtextCacheGetCount();
+                ulong ticks = Joy.Core.App.GetTicks();
+                int cached = Joy.R2d.Text.CacheGetCount();
 
                 CreateAndDrop(12345UL);
-                uint liveAfter = Joy.Api.Diagnostics.LiveCount;
+                uint liveAfter = Joy.Diagnostics.LiveCount;
 
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
                 GC.Collect();
 
-                uint liveNow = Joy.Api.Diagnostics.LiveCount;
-                uint deadNow = Joy.Api.Diagnostics.DestroyCount;
+                uint liveNow = Joy.Diagnostics.LiveCount;
+                uint deadNow = Joy.Diagnostics.DestroyCount;
 
                 bool realOk = CheckRealCalls();
                 bool opaqueOk = PublicApiHasNoRawPointers();

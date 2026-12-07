@@ -1,5 +1,5 @@
 // SDL3 scancode 常用键（值与 SDL_Scancode 枚举一致，C 侧直接透传）
-namespace JoyGame.Runtime
+namespace JoyGame.Input
 {
     internal static class Scancodes
     {

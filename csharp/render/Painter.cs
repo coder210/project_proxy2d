@@ -1,11 +1,15 @@
 using System;
 using System.Text;
-using Joy.Api;
+using JoyGame.Scenes;
+using Button = Joy.R2d.Button;
+using Font = Joy.R2d.Font;
+using Image = Joy.R2d.Image;
+using Jr2d = Joy.R2d.Jr2d;
 
-namespace JoyGame.Runtime
+namespace JoyGame.Render
 {
     /// <summary>
-    /// C# 侧的绘制门面，全部走生成链路（Joy.Api.Bindings）。
+    /// C# 侧的绘制门面，全部走生成链路（Joy.<域>.<类>.<方法>）。
     ///
     /// 生成链路里 R2dSetColorf 是「设当前色」，ShapeDrawRectangle / ShapeDrawLine
     /// 都用这个当前色，所以每个绘制函数先设色再画。
@@ -18,22 +22,22 @@ namespace JoyGame.Runtime
         public static void Fill(GameHost app, float x, float y, float w, float h,
                                 int r, int g, int b, int a = 255)
         {
-            Bindings.R2dSetColorf(app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
-            Bindings.ShapeDrawRectangle(app.R2d, "fill", x, y, w, h);
+            Joy.R2d.Jr2d.SetColorf(app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
+            Joy.R2d.Shape.DrawRectangle(app.R2d, "fill", x, y, w, h);
         }
 
         public static void Stroke(GameHost app, float x, float y, float w, float h,
                                   int r, int g, int b, int a = 255)
         {
-            Bindings.R2dSetColorf(app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
-            Bindings.ShapeDrawRectangle(app.R2d, "line", x, y, w, h);
+            Joy.R2d.Jr2d.SetColorf(app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
+            Joy.R2d.Shape.DrawRectangle(app.R2d, "line", x, y, w, h);
         }
 
         public static void Line(GameHost app, float x1, float y1, float x2, float y2,
                                 int r, int g, int b, int a = 255)
         {
-            Bindings.R2dSetColorf(app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
-            Bindings.ShapeDrawLine(app.R2d, x1, y1, x2, y2);
+            Joy.R2d.Jr2d.SetColorf(app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
+            Joy.R2d.Shape.DrawLine(app.R2d, x1, y1, x2, y2);
         }
 
         /// <summary>所有菜单按钮共用的纸白配色，避免引擎默认蓝色系。</summary>
@@ -41,16 +45,16 @@ namespace JoyGame.Runtime
         {
             if (btn == null) return;
             // 模板 UIStyle::applyPaperButton：常态纯白，悬停/按下为浅灰蓝。
-            Bindings.ButtonSetNormalColor(btn, 255, 255, 255, 255);
-            Bindings.ButtonSetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 255);
-            Bindings.ButtonSetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
+            Joy.R2d.Button.SetNormalColor(btn, 255, 255, 255, 255);
+            Joy.R2d.Button.SetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 255);
+            Joy.R2d.Button.SetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
         }
 
         public static void Text(GameHost app, string text, float x, float y,
                                 int r = 232, int g = 236, int b = 245)
         {
             if (app.Assets.FontSmall == null) return;
-            Bindings.JtextPrintx(app.R2d, app.Assets.FontSmall, text,
+            Joy.R2d.Text.Printx(app.R2d, app.Assets.FontSmall, text,
                                  (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 
@@ -62,8 +66,8 @@ namespace JoyGame.Runtime
 
             int size = big ? 24 : 14;
             float w = string.IsNullOrEmpty(text) ? 0f
-                                                  : Bindings.JoyR2dTextMeasureW(app.R2d, font, text);
-            Bindings.JtextPrintx(app.R2d, font, text,
+                                                  : Joy.R2d.Jr2d.TextMeasureW(app.R2d, font, text);
+            Joy.R2d.Text.Printx(app.R2d, font, text,
                                  (uint)r, (uint)g, (uint)b, (uint)a,
                                  cx - w * 0.5f, cy - size * 0.5f);
         }
@@ -72,7 +76,7 @@ namespace JoyGame.Runtime
         {
             Font font = app.Assets.FontSmall;
             if (font == null || string.IsNullOrEmpty(text)) return 0;
-            return Bindings.JoyR2dTextMeasureW(app.R2d, font, text);
+            return Joy.R2d.Jr2d.TextMeasureW(app.R2d, font, text);
         }
 
         /// <summary>
@@ -85,7 +89,7 @@ namespace JoyGame.Runtime
         {
             if (image != null)
             {
-                Bindings.ImageDrawRect(app.R2d, image,
+                Joy.R2d.Image.DrawRect(app.R2d, image,
                                     cx - size * 0.5f, cy - size * 0.5f, size, size);
                 return;
             }

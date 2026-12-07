@@ -1,4 +1,4 @@
-﻿name: Build project_proxy2d for Android
+name: Build project_proxy2d for Android
 
 # 独立仓库：SDL 的 Android 工程位于 third_party/joy/SDL/android-project。
 # 游戏根 CMakeLists 从 app/ 向上 5 层（app -> android-project -> SDL -> joy -> third_party -> 仓库根）。
@@ -144,7 +144,7 @@ jobs:
             lib/arm64-v8a/libmonosgen-2.0.so \
             lib/arm64-v8a/libSystem.Native.so \
             assets/JoyGame.dll \
-            assets/lib/Joy.Bindings.dll \
+            assets/lib/Joy.dll \
             assets/lib/System.Private.CoreLib.dll; do
             unzip -Z1 "$apk" | grep -qx "$f" \
               || { echo "::error::APK 缺少 $f（启动会直接闪退）"; exit 1; }

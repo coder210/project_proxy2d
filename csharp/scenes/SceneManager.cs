@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using JoyGame.Layers;
-using JoyGame.Runtime;
+using JoyGame.Input;
+using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.Scenes
 {

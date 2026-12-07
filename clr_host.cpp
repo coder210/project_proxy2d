@@ -115,7 +115,7 @@ static const char* const kAndroidClrLibs[] = {
     /* 核心（缺任一 mono_jit_init 直接 abort） */
     "System.Private.CoreLib.dll", "netstandard.dll",
     "System.Runtime.dll", "System.Collections.dll", "mscorlib.dll",
-    /* JoyGame / Joy.Bindings 实际用到的命名空间 */
+    /* JoyGame / Joy.dll 实际用到的命名空间 */
     "System.IO.dll", "System.IO.FileSystem.dll", "System.IO.FileSystem.Primitives.dll",
     "System.Reflection.dll", "System.Reflection.Extensions.dll", "System.Reflection.Primitives.dll",
     "System.Globalization.dll", "System.Globalization.Extensions.dll",
@@ -139,13 +139,13 @@ static const char* const kAndroidClrLibs[] = {
     "System.Net.Primitives.dll", "System.Net.NameResolution.dll",
     "System.Security.Cryptography.dll", "System.Formats.Asn1.dll",
     "System.Runtime.Numerics.dll",
-    "Joy.Bindings.dll", "JoyGame.dll", NULL   /* TPA 也需要 JoyGame.dll 本体 */
+    "Joy.dll", "JoyGame.dll", NULL   /* TPA 也需要 JoyGame.dll 本体 */
 };
 
 static bool copy_android_clr_lib(const char* dir, const char* name)
 {
     char src[512], dst[512];
-    /* BCL/Joy.Bindings 在 assets/lib/；JoyGame.dll 在 assets 根。 */
+    /* BCL/Joy.dll 在 assets/lib/；JoyGame.dll 在 assets 根。 */
     std::snprintf(src, sizeof(src), "lib/%s", name);
     size_t size = 0;
     void* data = SDL_LoadFile(src, &size);
@@ -226,7 +226,7 @@ static bool setup_clr_dirs()
         setenv("JOY_DATA_DIR", pref, 1);
     }
     /* JOY_CLR_LIB_DIR 由 jcsx.c 的 Android mono embedding 读取，传给
-     * mono_set_assemblies_path 定位 BCL/JoyGame.dll/Joy.Bindings.dll。 */
+     * mono_set_assemblies_path 定位 BCL/JoyGame.dll/Joy.dll。 */
     setenv("JOY_CLR_LIB_DIR", pref, 1);
     setenv("MONO_PATH", pref, 1);
     setenv("MONO_LIB_DIR", pref, 1);

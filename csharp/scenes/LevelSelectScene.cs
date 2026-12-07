@@ -2,10 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using Joy.Api;
 using JoyGame.Config;
-using JoyGame.Runtime;
 using JoyGame.World;
+using JoyGame.Audio;
+using JoyGame.Input;
+using JoyGame.Render;
+using Button = Joy.R2d.Button;
+using Font = Joy.R2d.Font;
+using Jr2d = Joy.R2d.Jr2d;
+using Scrollview = Joy.R2d.Scrollview;
+using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.Scenes
 {
@@ -127,11 +133,11 @@ namespace JoyGame.Scenes
             }
 
             float s = Scale;
-            _view = Bindings.ScrollviewCreate(App.R2d, 0f, 0f, 1f, 1f);
+            _view = Joy.R2d.Scrollview.Create(App.R2d, 0f, 0f, 1f, 1f);
             if (_view != null)
             {
-                Bindings.ScrollviewSetViewPx(_view, ListX * s + App.UiOffsetX, ListY * s, ListW * s, ListH * s);
-                Bindings.ScrollviewSetContent(_view, ListW * s,
+                Joy.R2d.Scrollview.SetViewPx(_view, ListX * s + App.UiOffsetX, ListY * s, ListW * s, ListH * s);
+                Joy.R2d.Scrollview.SetContent(_view, ListW * s,
                     (ListY + MetaCount * RowSpacing + 8f) * s);
             }
 
@@ -140,7 +146,7 @@ namespace JoyGame.Scenes
                 _baseY[i] = ListY + i * RowSpacing;
                 float cxPx = (ListX + ListW * 0.5f) * s + App.UiOffsetX;
                 float cyPx = (_baseY[i] + RowH * 0.5f) * s;
-                _buttons[i] = Bindings.ButtonCreate(App.R2d,
+                _buttons[i] = Joy.R2d.Button.Create(App.R2d,
                     cxPx / App.Width, cyPx / App.Height,
                     (ListW * s) / App.Width, (RowH * s) / App.Height);
                 ApplyPaperButton(_buttons[i]);
@@ -150,22 +156,22 @@ namespace JoyGame.Scenes
 
             {
                 float cxPx = App.Width - 82f * s;
-                _confirm = Bindings.ButtonCreate(App.R2d,
+                _confirm = Joy.R2d.Button.Create(App.R2d,
                     cxPx / App.Width, (286f * s) / App.Height,
                     (116f * s) / App.Width, (32f * s) / App.Height);
                 ApplyPaperButton(_confirm);
-                Bindings.ButtonSetTextOffset(_confirm, 0, 2f);
-                Bindings.ButtonSetTextx(_confirm, App.Assets.FontBig, "开始",
+                Joy.R2d.Button.SetTextOffset(_confirm, 0, 2f);
+                Joy.R2d.Button.SetTextx(_confirm, App.Assets.FontBig, "开始",
                     0, 0, 0, 255);
             }
             {
                 float cxPx = 280f * s + App.UiOffsetX;
-                _back = Bindings.ButtonCreate(App.R2d,
+                _back = Joy.R2d.Button.Create(App.R2d,
                     cxPx / App.Width, (286f * s) / App.Height,
                     (96f * s) / App.Width, (32f * s) / App.Height);
                 ApplyPaperButton(_back);
-                Bindings.ButtonSetTextOffset(_back, 0, 2f);
-                Bindings.ButtonSetTextx(_back, App.Assets.FontBig, "返回",
+                Joy.R2d.Button.SetTextOffset(_back, 0, 2f);
+                Joy.R2d.Button.SetTextx(_back, App.Assets.FontBig, "返回",
                     0, 0, 0, 255);
             }
         }
@@ -174,32 +180,32 @@ namespace JoyGame.Scenes
         {
             if (btn == null) return;
             // 模板 UIStyle::applyPaperButton：常态纯白，悬停/按下为浅灰蓝。
-            Bindings.ButtonSetNormalColor(btn, 255, 255, 255, 255);
-            Bindings.ButtonSetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 255);
-            Bindings.ButtonSetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
+            Joy.R2d.Button.SetNormalColor(btn, 255, 255, 255, 255);
+            Joy.R2d.Button.SetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 255);
+            Joy.R2d.Button.SetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
         }
 
         private void ApplyLevelScroll()
         {
             if (_view == null) return;
-            float off = Bindings.ScrollviewGetOffsetY(_view);
+            float off = Joy.R2d.Scrollview.GetOffsetY(_view);
             for (int i = 0; i < MetaCount; i++)
                 if (_buttons[i] != null)
-                    Bindings.ButtonSetPosition(_buttons[i], ListX * Scale + App.UiOffsetX, _baseY[i] * Scale + off);
+                    Joy.R2d.Button.SetPosition(_buttons[i], ListX * Scale + App.UiOffsetX, _baseY[i] * Scale + off);
         }
 
         private void EnsureSelectedVisible()
         {
             if (_view == null || _selected < 0 || _selected >= MetaCount) return;
             float s = Scale;
-            float off = Bindings.ScrollviewGetOffsetY(_view);
+            float off = Joy.R2d.Scrollview.GetOffsetY(_view);
             float viewTop = ListY * s;
             float viewBot = (ListY + ListH) * s;
             float rowTop = _baseY[_selected] * s + off;
             float rowBot = rowTop + RowH * s;
             if (rowTop < viewTop) off += viewTop - rowTop;
             else if (rowBot > viewBot) off -= rowBot - viewBot;
-            Bindings.ScrollviewSetOffset(_view, Bindings.ScrollviewGetOffsetX(_view), off);
+            Joy.R2d.Scrollview.SetOffset(_view, Joy.R2d.Scrollview.GetOffsetX(_view), off);
             ApplyLevelScroll();
         }
 
@@ -254,23 +260,23 @@ namespace JoyGame.Scenes
                 _hovered = -1;
                 for (int i = 0; i < MetaCount; i++)
                 {
-                    if (_buttons[i] != null && Bindings.ButtonIsHovered(_buttons[i], input.WindowX, input.WindowY))
+                    if (_buttons[i] != null && Joy.R2d.Button.IsHovered(_buttons[i], input.WindowX, input.WindowY))
                     {
                         _pressRow = i;
                         _hovered = i;
-                        Bindings.ButtonSetPressed(_buttons[i], true);
+                        Joy.R2d.Button.SetPressed(_buttons[i], true);
                         break;
                     }
                 }
 
                 if (!_scrollConsumed && _confirm != null &&
-                    Bindings.ButtonIsHovered(_confirm, input.WindowX, input.WindowY))
+                    Joy.R2d.Button.IsHovered(_confirm, input.WindowX, input.WindowY))
                 {
                     App.Audio.PlayUi(UiSoundKind.Click);
                     Confirm();
                 }
                 else if (!_scrollConsumed && _back != null &&
-                    Bindings.ButtonIsHovered(_back, input.WindowX, input.WindowY))
+                    Joy.R2d.Button.IsHovered(_back, input.WindowX, input.WindowY))
                 {
                     App.Audio.PlayUi(UiSoundKind.Click);
                     GoBack();
@@ -280,10 +286,10 @@ namespace JoyGame.Scenes
             {
                 _hovered = -1;
                 for (int i = 0; i < MetaCount; i++)
-                    if (_buttons[i] != null && Bindings.ButtonIsHovered(_buttons[i], input.WindowX, input.WindowY))
+                    if (_buttons[i] != null && Joy.R2d.Button.IsHovered(_buttons[i], input.WindowX, input.WindowY))
                         _hovered = i;
-                if (_confirm != null) Bindings.ButtonIsHovered(_confirm, input.WindowX, input.WindowY);
-                if (_back != null) Bindings.ButtonIsHovered(_back, input.WindowX, input.WindowY);
+                if (_confirm != null) Joy.R2d.Button.IsHovered(_confirm, input.WindowX, input.WindowY);
+                if (_back != null) Joy.R2d.Button.IsHovered(_back, input.WindowX, input.WindowY);
             }
 
             if (released)
@@ -291,16 +297,16 @@ namespace JoyGame.Scenes
                 if (!_scrollConsumed && _pressRow >= 0)
                 {
                     Button row = _buttons[_pressRow];
-                    if (row != null && Bindings.ButtonIsHovered(row, input.WindowX, input.WindowY))
+                    if (row != null && Joy.R2d.Button.IsHovered(row, input.WindowX, input.WindowY))
                     {
                         App.Audio.PlayUi(UiSoundKind.Click);
                         _selected = _pressRow;
                     }
                 }
                 _pressRow = -1;
-                for (int i = 0; i < MetaCount; i++) if (_buttons[i] != null) Bindings.ButtonSetPressed(_buttons[i], false);
-                if (_confirm != null) Bindings.ButtonSetPressed(_confirm, false);
-                if (_back != null) Bindings.ButtonSetPressed(_back, false);
+                for (int i = 0; i < MetaCount; i++) if (_buttons[i] != null) Joy.R2d.Button.SetPressed(_buttons[i], false);
+                if (_confirm != null) Joy.R2d.Button.SetPressed(_confirm, false);
+                if (_back != null) Joy.R2d.Button.SetPressed(_back, false);
                 _scrollConsumed = false;
             }
             _prevMouseLeft = pressed;
@@ -311,7 +317,7 @@ namespace JoyGame.Scenes
             if (_view == null) return;
             if (down)
             {
-                _dragging = Bindings.ScrollviewHit(_view, input.WindowX, input.WindowY);
+                _dragging = Joy.R2d.Scrollview.Hit(_view, input.WindowX, input.WindowY);
                 _dragLastY = input.MouseY;
                 _dragMoved = 0f;
             }
@@ -319,10 +325,10 @@ namespace JoyGame.Scenes
             {
                 float dy = input.MouseY - _dragLastY;
                 _dragLastY = input.MouseY;
-                Bindings.ScrollviewSetOffset(_view,
-                    Bindings.ScrollviewGetOffsetX(_view),
-                    Bindings.ScrollviewGetOffsetY(_view) + dy);
-                Bindings.ScrollviewClamp(_view);
+                Joy.R2d.Scrollview.SetOffset(_view,
+                    Joy.R2d.Scrollview.GetOffsetX(_view),
+                    Joy.R2d.Scrollview.GetOffsetY(_view) + dy);
+                Joy.R2d.Scrollview.Clamp(_view);
                 _dragMoved += Math.Abs(dy);
                 ApplyLevelScroll();
             }
@@ -362,19 +368,19 @@ namespace JoyGame.Scenes
             DrawText(App.Assets.FontBig, "选择关卡", 16f * s, 6f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
 
             string charText = "当前角色：" + CharacterCatalog.Get(App.SelectedCharId).Name;
-            int charW = Bindings.JoyR2dTextMeasureW(App.R2d, App.Assets.FontSmall, charText);
+            int charW = Joy.R2d.Jr2d.TextMeasureW(App.R2d, App.Assets.FontSmall, charText);
             DrawText(App.Assets.FontSmall, charText,
                 App.Width - charW - 16f * s, 11f * s,
                 200, 200, 208);
 
             ApplyLevelScroll();
-            if (_view != null) Bindings.ScrollviewBegin(_view);
+            if (_view != null) Joy.R2d.Scrollview.Begin(_view);
             for (int i = 0; i < MetaCount; i++) DrawLevel(i);
-            if (_view != null) Bindings.ScrollviewEnd(_view);
+            if (_view != null) Joy.R2d.Scrollview.End(_view);
 
             DrawPreviewPanel(_selected);
-            if (_confirm != null) Bindings.ButtonDraw(_confirm);
-            if (_back != null) Bindings.ButtonDraw(_back);
+            if (_confirm != null) Joy.R2d.Button.Draw(_confirm);
+            if (_back != null) Joy.R2d.Button.Draw(_back);
             if (_tipActive) DrawTip();
         }
 
@@ -385,7 +391,7 @@ namespace JoyGame.Scenes
             bool ready = _ready[i];
             float s = Scale;
             float x = ListX * s + App.UiOffsetX;
-            float y = _baseY[i] * s + (_view != null ? Bindings.ScrollviewGetOffsetY(_view) : 0f);
+            float y = _baseY[i] * s + (_view != null ? Joy.R2d.Scrollview.GetOffsetY(_view) : 0f);
             float w = ListW * s;
             float h = RowH * s;
 
@@ -560,16 +566,16 @@ namespace JoyGame.Scenes
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
         {
             if (font == null) return;
-            Bindings.JtextPrintx(App.R2d, font, text,
+            Joy.R2d.Text.Printx(App.R2d, font, text,
                 (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 
         public override void Destroy()
         {
-            Free(_view, Bindings.ScrollviewDestroy);
-            Free(_confirm, Bindings.ButtonDestroy);
-            Free(_back, Bindings.ButtonDestroy);
-            for (int i = 0; i < MetaCount; i++) Free(_buttons[i], Bindings.ButtonDestroy);
+            Free(_view, Joy.R2d.Scrollview.Destroy);
+            Free(_confirm, Joy.R2d.Button.Destroy);
+            Free(_back, Joy.R2d.Button.Destroy);
+            for (int i = 0; i < MetaCount; i++) Free(_buttons[i], Joy.R2d.Button.Destroy);
         }
 
         private static void Free<T>(T obj, Action<T> destroy)

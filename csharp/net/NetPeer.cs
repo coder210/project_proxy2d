@@ -1,4 +1,7 @@
 using System;
+using NetMessage = Joy.Net.NetMessage;
+using Netclient = Joy.Net.Netclient;
+using Netserver = Joy.Net.Netserver;
 
 namespace JoyGame.Net
 {
@@ -40,23 +43,23 @@ namespace JoyGame.Net
     /// </summary>
     public sealed class NetServer : IDisposable
     {
-        private Joy.Api.Netserver _handle;
-        private Joy.Api.NetMessage _message;
+        private Joy.Net.Netserver _handle;
+        private Joy.Net.NetMessage _message;
         private bool _disposed;
 
-        internal NetServer(Joy.Api.Netserver handle)
+        internal NetServer(Joy.Net.Netserver handle)
         {
             _handle = handle ?? throw new ArgumentNullException(nameof(handle));
-            _message = Joy.Api.Bindings.NetmessageCreate();
+            _message = Joy.Net.Net.NetmessageCreate();
         }
 
         public int ConnectionCount =>
-            _handle == null ? 0 : Joy.Api.Bindings.NetserverConnectionCount(_handle);
+            _handle == null ? 0 : Joy.Net.Netserver.ConnectionCount(_handle);
 
         public void Update()
         {
             if (_handle == null) return;
-            Joy.Api.Bindings.NetserverUpdate(_handle);
+            Joy.Net.Netserver.Update(_handle);
         }
 
         /// <summary>轮询一条事件；没有事件返回 false（对应模板 while (poll) 循环）。</summary>
@@ -64,13 +67,13 @@ namespace JoyGame.Net
         {
             ev = null;
             if (_handle == null || _message == null) return false;
-            if (!Joy.Api.Bindings.NetserverPollMessage(_handle, _message)) return false;
+            if (!Joy.Net.Netserver.PollMessage(_handle, _message)) return false;
 
-            int type = Joy.Api.Bindings.NetmessageGetType(_message);
-            int conv = Joy.Api.Bindings.NetmessageGetConv(_message);
+            int type = Joy.Net.Net.NetmessageGetType(_message);
+            int conv = Joy.Net.Net.NetmessageGetConv(_message);
             byte[] data = CopyPayload();
 
-            Joy.Api.Bindings.NetmessageFreeData(_message);
+            Joy.Net.Net.NetmessageFreeData(_message);
 
             ev = new NetEvent
             {
@@ -84,26 +87,26 @@ namespace JoyGame.Net
         public void Send(int conv, byte[] data)
         {
             if (_handle == null || data == null || data.Length == 0) return;
-            Joy.Api.Bindings.NetserverSend(_handle, conv, data);
+            Joy.Net.Netserver.Send(_handle, conv, data);
         }
 
         public void Broadcast(byte[] data)
         {
             if (_handle == null || data == null || data.Length == 0) return;
-            Joy.Api.Bindings.NetserverBroadcast(_handle, data);
+            Joy.Net.Netserver.Broadcast(_handle, data);
         }
 
         public void Offline(int conv)
         {
             if (_handle == null) return;
-            Joy.Api.Bindings.NetserverOffline(_handle, conv);
+            Joy.Net.Netserver.Offline(_handle, conv);
         }
 
         private byte[] CopyPayload()
         {
-            int len = Joy.Api.Bindings.NetmessageGetLen(_message);
+            int len = Joy.Net.Net.NetmessageGetLen(_message);
             if (len <= 0) return null;
-            var copied = Joy.Api.Bindings.NetmessageCopyData(_message, (ulong)len);
+            var copied = Joy.Net.Net.NetmessageCopyData(_message, (ulong)len);
             return copied.Ret > 0 ? copied.Buf : null;
         }
 
@@ -116,13 +119,13 @@ namespace JoyGame.Net
             {
                 // 句柄由 joy_obj 注册并带析构器；显式 destroy 后必须抑制生成类的终结器，
                 // 否则 GC 时 Release 会再次释放同一指针（double free）。
-                Joy.Api.Bindings.NetserverDestroy(_handle);
+                Joy.Net.Netserver.Destroy(_handle);
                 GC.SuppressFinalize(_handle);
                 _handle = null;
             }
             if (_message != null)
             {
-                Joy.Api.Bindings.NetmessageDestroy(_message);
+                Joy.Net.Net.NetmessageDestroy(_message);
                 GC.SuppressFinalize(_message);
                 _message = null;
             }
@@ -132,33 +135,33 @@ namespace JoyGame.Net
     /// <summary>客户端封装（joy_net_netclient_*）。</summary>
     public sealed class NetClient : IDisposable
     {
-        private Joy.Api.Netclient _handle;
-        private Joy.Api.NetMessage _message;
+        private Joy.Net.Netclient _handle;
+        private Joy.Net.NetMessage _message;
         private bool _disposed;
 
-        internal NetClient(Joy.Api.Netclient handle)
+        internal NetClient(Joy.Net.Netclient handle)
         {
             _handle = handle ?? throw new ArgumentNullException(nameof(handle));
-            _message = Joy.Api.Bindings.NetmessageCreate();
+            _message = Joy.Net.Net.NetmessageCreate();
         }
 
         public void Update()
         {
             if (_handle == null) return;
-            Joy.Api.Bindings.NetclientUpdate(_handle);
+            Joy.Net.Netclient.Update(_handle);
         }
 
         public bool Poll(out NetEvent ev)
         {
             ev = null;
             if (_handle == null || _message == null) return false;
-            if (!Joy.Api.Bindings.NetclientPollMessage(_handle, _message)) return false;
+            if (!Joy.Net.Netclient.PollMessage(_handle, _message)) return false;
 
-            int type = Joy.Api.Bindings.NetmessageGetType(_message);
-            int conv = Joy.Api.Bindings.NetmessageGetConv(_message);
+            int type = Joy.Net.Net.NetmessageGetType(_message);
+            int conv = Joy.Net.Net.NetmessageGetConv(_message);
             byte[] data = CopyPayload();
 
-            Joy.Api.Bindings.NetmessageFreeData(_message);
+            Joy.Net.Net.NetmessageFreeData(_message);
 
             ev = new NetEvent
             {
@@ -173,14 +176,14 @@ namespace JoyGame.Net
         public int Send(byte[] data)
         {
             if (_handle == null || data == null || data.Length == 0) return -1;
-            return Joy.Api.Bindings.NetclientSend(_handle, data);
+            return Joy.Net.Netclient.Send(_handle, data);
         }
 
         private byte[] CopyPayload()
         {
-            int len = Joy.Api.Bindings.NetmessageGetLen(_message);
+            int len = Joy.Net.Net.NetmessageGetLen(_message);
             if (len <= 0) return null;
-            var copied = Joy.Api.Bindings.NetmessageCopyData(_message, (ulong)len);
+            var copied = Joy.Net.Net.NetmessageCopyData(_message, (ulong)len);
             return copied.Ret > 0 ? copied.Buf : null;
         }
 
@@ -191,13 +194,13 @@ namespace JoyGame.Net
 
             if (_handle != null)
             {
-                Joy.Api.Bindings.NetclientDestroy(_handle);
+                Joy.Net.Netclient.Destroy(_handle);
                 GC.SuppressFinalize(_handle);
                 _handle = null;
             }
             if (_message != null)
             {
-                Joy.Api.Bindings.NetmessageDestroy(_message);
+                Joy.Net.Net.NetmessageDestroy(_message);
                 GC.SuppressFinalize(_message);
                 _message = null;
             }
@@ -214,7 +217,7 @@ namespace JoyGame.Net
         {
             try
             {
-                return new NetServer(Joy.Api.Bindings.NetserverCreate((int)type, ip ?? "0.0.0.0", port));
+                return new NetServer(Joy.Net.Netserver.Create((int)type, ip ?? "0.0.0.0", port));
             }
             catch (Exception ex)
             {
@@ -227,7 +230,7 @@ namespace JoyGame.Net
         {
             try
             {
-                return new NetClient(Joy.Api.Bindings.NetclientCreate((int)type, host ?? "127.0.0.1", port));
+                return new NetClient(Joy.Net.Netclient.Create((int)type, host ?? "127.0.0.1", port));
             }
             catch (Exception ex)
             {

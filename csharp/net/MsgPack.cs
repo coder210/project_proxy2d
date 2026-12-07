@@ -2,45 +2,45 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-using Joy.Api;
-using B = Joy.Api.Bindings;
+using JoyGame.Numerics;
+using JoyMsgpackPacker = Joy.Codec.JoyMsgpackPacker;
 
 namespace JoyGame.Net
 {
     /// <summary>
     /// Cross-language test vector helper. The msgpack protocol itself now goes
-    /// through the IDL-generated Joy.Api.Bindings; only the smoke test still
+    /// through the IDL-generated Joy.Codec.Msgpack; only the smoke test still
     /// asks for this fixed native-equivalent sequence.
     /// </summary>
     internal static class MsgPackNative
     {
         internal static byte[] TestPackVector()
         {
-            JoyMsgpackPacker pk = B.JoyCodecMsgpackPackerCreate();
+            JoyMsgpackPacker pk = Joy.Codec.Msgpack.PackerCreate();
             try
             {
-                Check(B.JoyCodecMsgpackPackArray(pk, 2));
-                Check(B.JoyCodecMsgpackPackInt(pk, Protocol.CmdPlayerJoin));
-                Check(B.JoyCodecMsgpackPackArray(pk, 3));
-                Check(B.JoyCodecMsgpackPackInt64(pk, 0x1234567890L));
-                Check(B.JoyCodecMsgpackPackInt64(pk, -5L));
-                Check(B.JoyCodecMsgpackPackInt(pk, 7));
+                Check(Joy.Codec.Msgpack.PackArray(pk, 2));
+                Check(Joy.Codec.Msgpack.PackInt(pk, Protocol.CmdPlayerJoin));
+                Check(Joy.Codec.Msgpack.PackArray(pk, 3));
+                Check(Joy.Codec.Msgpack.PackInt64(pk, 0x1234567890L));
+                Check(Joy.Codec.Msgpack.PackInt64(pk, -5L));
+                Check(Joy.Codec.Msgpack.PackInt(pk, 7));
                 return PackerBytes(pk);
             }
             finally
             {
-                B.JoyCodecMsgpackPackerDestroy(pk);
+                Joy.Codec.Msgpack.PackerDestroy(pk);
                 GC.SuppressFinalize(pk);
             }
         }
 
         internal static byte[] PackerBytes(JoyMsgpackPacker pk)
         {
-            ulong n = B.JoyCodecMsgpackPackerSize(pk);
+            ulong n = Joy.Codec.Msgpack.PackerSize(pk);
             if (n > int.MaxValue) throw new InvalidOperationException("Joy.MsgPack: packer too large");
             var bytes = new byte[(int)n];
             for (int i = 0; i < bytes.Length; ++i)
-                bytes[i] = (byte)B.JoyCodecMsgpackPackerByteAt(pk, (ulong)i);
+                bytes[i] = (byte)Joy.Codec.Msgpack.PackerByteAt(pk, (ulong)i);
             return bytes;
         }
 
@@ -60,7 +60,7 @@ namespace JoyGame.Net
 
         public MsgPackWriter()
         {
-            _packer = B.JoyCodecMsgpackPackerCreate();
+            _packer = Joy.Codec.Msgpack.PackerCreate();
             if (_packer == null) throw new InvalidOperationException("Joy.MsgPack: packer create failed");
         }
 
@@ -70,44 +70,44 @@ namespace JoyGame.Net
             return MsgPackNative.PackerBytes(_packer);
         }
 
-        public void WriteNil() => Check(B.JoyCodecMsgpackPackNil(Packer));
-        public void WriteBool(bool value) => Check(B.JoyCodecMsgpackPackBool(Packer, value ? 1 : 0));
-        public void WriteArrayHeader(int count) => Check(B.JoyCodecMsgpackPackArray(Packer, (ulong)Math.Max(0, count)));
+        public void WriteNil() => Check(Joy.Codec.Msgpack.PackNil(Packer));
+        public void WriteBool(bool value) => Check(Joy.Codec.Msgpack.PackBool(Packer, value ? 1 : 0));
+        public void WriteArrayHeader(int count) => Check(Joy.Codec.Msgpack.PackArray(Packer, (ulong)Math.Max(0, count)));
 
         public void WriteInt(long value)
         {
             if (value >= int.MinValue && value <= int.MaxValue)
-                Check(B.JoyCodecMsgpackPackInt(Packer, (int)value));
+                Check(Joy.Codec.Msgpack.PackInt(Packer, (int)value));
             else
-                Check(B.JoyCodecMsgpackPackInt64(Packer, value));
+                Check(Joy.Codec.Msgpack.PackInt64(Packer, value));
         }
 
-        public void WriteInt64(long value) => Check(B.JoyCodecMsgpackPackInt64(Packer, value));
+        public void WriteInt64(long value) => Check(Joy.Codec.Msgpack.PackInt64(Packer, value));
 
-        public void WriteUInt(ulong value) => Check(B.JoyCodecMsgpackPackUint64(Packer, value));
+        public void WriteUInt(ulong value) => Check(Joy.Codec.Msgpack.PackUint64(Packer, value));
 
         public void WriteString(string value)
         {
             byte[] bytes = value == null ? Array.Empty<byte>() : Encoding.UTF8.GetBytes(value);
-            Check(B.JoyCodecMsgpackPackStr(Packer, (ulong)bytes.Length));
+            Check(Joy.Codec.Msgpack.PackStr(Packer, (ulong)bytes.Length));
             if (bytes.Length == 0) return;
-            Check(B.JoyCodecMsgpackPackStrBody(Packer, bytes));
+            Check(Joy.Codec.Msgpack.PackStrBody(Packer, bytes));
         }
 
         public void WriteBinary(byte[] value)
         {
             byte[] bytes = value ?? Array.Empty<byte>();
-            Check(B.JoyCodecMsgpackPackBin(Packer, (ulong)bytes.Length));
+            Check(Joy.Codec.Msgpack.PackBin(Packer, (ulong)bytes.Length));
             if (bytes.Length == 0) return;
-            Check(B.JoyCodecMsgpackPackBinBody(Packer, bytes));
+            Check(Joy.Codec.Msgpack.PackBinBody(Packer, bytes));
         }
 
-        public void WriteFloat(double value) => Check(B.JoyCodecMsgpackPackF64(Packer, value));
+        public void WriteFloat(double value) => Check(Joy.Codec.Msgpack.PackF64(Packer, value));
 
         public void Dispose()
         {
             if (_packer == null) return;
-            B.JoyCodecMsgpackPackerDestroy(_packer);
+            Joy.Codec.Msgpack.PackerDestroy(_packer);
             GC.SuppressFinalize(_packer);
             _packer = null;
         }

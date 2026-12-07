@@ -1,6 +1,9 @@
 using System;
-using Joy.Api;
-using JoyGame.Runtime;
+using JoyGame.Audio;
+using JoyGame.Input;
+using JoyGame.Render;
+using JoyGame.Scenes;
+using Button = Joy.R2d.Button;
 
 namespace JoyGame.Layers
 {
@@ -8,7 +11,7 @@ namespace JoyGame.Layers
     /// 模板 layers/menu_layer.cpp 的移植：
     /// 白底黑框四按钮（单人游戏/联机游戏/设置/退出），命中互斥，
     /// 点击时 push_user_event(MENU_EVENT, code)。
-    /// 四枚按钮走 Joy.Api 的 r2d Button 控件（Painter.ApplyPaperButton 纸白配色），
+    /// 四枚按钮走 Joy.R2d 的 Button 控件（Painter.ApplyPaperButton 纸白配色），
     /// 每帧同步逻辑像素矩形，命中用窗口像素坐标。
     /// </summary>
     internal sealed class MenuLayer
@@ -34,12 +37,12 @@ namespace JoyGame.Layers
             for (int i = 0; i < _buttons.Length; i++)
             {
                 Cell(i, out float x, out float y, out float w, out float h);
-                _buttons[i] = Bindings.ButtonCreate(_app.R2d,
+                _buttons[i] = Joy.R2d.Button.Create(_app.R2d,
                     (x + w * 0.5f) / _app.Width, (y + h * 0.5f) / _app.Height,
                     w / _app.Width, h / _app.Height);
                 Painter.ApplyPaperButton(_buttons[i]);
-                Bindings.ButtonSetTextOffset(_buttons[i], 0, 3f * s);
-                Bindings.ButtonSetTextx(_buttons[i], _app.Assets.FontBig, Labels[i], 0, 0, 0, 255);
+                Joy.R2d.Button.SetTextOffset(_buttons[i], 0, 3f * s);
+                Joy.R2d.Button.SetTextx(_buttons[i], _app.Assets.FontBig, Labels[i], 0, 0, 0, 255);
             }
         }
 
@@ -66,8 +69,8 @@ namespace JoyGame.Layers
             {
                 if (_buttons[i] == null) continue;
                 Cell(i, out float x, out float y, out float w, out float h);
-                Bindings.ButtonSetPosition(_buttons[i], x, y);
-                Bindings.ButtonSetSize(_buttons[i], w, h);
+                Joy.R2d.Button.SetPosition(_buttons[i], x, y);
+                Joy.R2d.Button.SetSize(_buttons[i], w, h);
             }
         }
 
@@ -85,7 +88,7 @@ namespace JoyGame.Layers
             {
                 for (int i = 0; i < _buttons.Length; i++)
                 {
-                    if (_buttons[i] == null || !Bindings.ButtonIsPressed(_buttons[i], mx, my)) continue;
+                    if (_buttons[i] == null || !Joy.R2d.Button.IsPressed(_buttons[i], mx, my)) continue;
                     // 模板必须互斥，否则一次多点会连发（EXIT 最后会退出）
                     _app.Audio.PlayUi(UiSoundKind.Click);
                     _app.Scenes.PostUserEvent(MenuEvent, Codes[i]);
@@ -97,11 +100,11 @@ namespace JoyGame.Layers
             if (released)
             {
                 for (int i = 0; i < _buttons.Length; i++)
-                    if (_buttons[i] != null) Bindings.ButtonSetPressed(_buttons[i], false);
+                    if (_buttons[i] != null) Joy.R2d.Button.SetPressed(_buttons[i], false);
             }
 
             for (int i = 0; i < _buttons.Length; i++)
-                if (_buttons[i] != null) Bindings.ButtonIsHovered(_buttons[i], mx, my);
+                if (_buttons[i] != null) Joy.R2d.Button.IsHovered(_buttons[i], mx, my);
 
             _prevMouseLeft = held;
         }
@@ -110,14 +113,14 @@ namespace JoyGame.Layers
         {
             SyncButtons();
             for (int i = 0; i < _buttons.Length; i++)
-                if (_buttons[i] != null) Bindings.ButtonDraw(_buttons[i]);
+                if (_buttons[i] != null) Joy.R2d.Button.Draw(_buttons[i]);
         }
 
         public void Destroy()
         {
             for (int i = 0; i < _buttons.Length; i++)
             {
-                Free(_buttons[i], Bindings.ButtonDestroy);
+                Free(_buttons[i], Joy.R2d.Button.Destroy);
                 _buttons[i] = null;
             }
         }

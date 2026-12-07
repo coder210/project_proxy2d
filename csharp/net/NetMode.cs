@@ -8,13 +8,6 @@ namespace JoyGame.Net
         Client = 2,
     }
 
-    /// <summary>服务器地址（模板 settings.server_ip / server_port）。</summary>
-    public sealed class NetConfig
-    {
-        public string ServerIp = "192.168.2.28";
-        public int ServerPort = 30000;
-    }
-
     /// <summary>
     /// 运行模式的能力配置（纯数据，移植模板 kModeConfigs）：
     /// 4 种模式是 authoritative / localPlayer / transport / verifyChecksum 的开关组合。

@@ -1,7 +1,9 @@
 using System.Text;
-using Joy.Api;
 using JoyGame.Config;
-using JoyGame.Runtime;
+using JoyGame.Render;
+using Font = Joy.R2d.Font;
+using Jr2d = Joy.R2d.Jr2d;
+using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.Scenes
 {
@@ -71,9 +73,9 @@ namespace JoyGame.Scenes
             else if (_dotCount == 3) text += "...";
 
             Font font = App.Assets.FontBig;
-            int tw = Bindings.JoyR2dTextMeasureW(App.R2d, font, text);
-            int th = Bindings.JoyR2dTextMeasureH(App.R2d, font, text);
-            Bindings.JtextPrintx(App.R2d, font, text,
+            int tw = Joy.R2d.Jr2d.TextMeasureW(App.R2d, font, text);
+            int th = Joy.R2d.Jr2d.TextMeasureH(App.R2d, font, text);
+            Joy.R2d.Text.Printx(App.R2d, font, text,
                 40, 40, 45, 255,
                 (w - tw) * 0.5f, h * 0.5f - 12.0f * s);
         }

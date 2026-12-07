@@ -1,8 +1,14 @@
 using System;
 using System.Collections.Generic;
-using Joy.Api;
 using JoyGame.Net;
-using JoyGame.Runtime;
+using JoyGame.Audio;
+using JoyGame.Input;
+using JoyGame.Render;
+using JoyGame.Scenes;
+using Button = Joy.R2d.Button;
+using Image = Joy.R2d.Image;
+using Joystick = Joy.R2d.Joystick;
+using JoystickGetDirectionResult = Joy.R2d.JoystickGetDirectionResult;
 
 namespace JoyGame.Layers
 {
@@ -86,9 +92,9 @@ namespace JoyGame.Layers
             float w = _app.Width > 0 ? _app.Width : 1f;
             float h = _app.Height > 0 ? _app.Height : 1f;
             // JoystickCreate 的 cx/cy/radius_frac 是比例；后续尺寸变化由 SyncLayout 下发逻辑像素。
-            _stick = Bindings.JoystickCreate(_app.R2d, StickX / w, StickY / h, StickRadius / w);
-            Bindings.JoystickSetTextures(_stick, StickPadPath, StickNubPath);
-            Bindings.JoystickSetDirMode(_stick, DirMode8Way);
+            _stick = Joy.R2d.Joystick.Create(_app.R2d, StickX / w, StickY / h, StickRadius / w);
+            Joy.R2d.Joystick.SetTextures(_stick, StickPadPath, StickNubPath);
+            Joy.R2d.Joystick.SetDirMode(_stick, DirMode8Way);
 
             _attackButton = CreateButton((AttackX + AttackSize * 0.5f) / w,
                                          (AttackY + AttackSize * 0.5f) / h,
@@ -101,32 +107,32 @@ namespace JoyGame.Layers
 
         private Button CreateButton(float cx, float cy, float wf, float hf, string label)
         {
-            Button btn = Bindings.ButtonCreate(_app.R2d, cx, cy, wf, hf);
+            Button btn = Joy.R2d.Button.Create(_app.R2d, cx, cy, wf, hf);
             Painter.ApplyPaperButton(btn);
             if (_app.Assets.FontBig != null)
             {
-                Bindings.ButtonSetTextx(btn, _app.Assets.FontBig, label, 0, 0, 0, 255);
-                Bindings.ButtonSetTextOffset(btn, 0f, 3f * Scale);
+                Joy.R2d.Button.SetTextx(btn, _app.Assets.FontBig, label, 0, 0, 0, 255);
+                Joy.R2d.Button.SetTextOffset(btn, 0f, 3f * Scale);
             }
 
             Image normal = TryLoadImage(ButtonNormalPath);
             if (normal != null)
             {
                 _buttonImages.Add(normal);
-                Bindings.ButtonSetImage(btn, normal);
+                Joy.R2d.Button.SetImage(btn, normal);
             }
             Image pressed = TryLoadImage(ButtonPressedPath);
             if (pressed != null)
             {
                 _buttonImages.Add(pressed);
-                Bindings.ButtonSetPressedImage(btn, pressed);
+                Joy.R2d.Button.SetPressedImage(btn, pressed);
             }
             return btn;
         }
 
         private Image TryLoadImage(string path)
         {
-            try { return Bindings.ImageCreate(_app.R2d, path); }
+            try { return Joy.R2d.Image.Create(_app.R2d, path); }
             catch (InvalidOperationException) { return null; }
         }
 
@@ -134,12 +140,12 @@ namespace JoyGame.Layers
         private void SyncLayout()
         {
             if (_stick == null) return;
-            Bindings.JoystickSetPosition(_stick, StickX, StickY);
-            Bindings.JoystickSetRadius(_stick, StickRadius);
-            Bindings.ButtonSetPosition(_attackButton, AttackX, AttackY);
-            Bindings.ButtonSetSize(_attackButton, AttackSize, AttackSize);
-            Bindings.ButtonSetPosition(_pauseButton, PauseX, PauseY);
-            Bindings.ButtonSetSize(_pauseButton, PauseSize, PauseSize);
+            Joy.R2d.Joystick.SetPosition(_stick, StickX, StickY);
+            Joy.R2d.Joystick.SetRadius(_stick, StickRadius);
+            Joy.R2d.Button.SetPosition(_attackButton, AttackX, AttackY);
+            Joy.R2d.Button.SetSize(_attackButton, AttackSize, AttackSize);
+            Joy.R2d.Button.SetPosition(_pauseButton, PauseX, PauseY);
+            Joy.R2d.Button.SetSize(_pauseButton, PauseSize, PauseSize);
         }
 
         /// <summary>
@@ -157,10 +163,10 @@ namespace JoyGame.Layers
             bool justReleased = !pressed && _prevMouseLeft;
 
             // 暂停优先：点暂停后吞掉本次 click，避免同一次点击既暂停又开火。
-            if (justPressed && _showPauseButton && Bindings.ButtonIsPressed(_pauseButton, wx, wy))
+            if (justPressed && _showPauseButton && Joy.R2d.Button.IsPressed(_pauseButton, wx, wy))
             {
                 ClearTouchState();
-                Bindings.ButtonSetPressed(_pauseButton, false);
+                Joy.R2d.Button.SetPressed(_pauseButton, false);
                 _prevMouseLeft = true;
                 _app.Audio.PlayUi(UiSoundKind.Click);
                 _onPause?.Invoke();
@@ -169,23 +175,23 @@ namespace JoyGame.Layers
 
             if (justPressed)
             {
-                if (Bindings.ButtonIsPressed(_attackButton, wx, wy))
+                if (Joy.R2d.Button.IsPressed(_attackButton, wx, wy))
                 {
                     _attackHeld = true;
                     _input.SetTouchAttack(true);
-                    Bindings.ButtonSetPressed(_attackButton, true);
+                    Joy.R2d.Button.SetPressed(_attackButton, true);
                 }
                 else
                 {
                     // TouchDown 内部做 window→logical 换算；半径外的点击不进入拖拽。
-                    Bindings.JoystickTouchDown(_stick, wx, wy);
-                    _stickDragging = Bindings.JoystickIsDragging(_stick);
+                    Joy.R2d.Joystick.TouchDown(_stick, wx, wy);
+                    _stickDragging = Joy.R2d.Joystick.IsDragging(_stick);
                     if (_stickDragging) ApplyStickFromJoy();
                 }
             }
             else if (pressed && _stickDragging)
             {
-                Bindings.JoystickTouchMove(_stick, wx, wy);
+                Joy.R2d.Joystick.TouchMove(_stick, wx, wy);
                 ApplyStickFromJoy();
             }
 
@@ -197,19 +203,19 @@ namespace JoyGame.Layers
                     _attackHeld = false;
                     _input.SetTouchAttack(false);
                 }
-                Bindings.ButtonSetPressed(_attackButton, false);
-                Bindings.ButtonSetPressed(_pauseButton, false);
+                Joy.R2d.Button.SetPressed(_attackButton, false);
+                Joy.R2d.Button.SetPressed(_pauseButton, false);
                 if (_stickDragging)
                 {
-                    Bindings.JoystickTouchUp(_stick);
+                    Joy.R2d.Joystick.TouchUp(_stick);
                     _stickDragging = false;
                     _input.ClearStickDirections();
                     // 瞄准角 AimStickYawQ 由 PlayScene 按方向掩码锁存，这里不清它。
                 }
             }
 
-            Bindings.ButtonIsHovered(_attackButton, wx, wy);
-            if (_showPauseButton) Bindings.ButtonIsHovered(_pauseButton, wx, wy);
+            Joy.R2d.Button.IsHovered(_attackButton, wx, wy);
+            if (_showPauseButton) Joy.R2d.Button.IsHovered(_pauseButton, wx, wy);
             _prevMouseLeft = pressed;
         }
 
@@ -218,8 +224,8 @@ namespace JoyGame.Layers
         /// </summary>
         private void ApplyStickFromJoy()
         {
-            JoystickGetDirectionResult dir = Bindings.JoystickGetDirection(_stick);
-            float len = Bindings.JoystickGetMagnitude(_stick);
+            JoystickGetDirectionResult dir = Joy.R2d.Joystick.GetDirection(_stick);
+            float len = Joy.R2d.Joystick.GetMagnitude(_stick);
             if (len < StickDeadzone)
             {
                 _input.SetStick(0f, 0f, 0f);
@@ -232,10 +238,10 @@ namespace JoyGame.Layers
         {
             if (_attackHeld) _input.SetTouchAttack(false);
             _attackHeld = false;
-            Bindings.ButtonSetPressed(_attackButton, false);
+            Joy.R2d.Button.SetPressed(_attackButton, false);
             if (_stickDragging)
             {
-                Bindings.JoystickTouchUp(_stick);
+                Joy.R2d.Joystick.TouchUp(_stick);
                 _stickDragging = false;
                 _input.ClearStickDirections();
             }
@@ -267,17 +273,17 @@ namespace JoyGame.Layers
                     sy /= len;
                 }
                 // (0,0) 走 JoystickReset，键盘松开时摇杆头回中。
-                Bindings.JoystickSetVector(_stick, sx, sy);
+                Joy.R2d.Joystick.SetVector(_stick, sx, sy);
             }
-            Bindings.JoystickDraw(_stick);
+            Joy.R2d.Joystick.Draw(_stick);
 
             bool kbAttack = (_input.KeyboardMask & Protocol.InputAttack) != 0;
             // 鼠标/触摸按住时以轮询状态为准，避免键盘视觉同步破坏 ButtonIsPressed。
-            if (!_attackHeld) Bindings.ButtonSetPressed(_attackButton, kbAttack);
-            Bindings.ButtonDraw(_attackButton);
+            if (!_attackHeld) Joy.R2d.Button.SetPressed(_attackButton, kbAttack);
+            Joy.R2d.Button.Draw(_attackButton);
 
             if (!showPauseButton) return;
-            Bindings.ButtonDraw(_pauseButton);
+            Joy.R2d.Button.Draw(_pauseButton);
         }
 
         public void Destroy()
@@ -289,14 +295,14 @@ namespace JoyGame.Layers
             _prevMouseLeft = false;
 
             // 先解绑，避免 ButtonDestroy 顺带释放我们持有的 Image；随后自行释放。
-            if (_attackButton != null) Bindings.ButtonClearImages(_attackButton);
-            if (_pauseButton != null) Bindings.ButtonClearImages(_pauseButton);
-            foreach (Image img in _buttonImages) Free(img, Bindings.ImageDestroy);
+            if (_attackButton != null) Joy.R2d.Button.ClearImages(_attackButton);
+            if (_pauseButton != null) Joy.R2d.Button.ClearImages(_pauseButton);
+            foreach (Image img in _buttonImages) Free(img, Joy.R2d.Image.Destroy);
             _buttonImages.Clear();
 
-            Free(_stick, Bindings.JoystickDestroy);
-            Free(_attackButton, Bindings.ButtonDestroy);
-            Free(_pauseButton, Bindings.ButtonDestroy);
+            Free(_stick, Joy.R2d.Joystick.Destroy);
+            Free(_attackButton, Joy.R2d.Button.Destroy);
+            Free(_pauseButton, Joy.R2d.Button.Destroy);
             _stick = null;
             _attackButton = null;
             _pauseButton = null;

@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using JoyGame.Config;
 using JoyGame.Net;
-using JoyGame.Runtime;
 using JoyGame.World;
+using JoyGame.Numerics;
+using JoyGame.Scenes;
 
 namespace JoyGame.Game
 {

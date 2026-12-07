@@ -1,7 +1,7 @@
 using System;
-using Joy.Api;
+using Jr2d = Joy.R2d.Jr2d;
 
-namespace JoyGame.Runtime
+namespace JoyGame.Input
 {
     /// <summary>
     /// 帧输入快照：键盘状态与按下边沿直接读 joy 的帧级输入，
@@ -32,14 +32,14 @@ namespace JoyGame.Runtime
             AnyKeyDown = false;
             for (int i = 0; i < KeyCount; i++)
             {
-                if (Bindings.JoyInputWasKeyPressed(i)) AnyKeyDown = true;
+                if (Joy.Core.InputState.WasKeyPressed(i)) AnyKeyDown = true;
             }
             // 引擎控件内部会做 window→logical 换算，必须传原始窗口坐标
             WindowX = Joy.Input.mouse_x();
             WindowY = Joy.Input.mouse_y();
             // C# 自绘矩形按逻辑坐标比较
-            MouseX = Bindings.JoyR2dWindowToLogicalX(r2d, WindowX, WindowY);
-            MouseY = Bindings.JoyR2dWindowToLogicalY(r2d, WindowX, WindowY);
+            MouseX = Joy.R2d.Jr2d.WindowToLogicalX(r2d, WindowX, WindowY);
+            MouseY = Joy.R2d.Jr2d.WindowToLogicalY(r2d, WindowX, WindowY);
             _prevMouseLeft = MouseLeft;
             MouseLeft = Joy.Input.mouse_button(1);
             MouseLeftDown = MouseLeft && !_prevMouseLeft;
@@ -53,7 +53,7 @@ namespace JoyGame.Runtime
         public bool GetKeyDown(int scancode)
         {
             return scancode >= 0 && scancode < KeyCount &&
-                   Bindings.JoyInputWasKeyPressed(scancode);
+                   Joy.Core.InputState.WasKeyPressed(scancode);
         }
 
         /// <summary>
@@ -100,12 +100,12 @@ namespace JoyGame.Runtime
         /// <summary>冒烟驱动用：把按键喂给 joy 输入层，边沿与持续状态一起更新。</summary>
         public void SetSimulatedKey(int scancode, bool down)
         {
-            if (scancode >= 0 && scancode < KeyCount) Bindings.JoyInputFeedKey(scancode, down);
+            if (scancode >= 0 && scancode < KeyCount) Joy.Core.InputState.FeedKey(scancode, down);
         }
 
         public void ClearSimulatedKeys()
         {
-            for (int i = 0; i < KeyCount; i++) Bindings.JoyInputFeedKey(i, false);
+            for (int i = 0; i < KeyCount; i++) Joy.Core.InputState.FeedKey(i, false);
         }
     }
 }

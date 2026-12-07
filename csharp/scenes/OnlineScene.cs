@@ -1,7 +1,14 @@
 using System;
-using Joy.Api;
 using JoyGame.Config;
-using JoyGame.Runtime;
+using JoyGame.Audio;
+using JoyGame.Input;
+using JoyGame.Net;
+using JoyGame.Render;
+using Button = Joy.R2d.Button;
+using Font = Joy.R2d.Font;
+using Inputbox = Joy.R2d.Inputbox;
+using Jr2d = Joy.R2d.Jr2d;
+using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.Scenes
 {
@@ -110,21 +117,21 @@ namespace JoyGame.Scenes
             _back = MakeBottomButton("返回", 3, f24, s, lw, lh, false);
 
             float cx = (lw / s - DOpenRight) * s;
-            _directOpen = Bindings.ButtonCreate(App.R2d, cx / lw, (18f * s) / lh,
+            _directOpen = Joy.R2d.Button.Create(App.R2d, cx / lw, (18f * s) / lh,
                 (DOpenW * s) / lw, (DOpenH * s) / lh);
             Painter.ApplyPaperButton(_directOpen);
-            Bindings.ButtonSetTextx(_directOpen, f12, "直连", 0, 0, 0, 255);
-            Bindings.ButtonSetTextOffset(_directOpen, 0, 2f * s);
+            Joy.R2d.Button.SetTextx(_directOpen, f12, "直连", 0, 0, 0, 255);
+            Joy.R2d.Button.SetTextOffset(_directOpen, 0, 2f * s);
 
-            _ipInput = Bindings.InputboxCreate(App.R2d,
+            _ipInput = Joy.R2d.Inputbox.Create(App.R2d,
                 (DlgIpX * s + App.UiOffsetX) / lw, (DlgIpY * s) / lh,
                 (DlgIpW * s) / lw, (DlgRowH * s) / lh, f12);
-            Bindings.InputboxSetText(_ipInput, App.Settings.ServerIp);
+            Joy.R2d.Inputbox.SetText(_ipInput, App.Settings.ServerIp);
 
-            _portInput = Bindings.InputboxCreate(App.R2d,
+            _portInput = Joy.R2d.Inputbox.Create(App.R2d,
                 (DlgPortX * s + App.UiOffsetX) / lw, (DlgPortY * s) / lh,
                 (DlgPortW * s) / lw, (DlgRowH * s) / lh, f12);
-            Bindings.InputboxSetText(_portInput,
+            Joy.R2d.Inputbox.SetText(_portInput,
                 App.Settings.ServerPort.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
             _cancel = MakeDialogButton(DlgCancelX, "取消", f24, s, lw, lh, false);
@@ -137,41 +144,41 @@ namespace JoyGame.Scenes
         {
             float cx = BtnStart + (BtnW + BtnGap) * index + BtnW * 0.5f + App.UiOffsetX;
             float cy = BtnY + BtnH * 0.5f;
-            Button b = Bindings.ButtonCreate(App.R2d,
+            Button b = Joy.R2d.Button.Create(App.R2d,
                 (cx * s) / lw, (cy * s) / lh, (BtnW * s) / lw, (BtnH * s) / lh);
             if (dark) PaintDarkButton(b, font, label);
             else PaintPaperButton(b, font, label);
             // 模板：底部条文字统一下沉 3px。
-            Bindings.ButtonSetTextOffset(b, 0, 3f * s);
+            Joy.R2d.Button.SetTextOffset(b, 0, 3f * s);
             return b;
         }
 
         private Button MakeDialogButton(float designX, string label, Font font,
             float s, float lw, float lh, bool dark)
         {
-            Button b = Bindings.ButtonCreate(App.R2d,
+            Button b = Joy.R2d.Button.Create(App.R2d,
                 (designX * s + App.UiOffsetX) / lw, (DlgBtnY * s) / lh,
                 (DlgBtnW * s) / lw, (DlgBtnH * s) / lh);
             if (dark) PaintDarkButton(b, font, label);
             else PaintPaperButton(b, font, label);
-            Bindings.ButtonSetTextOffset(b, 0, 3f * s);
+            Joy.R2d.Button.SetTextOffset(b, 0, 3f * s);
             return b;
         }
 
         /// <summary>模板深色主按钮：40/64/24 三态 + 米白文字（font24）。</summary>
         private static void PaintDarkButton(Button b, Font font, string label)
         {
-            Bindings.ButtonSetNormalColor(b, 40, 40, 48, 255);
-            Bindings.ButtonSetHoverColor(b, 64, 64, 74, 255);
-            Bindings.ButtonSetPressedColor(b, 24, 24, 30, 255);
-            Bindings.ButtonSetTextx(b, font, label, 245, 243, 237, 255);
+            Joy.R2d.Button.SetNormalColor(b, 40, 40, 48, 255);
+            Joy.R2d.Button.SetHoverColor(b, 64, 64, 74, 255);
+            Joy.R2d.Button.SetPressedColor(b, 24, 24, 30, 255);
+            Joy.R2d.Button.SetTextx(b, font, label, 245, 243, 237, 255);
         }
 
         /// <summary>模板纸白按钮：白/浅灰蓝三态 + 纯黑文字。</summary>
         private static void PaintPaperButton(Button b, Font font, string label)
         {
             Painter.ApplyPaperButton(b);
-            Bindings.ButtonSetTextx(b, font, label, 0, 0, 0, 255);
+            Joy.R2d.Button.SetTextx(b, font, label, 0, 0, 0, 255);
         }
 
         public override void Update(float dt)
@@ -199,7 +206,7 @@ namespace JoyGame.Scenes
             string typed = input.TakeTypedText();
             if (_ipFocused && _ipInput != null)
             {
-                if (input.GetKeyWasPressed(Scancodes.Backspace)) Bindings.InputboxBackspace(_ipInput);
+                if (input.GetKeyWasPressed(Scancodes.Backspace)) Joy.R2d.Inputbox.Backspace(_ipInput);
                 if (typed.Length > 0)
                 {
                     for (int i = 0; i < typed.Length; i++)
@@ -217,7 +224,7 @@ namespace JoyGame.Scenes
             }
             if (_portFocused && _portInput != null)
             {
-                if (input.GetKeyWasPressed(Scancodes.Backspace)) Bindings.InputboxBackspace(_portInput);
+                if (input.GetKeyWasPressed(Scancodes.Backspace)) Joy.R2d.Inputbox.Backspace(_portInput);
                 if (typed.Length > 0)
                 {
                     for (int i = 0; i < typed.Length; i++)
@@ -233,7 +240,7 @@ namespace JoyGame.Scenes
 
         private static void Insert(Inputbox box, string s)
         {
-            Bindings.InputboxInsert(box, s);
+            Joy.R2d.Inputbox.Insert(box, s);
         }
 
         private static int DigitOf(InputSnapshot input)
@@ -253,22 +260,22 @@ namespace JoyGame.Scenes
             {
                 if (down)
                 {
-                    bool hitIp = _ipInput != null && Bindings.InputboxIsHovered(_ipInput, input.WindowX, input.WindowY);
-                    bool hitPort = _portInput != null && Bindings.InputboxIsHovered(_portInput, input.WindowX, input.WindowY);
+                    bool hitIp = _ipInput != null && Joy.R2d.Inputbox.IsHovered(_ipInput, input.WindowX, input.WindowY);
+                    bool hitPort = _portInput != null && Joy.R2d.Inputbox.IsHovered(_portInput, input.WindowX, input.WindowY);
                     if (hitIp)
                     {
-                        _ipFocused = Bindings.InputboxIsPressed(_ipInput, input.WindowX, input.WindowY);
+                        _ipFocused = Joy.R2d.Inputbox.IsPressed(_ipInput, input.WindowX, input.WindowY);
                         _portFocused = false;
                         // Blur 只清焦点、不收起键盘：切框时键盘要保持（见 jr2d 的 IME 竞态说明）
-                        if (_portInput != null) Bindings.InputboxBlur(_portInput);
+                        if (_portInput != null) Joy.R2d.Inputbox.Blur(_portInput);
                         if (_ipFocused) input.ShowSoftKeyboard();
                         else input.HideSoftKeyboard();
                     }
                     else if (hitPort)
                     {
-                        _portFocused = Bindings.InputboxIsPressed(_portInput, input.WindowX, input.WindowY);
+                        _portFocused = Joy.R2d.Inputbox.IsPressed(_portInput, input.WindowX, input.WindowY);
                         _ipFocused = false;
-                        if (_ipInput != null) Bindings.InputboxBlur(_ipInput);
+                        if (_ipInput != null) Joy.R2d.Inputbox.Blur(_ipInput);
                         if (_portFocused) input.ShowSoftKeyboard();
                         else input.HideSoftKeyboard();
                     }
@@ -277,8 +284,8 @@ namespace JoyGame.Scenes
                         _ipFocused = false;
                         _portFocused = false;
                         input.HideSoftKeyboard();
-                        if (_ipInput != null) Bindings.InputboxDefocus(_ipInput);
-                        if (_portInput != null) Bindings.InputboxDefocus(_portInput);
+                        if (_ipInput != null) Joy.R2d.Inputbox.Defocus(_ipInput);
+                        if (_portInput != null) Joy.R2d.Inputbox.Defocus(_portInput);
                     }
 
                     if (Hit(_cancel, input))
@@ -344,29 +351,29 @@ namespace JoyGame.Scenes
 
         private static bool Hit(Button btn, InputSnapshot input)
         {
-            return btn != null && Bindings.ButtonIsHovered(btn, input.WindowX, input.WindowY);
+            return btn != null && Joy.R2d.Button.IsHovered(btn, input.WindowX, input.WindowY);
         }
 
         private void HoverAll(InputSnapshot input)
         {
-            if (_create != null) Bindings.ButtonIsHovered(_create, input.WindowX, input.WindowY);
-            if (_join != null) Bindings.ButtonIsHovered(_join, input.WindowX, input.WindowY);
-            if (_refresh != null) Bindings.ButtonIsHovered(_refresh, input.WindowX, input.WindowY);
-            if (_back != null) Bindings.ButtonIsHovered(_back, input.WindowX, input.WindowY);
-            if (_directOpen != null) Bindings.ButtonIsHovered(_directOpen, input.WindowX, input.WindowY);
-            if (_cancel != null) Bindings.ButtonIsHovered(_cancel, input.WindowX, input.WindowY);
-            if (_connect != null) Bindings.ButtonIsHovered(_connect, input.WindowX, input.WindowY);
+            if (_create != null) Joy.R2d.Button.IsHovered(_create, input.WindowX, input.WindowY);
+            if (_join != null) Joy.R2d.Button.IsHovered(_join, input.WindowX, input.WindowY);
+            if (_refresh != null) Joy.R2d.Button.IsHovered(_refresh, input.WindowX, input.WindowY);
+            if (_back != null) Joy.R2d.Button.IsHovered(_back, input.WindowX, input.WindowY);
+            if (_directOpen != null) Joy.R2d.Button.IsHovered(_directOpen, input.WindowX, input.WindowY);
+            if (_cancel != null) Joy.R2d.Button.IsHovered(_cancel, input.WindowX, input.WindowY);
+            if (_connect != null) Joy.R2d.Button.IsHovered(_connect, input.WindowX, input.WindowY);
         }
 
         private void ClearPressed()
         {
-            if (_create != null) Bindings.ButtonSetPressed(_create, false);
-            if (_join != null) Bindings.ButtonSetPressed(_join, false);
-            if (_refresh != null) Bindings.ButtonSetPressed(_refresh, false);
-            if (_back != null) Bindings.ButtonSetPressed(_back, false);
-            if (_directOpen != null) Bindings.ButtonSetPressed(_directOpen, false);
-            if (_cancel != null) Bindings.ButtonSetPressed(_cancel, false);
-            if (_connect != null) Bindings.ButtonSetPressed(_connect, false);
+            if (_create != null) Joy.R2d.Button.SetPressed(_create, false);
+            if (_join != null) Joy.R2d.Button.SetPressed(_join, false);
+            if (_refresh != null) Joy.R2d.Button.SetPressed(_refresh, false);
+            if (_back != null) Joy.R2d.Button.SetPressed(_back, false);
+            if (_directOpen != null) Joy.R2d.Button.SetPressed(_directOpen, false);
+            if (_cancel != null) Joy.R2d.Button.SetPressed(_cancel, false);
+            if (_connect != null) Joy.R2d.Button.SetPressed(_connect, false);
         }
 
         private void SelectRoomAt(InputSnapshot input)
@@ -389,7 +396,7 @@ namespace JoyGame.Scenes
         {
             if (box == null) return "";
             // 控件内部存的是 UTF-8 字节，按 UTF-8 整体解码（逐字节 (char) 会破坏多字节字符）
-            return Bindings.InputboxGetText(box) ?? "";
+            return Joy.R2d.Inputbox.GetText(box) ?? "";
         }
 
         private void JoinSelected()
@@ -457,11 +464,11 @@ namespace JoyGame.Scenes
             DrawRoomList(s, rooms, f12);
             DrawDetailPanel(s, w, rooms, f24, f12);
 
-            if (_directOpen != null) Bindings.ButtonDraw(_directOpen);
-            if (_create != null) Bindings.ButtonDraw(_create);
-            if (_join != null) Bindings.ButtonDraw(_join);
-            if (_refresh != null) Bindings.ButtonDraw(_refresh);
-            if (_back != null) Bindings.ButtonDraw(_back);
+            if (_directOpen != null) Joy.R2d.Button.Draw(_directOpen);
+            if (_create != null) Joy.R2d.Button.Draw(_create);
+            if (_join != null) Joy.R2d.Button.Draw(_join);
+            if (_refresh != null) Joy.R2d.Button.Draw(_refresh);
+            if (_back != null) Joy.R2d.Button.Draw(_back);
 
             if (_directOpened) DrawDialog(s, f24, f12);
         }
@@ -506,7 +513,7 @@ namespace JoyGame.Scenes
                 DrawText(f12, r.Ip + ":" + r.Port, rx + 12f * s, ry + 24f * s,
                     UiPalette.MetaInkR, UiPalette.MetaInkG, UiPalette.MetaInkB);
                 string count = r.Players + "/" + r.MaxPlayers;
-                int cw = Bindings.JoyR2dTextMeasureW(App.R2d, f12, count);
+                int cw = Joy.R2d.Jr2d.TextMeasureW(App.R2d, f12, count);
                 DrawText(f12, count, rx + _rowW - 10f * s - cw, ry + 5f * s,
                     UiPalette.MetaInkR, UiPalette.MetaInkG, UiPalette.MetaInkB);
             }
@@ -560,16 +567,16 @@ namespace JoyGame.Scenes
                 UiPalette.SubInkR, UiPalette.SubInkG, UiPalette.SubInkB);
             DrawText(f12, "端口", (DlgX + 16f) * s + App.UiOffsetX, (DlgY + 87f) * s,
                 UiPalette.SubInkR, UiPalette.SubInkG, UiPalette.SubInkB);
-            if (_ipInput != null) Bindings.InputboxDraw(_ipInput);
-            if (_portInput != null) Bindings.InputboxDraw(_portInput);
-            if (_cancel != null) Bindings.ButtonDraw(_cancel);
-            if (_connect != null) Bindings.ButtonDraw(_connect);
+            if (_ipInput != null) Joy.R2d.Inputbox.Draw(_ipInput);
+            if (_portInput != null) Joy.R2d.Inputbox.Draw(_portInput);
+            if (_cancel != null) Joy.R2d.Button.Draw(_cancel);
+            if (_connect != null) Joy.R2d.Button.Draw(_connect);
         }
 
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
         {
             if (font == null) return;
-            Bindings.JtextPrintx(App.R2d, font, text,
+            Joy.R2d.Text.Printx(App.R2d, font, text,
                 (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 
@@ -577,15 +584,15 @@ namespace JoyGame.Scenes
         {
             App.Input.HideSoftKeyboard();
             LanDiscovery.Get().Stop();
-            Free(_create, Bindings.ButtonDestroy);
-            Free(_join, Bindings.ButtonDestroy);
-            Free(_refresh, Bindings.ButtonDestroy);
-            Free(_back, Bindings.ButtonDestroy);
-            Free(_directOpen, Bindings.ButtonDestroy);
-            Free(_cancel, Bindings.ButtonDestroy);
-            Free(_connect, Bindings.ButtonDestroy);
-            Free(_ipInput, Bindings.InputboxDestroy);
-            Free(_portInput, Bindings.InputboxDestroy);
+            Free(_create, Joy.R2d.Button.Destroy);
+            Free(_join, Joy.R2d.Button.Destroy);
+            Free(_refresh, Joy.R2d.Button.Destroy);
+            Free(_back, Joy.R2d.Button.Destroy);
+            Free(_directOpen, Joy.R2d.Button.Destroy);
+            Free(_cancel, Joy.R2d.Button.Destroy);
+            Free(_connect, Joy.R2d.Button.Destroy);
+            Free(_ipInput, Joy.R2d.Inputbox.Destroy);
+            Free(_portInput, Joy.R2d.Inputbox.Destroy);
         }
 
         private static void Free<T>(T obj, Action<T> destroy)

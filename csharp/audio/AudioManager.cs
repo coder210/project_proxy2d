@@ -1,8 +1,11 @@
 using System;
 using System.IO;
-using Joy.Api;
+using JoyGame.Config;
+using JoyGame.Render;
+using AudioBgm = Joy.Audio.AudioBgm;
+using AudioShot = Joy.Audio.AudioShot;
 
-namespace JoyGame.Runtime
+namespace JoyGame.Audio
 {
     /// <summary>UI 音效的三条用途（模板 ui_sfx.h）。</summary>
     internal enum UiSoundKind
@@ -103,7 +106,7 @@ namespace JoyGame.Runtime
             DestroyShot(ref _bow);
             if (_gameDev != 0)
             {
-                try { Bindings.AudioCloseDevice(_gameDev); } catch (Exception) { }
+                try { Joy.Audio.Engine.CloseDevice(_gameDev); } catch (Exception) { }
                 _gameDev = 0;
             }
             _gameInited = false;
@@ -113,7 +116,7 @@ namespace JoyGame.Runtime
         public void PlayBow()
         {
             if (!EnsureGame() || _bow == null) return;
-            try { Bindings.AudioShotPlay(_bow); } catch (Exception) { }
+            try { Joy.Audio.Shot.Play(_bow); } catch (Exception) { }
         }
 
         // ---------------- UI 音效 ----------------
@@ -141,7 +144,7 @@ namespace JoyGame.Runtime
             if (i < 0 || i >= _uiShots.Length) return;
             AudioShot shot = _uiShots[i];
             if (shot == null) return;
-            try { Bindings.AudioShotPlay(shot); } catch (Exception) { }
+            try { Joy.Audio.Shot.Play(shot); } catch (Exception) { }
         }
 
         // ---------------- 设置页试听 ----------------
@@ -158,7 +161,7 @@ namespace JoyGame.Runtime
             _previewBgm = CreateBgm(BgmPath, _previewDev);
             if (_previewBgm == null)
             {
-                try { Bindings.AudioCloseDevice(_previewDev); } catch (Exception) { }
+                try { Joy.Audio.Engine.CloseDevice(_previewDev); } catch (Exception) { }
                 _previewDev = 0;
                 return;
             }
@@ -170,7 +173,7 @@ namespace JoyGame.Runtime
             DestroyBgm(ref _previewBgm);
             if (_previewDev != 0)
             {
-                try { Bindings.AudioCloseDevice(_previewDev); } catch (Exception) { }
+                try { Joy.Audio.Engine.CloseDevice(_previewDev); } catch (Exception) { }
                 _previewDev = 0;
             }
         }
@@ -200,7 +203,7 @@ namespace JoyGame.Runtime
             for (int i = 0; i < _uiShots.Length; i++) DestroyShot(ref _uiShots[i]);
             if (_uiDev != 0)
             {
-                try { Bindings.AudioCloseDevice(_uiDev); } catch (Exception) { }
+                try { Joy.Audio.Engine.CloseDevice(_uiDev); } catch (Exception) { }
                 _uiDev = 0;
             }
             _uiInited = false;
@@ -212,7 +215,7 @@ namespace JoyGame.Runtime
         {
             try
             {
-                uint dev = Bindings.AudioOpenDevice();
+                uint dev = Joy.Audio.Engine.OpenDevice();
                 if (dev == 0) Joy.Host.log("[audio] " + tag + " device unavailable, muted");
                 return dev;
             }
@@ -231,10 +234,10 @@ namespace JoyGame.Runtime
             {
                 switch (Path.GetExtension(path).ToLowerInvariant())
                 {
-                    case ".ogg": return Bindings.AudioShotCreateOgg(path, device);
-                    case ".mp3": return Bindings.AudioShotCreateMp3(path, device);
-                    case ".flac": return Bindings.AudioShotCreateFlac(path, device);
-                    default: return Bindings.AudioShotCreate(path, device);
+                    case ".ogg": return Joy.Audio.Shot.CreateOgg(path, device);
+                    case ".mp3": return Joy.Audio.Shot.CreateMp3(path, device);
+                    case ".flac": return Joy.Audio.Shot.CreateFlac(path, device);
+                    default: return Joy.Audio.Shot.Create(path, device);
                 }
             }
             catch (Exception)
@@ -251,10 +254,10 @@ namespace JoyGame.Runtime
             {
                 switch (Path.GetExtension(path).ToLowerInvariant())
                 {
-                    case ".ogg": return Bindings.AudioBgmCreateOgg(path, device);
-                    case ".mp3": return Bindings.AudioBgmCreateMp3(path, device);
-                    case ".flac": return Bindings.AudioBgmCreateFlac(path, device);
-                    default: return Bindings.AudioBgmCreate(path, device);
+                    case ".ogg": return Joy.Audio.Bgm.CreateOgg(path, device);
+                    case ".mp3": return Joy.Audio.Bgm.CreateMp3(path, device);
+                    case ".flac": return Joy.Audio.Bgm.CreateFlac(path, device);
+                    default: return Joy.Audio.Bgm.Create(path, device);
                 }
             }
             catch (Exception)
@@ -267,19 +270,19 @@ namespace JoyGame.Runtime
         private static void SetShotGain(AudioShot shot, float gain)
         {
             if (shot == null) return;
-            try { Bindings.AudioShotSetGain(shot, gain); } catch (Exception) { }
+            try { Joy.Audio.Shot.SetGain(shot, gain); } catch (Exception) { }
         }
 
         private static void SetBgmGain(AudioBgm bgm, float gain)
         {
             if (bgm == null) return;
-            try { Bindings.AudioBgmSetGain(bgm, gain); } catch (Exception) { }
+            try { Joy.Audio.Bgm.SetGain(bgm, gain); } catch (Exception) { }
         }
 
         private static void DestroyShot(ref AudioShot shot)
         {
             if (shot == null) return;
-            try { Bindings.AudioShotDestroy(shot); } catch (Exception) { }
+            try { Joy.Audio.Shot.Destroy(shot); } catch (Exception) { }
             GC.SuppressFinalize(shot);   // 已显式释放，避免终结器重复 Release
             shot = null;
         }
@@ -287,7 +290,7 @@ namespace JoyGame.Runtime
         private static void DestroyBgm(ref AudioBgm bgm)
         {
             if (bgm == null) return;
-            try { Bindings.AudioBgmDestroy(bgm); } catch (Exception) { }
+            try { Joy.Audio.Bgm.Destroy(bgm); } catch (Exception) { }
             GC.SuppressFinalize(bgm);
             bgm = null;
         }

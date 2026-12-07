@@ -1,9 +1,14 @@
 using System;
 using System.Text;
-using Joy.Api;
 using JoyGame.Config;
-using JoyGame.Runtime;
 using JoyGame.Scenes;
+using JoyGame.Audio;
+using JoyGame.Input;
+using JoyGame.Render;
+using Button = Joy.R2d.Button;
+using Font = Joy.R2d.Font;
+using Jr2d = Joy.R2d.Jr2d;
+using Slider = Joy.R2d.Slider;
 
 namespace JoyGame.Layers
 {
@@ -230,13 +235,13 @@ namespace JoyGame.Layers
 
         private Button CreateButton(UiRect rect, string text, bool danger)
         {
-            Button button = Bindings.ButtonCreate(_app.R2d,
+            Button button = Joy.R2d.Button.Create(_app.R2d,
                 (rect.X + rect.W * 0.5f) / _app.Width,
                 (rect.Y + rect.H * 0.5f) / _app.Height,
                 rect.W / _app.Width,
                 rect.H / _app.Height);
             Painter.ApplyPaperButton(button);
-            Bindings.ButtonSetTextx(button, _app.Assets.FontBig, text,
+            Joy.R2d.Button.SetTextx(button, _app.Assets.FontBig, text,
                                     danger ? 170u : 0u,
                                     danger ? 40u : 0u,
                                     danger ? 40u : 0u,
@@ -247,14 +252,14 @@ namespace JoyGame.Layers
 
         private Slider CreateSlider(UiRect rect, float initial)
         {
-            Slider slider = Bindings.SliderCreate(_app.R2d,
+            Slider slider = Joy.R2d.Slider.Create(_app.R2d,
                 rect.X / _app.Width, rect.Y / _app.Height,
                 rect.W / _app.Width, rect.H / _app.Height,
                 0f, 1f, initial);
-            Bindings.SliderSetColorU32(slider, 0, Rgba(UiPalette.LineR, UiPalette.LineG, UiPalette.LineB));
-            Bindings.SliderSetColorU32(slider, 1, Rgba(UiPalette.InkR, UiPalette.InkG, UiPalette.InkB));
-            Bindings.SliderSetColorU32(slider, 2, Rgba(UiPalette.CardR, UiPalette.CardG, UiPalette.CardB));
-            Bindings.SliderSetColorU32(slider, 3, Rgba(UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB));
+            Joy.R2d.Slider.SetColorU32(slider, 0, Rgba(UiPalette.LineR, UiPalette.LineG, UiPalette.LineB));
+            Joy.R2d.Slider.SetColorU32(slider, 1, Rgba(UiPalette.InkR, UiPalette.InkG, UiPalette.InkB));
+            Joy.R2d.Slider.SetColorU32(slider, 2, Rgba(UiPalette.CardR, UiPalette.CardG, UiPalette.CardB));
+            Joy.R2d.Slider.SetColorU32(slider, 3, Rgba(UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB));
             SyncSlider(slider, rect);
             return slider;
         }
@@ -275,40 +280,40 @@ namespace JoyGame.Layers
         private void SyncButton(Button button, UiRect rect)
         {
             if (button == null) return;
-            Bindings.ButtonSetPosition(button, rect.X, rect.Y);
-            Bindings.ButtonSetSize(button, rect.W, rect.H);
-            Bindings.ButtonSetTextOffset(button, 0f, 2f * Scale);
+            Joy.R2d.Button.SetPosition(button, rect.X, rect.Y);
+            Joy.R2d.Button.SetSize(button, rect.W, rect.H);
+            Joy.R2d.Button.SetTextOffset(button, 0f, 2f * Scale);
         }
 
         private static void SyncSlider(Slider slider, UiRect rect)
         {
             if (slider == null) return;
-            Bindings.SliderSetRect(slider, rect.X, rect.Y, rect.W, rect.H);
+            Joy.R2d.Slider.SetRect(slider, rect.X, rect.Y, rect.W, rect.H);
         }
 
         private static bool ButtonPressed(Button button, float mx, float my)
         {
-            return button != null && Bindings.ButtonIsPressed(button, mx, my);
+            return button != null && Joy.R2d.Button.IsPressed(button, mx, my);
         }
 
         private static void ButtonHover(Button button, float mx, float my)
         {
-            if (button != null) Bindings.ButtonIsHovered(button, mx, my);
+            if (button != null) Joy.R2d.Button.IsHovered(button, mx, my);
         }
 
         private void HandleSlider(Slider slider, float mx, float my, bool click, bool held)
         {
             if (slider == null) return;
-            Bindings.SliderIsHovered(slider, mx, my);
-            if (click) Bindings.SliderIsPressed(slider, mx, my);
-            if (held) Bindings.SliderDragMove(slider, mx, my);
+            Joy.R2d.Slider.IsHovered(slider, mx, my);
+            if (click) Joy.R2d.Slider.IsPressed(slider, mx, my);
+            if (held) Joy.R2d.Slider.DragMove(slider, mx, my);
         }
 
         private void SyncSettingsFromSliders()
         {
             if (_bgmSlider != null)
             {
-                float v = Bindings.SliderGetValue(_bgmSlider);
+                float v = Joy.R2d.Slider.GetValue(_bgmSlider);
                 if (Math.Abs(v - _app.Settings.BgmVolume) >= 0.001f)
                 {
                     _app.Settings.BgmVolume = v;
@@ -319,7 +324,7 @@ namespace JoyGame.Layers
 
             if (_sfxSlider != null)
             {
-                float v = Bindings.SliderGetValue(_sfxSlider);
+                float v = Joy.R2d.Slider.GetValue(_sfxSlider);
                 if (Math.Abs(v - _app.Settings.SfxVolume) >= 0.001f)
                 {
                     _app.Settings.SfxVolume = v;
@@ -344,12 +349,12 @@ namespace JoyGame.Layers
 
         private static void ButtonSetPressed(Button button, bool pressed)
         {
-            if (button != null) Bindings.ButtonSetPressed(button, pressed);
+            if (button != null) Joy.R2d.Button.SetPressed(button, pressed);
         }
 
         private static void SliderSetPressed(Slider slider, bool pressed)
         {
-            if (slider != null) Bindings.SliderSetPressed(slider, pressed);
+            if (slider != null) Joy.R2d.Slider.SetPressed(slider, pressed);
         }
 
         private static uint Rgba(int r, int g, int b)
@@ -373,10 +378,10 @@ namespace JoyGame.Layers
                 DrawTextCentered(_app.Assets.FontBig, "暂 停",
                                  panel.X + panel.W * 0.5f, panel.Y + 18f * s,
                                  InkR, InkG, InkB);
-                Bindings.ButtonDraw(_resumeButton);
-                Bindings.ButtonDraw(_settingsButton);
-                Bindings.ButtonDraw(_mainMenuButton);
-                Bindings.ButtonDraw(_quitButton);
+                Joy.R2d.Button.Draw(_resumeButton);
+                Joy.R2d.Button.Draw(_settingsButton);
+                Joy.R2d.Button.Draw(_mainMenuButton);
+                Joy.R2d.Button.Draw(_quitButton);
                 return;
             }
 
@@ -392,8 +397,8 @@ namespace JoyGame.Layers
                 DrawTextCentered(_app.Assets.FontBig, sub,
                                  panel.X + panel.W * 0.5f, panel.Y + 56f * s,
                                  90, 90, 98);
-                Bindings.ButtonDraw(_confirmCancelButton);
-                Bindings.ButtonDraw(_confirmOkButton);
+                Joy.R2d.Button.Draw(_confirmCancelButton);
+                Joy.R2d.Button.Draw(_confirmOkButton);
                 return;
             }
 
@@ -408,9 +413,9 @@ namespace JoyGame.Layers
                          InkR, InkG, InkB);
                 DrawText(_app.Assets.FontBig, "音效", panel.X + 22f * s, panel.Y + 112f * s,
                          InkR, InkG, InkB);
-                Bindings.SliderDraw(_bgmSlider);
-                Bindings.SliderDraw(_sfxSlider);
-                Bindings.ButtonDraw(_settingsBackButton);
+                Joy.R2d.Slider.Draw(_bgmSlider);
+                Joy.R2d.Slider.Draw(_sfxSlider);
+                Joy.R2d.Button.Draw(_settingsBackButton);
             }
         }
 
@@ -497,13 +502,13 @@ namespace JoyGame.Layers
         private int TextWidth(Font font, string text)
         {
             if (font == null || string.IsNullOrEmpty(text)) return 0;
-            return Bindings.JoyR2dTextMeasureW(_app.R2d, font, text);
+            return Joy.R2d.Jr2d.TextMeasureW(_app.R2d, font, text);
         }
 
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
         {
             if (font == null || string.IsNullOrEmpty(text)) return;
-            Bindings.JtextPrintx(_app.R2d, font, text,
+            Joy.R2d.Text.Printx(_app.R2d, font, text,
                                  (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 
@@ -516,15 +521,15 @@ namespace JoyGame.Layers
         {
             SaveSettingsIfDirty();
             _page = Page.None;
-            Free(_resumeButton, Bindings.ButtonDestroy);
-            Free(_settingsButton, Bindings.ButtonDestroy);
-            Free(_mainMenuButton, Bindings.ButtonDestroy);
-            Free(_quitButton, Bindings.ButtonDestroy);
-            Free(_confirmCancelButton, Bindings.ButtonDestroy);
-            Free(_confirmOkButton, Bindings.ButtonDestroy);
-            Free(_settingsBackButton, Bindings.ButtonDestroy);
-            Free(_bgmSlider, Bindings.SliderDestroy);
-            Free(_sfxSlider, Bindings.SliderDestroy);
+            Free(_resumeButton, Joy.R2d.Button.Destroy);
+            Free(_settingsButton, Joy.R2d.Button.Destroy);
+            Free(_mainMenuButton, Joy.R2d.Button.Destroy);
+            Free(_quitButton, Joy.R2d.Button.Destroy);
+            Free(_confirmCancelButton, Joy.R2d.Button.Destroy);
+            Free(_confirmOkButton, Joy.R2d.Button.Destroy);
+            Free(_settingsBackButton, Joy.R2d.Button.Destroy);
+            Free(_bgmSlider, Joy.R2d.Slider.Destroy);
+            Free(_sfxSlider, Joy.R2d.Slider.Destroy);
             _resumeButton = null;
             _settingsButton = null;
             _mainMenuButton = null;
