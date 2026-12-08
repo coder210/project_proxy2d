@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- CoreCLR 宿主：与 Joy.Bindings 一致用 net8.0 -->
+    <!-- CoreCLR 宿主：与 Joy 绑定工程一致用 net8.0 -->
     <TargetFramework>net8.0</TargetFramework>
     <!-- RID 由 publish 时的 `-r <rid>` 显式指定，这里不预先声明 RuntimeIdentifiers：
      * 声明了会让 restore 为全部 RID 解析 runtime/host pack，离线构建（本地 nupkg 源）
@@ -21,8 +21,8 @@
     <JoyCSharpDir Condition="'$(JoyCSharpDir)' == ''">$(MSBuildProjectDirectory)/../third_party/joy/modules/cs</JoyCSharpDir>
   </PropertyGroup>
   <ItemGroup>
-    <!-- 所有 Joy.* 声明由 joy 子项目的 Joy.Bindings.csproj 提供（程序集引用） -->
-    <ProjectReference Include="$(JoyCSharpDir)/Joy.Bindings.csproj" />
+    <!-- 所有 Joy.* 声明由 joy 子项目的 Joy.csproj 提供（程序集引用） -->
+    <ProjectReference Include="$(JoyCSharpDir)/Joy.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- 应用入口 JoyEntry 位于 csharp 根目录 -->

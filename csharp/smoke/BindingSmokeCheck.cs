@@ -17,7 +17,6 @@ namespace JoyGame.Smoke
         internal static bool Passed { get; private set; }
         internal static string Detail { get; private set; } = "not-run";
         private static string _vec2Detail = "n/a";
-        private static string _r3dDetail = "n/a";
         private static string _utf8Detail = "n/a";
         private static string _rayDetail = "n/a";
 
@@ -89,16 +88,8 @@ namespace JoyGame.Smoke
             _rayDetail = "hit=" + ray.Hit + " d=" + ray.Distance + " p=" + ray.PointX + "," + ray.PointY
                        + " n=" + ray.NormalX + "," + ray.NormalY;
 
-            // r3d L3 手写适配：7 个 internal call 用空句柄跑通（headless 安全，不碰 GPU）
-            bool r3dOk = Joy.R3d.R3dExt.SelfTest(out _r3dDetail);
 
-            // r3d L3/L2 手写适配第二批：18 个 internal call 空句柄自检
-            string r3dPlusDetail;
-            bool r3dPlusOk = Joy.R3d.R3dExtPlus.SelfTest(out r3dPlusDetail);
-            _r3dDetail += " | plus=" + r3dPlusDetail;
-            r3dOk = r3dOk && r3dPlusOk;
-
-            return seedOk && hashOk && vec2Ok && textOk && outOk && utf8Ok && rayOk && r3dOk;
+            return seedOk && hashOk && vec2Ok && textOk && outOk && utf8Ok && rayOk;
         }
 
         /* P4 前置检查：新链路 public 入口不能把 IntPtr / 裸句柄暴露给业务层。 */
@@ -108,10 +99,9 @@ namespace JoyGame.Smoke
             {
                 if (t.Namespace == null || !t.Namespace.StartsWith("Joy", StringComparison.Ordinal)) continue;
                 if (t.Namespace == "Joy.Internal") continue;
-                /* 宿主互操作入口天然收/吐 IntPtr（lookup 函数指针、借用的原生句柄、
-                 * 手写 r3d 适配的纹理 ID），它们不属于脚本公开 API，不参与「无裸指针」约束。 */
-                if (t == typeof(Joy.NativeFuncs) || t == typeof(Joy.HostHandles)
-                    || t == typeof(Joy.R3d.R3dExt) || t == typeof(Joy.R3d.R3dExtPlus)) continue;
+                /* 宿主互操作入口天然收/吐 IntPtr（lookup 函数指针、借用的原生句柄），
+                 * 它们不属于脚本公开 API，不参与「无裸指针」约束。 */
+                if (t == typeof(Joy.NativeFuncs)) continue;
                 foreach (MethodInfo m in t.GetMethods(
                     BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
                 {
@@ -158,7 +148,7 @@ namespace JoyGame.Smoke
                        + " destroyed=" + (deadNow - dead0)
                        + " real=" + realOk + " opaque=" + opaqueOk
                        + " vec2=" + _vec2Detail + " utf8=" + _utf8Detail
-                       + " ray=" + _rayDetail + " r3d=" + _r3dDetail;
+                       + " ray=" + _rayDetail;
                 Joy.Host.log("[api.cs] " + (Passed ? "PASS " : "FAIL ") + Detail);
             }
             catch (Exception ex)

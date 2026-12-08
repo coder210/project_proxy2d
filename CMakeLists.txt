@@ -306,7 +306,7 @@ if(JOY_MODULE_CS AND TARGET joy_module_cs AND NOT EMSCRIPTEN)
     # 干净 checkout 没有 obj/：命令行 MSBuild 不隐式 restore，显式还原并串进依赖链。
     add_custom_target(project_proxy2d_cs_restore
         COMMAND ${_cs_dotnet} restore "${_cs_proj}"
-        COMMENT "dotnet restore csharp (+ Joy.Bindings)"
+        COMMENT "dotnet restore csharp (+ Joy)"
         VERBATIM)
     add_custom_target(project_proxy2d_cs_managed
         COMMAND ${_cs_dotnet} build "${_cs_proj}" -c $<IF:$<CONFIG:Debug>,Debug,Release> -o "${_cs_out}"
