@@ -27,12 +27,11 @@ namespace JoyGame.Render
         private const float EnemyThickM = 0.16f;
         private const float Pi = 3.14159265f;
 
-        // 纹理按"1 格 = 16 像素"（GameConfig.PixelsPerCell）的基准生成，绘制时按 cell/16 缩放。
+        // 纹理胶囊按"1 格 = 16 像素"的基准生成，绘制时整体映射到血条实际尺寸。
         private const int PlayerTexW = 12;
         private const int PlayerTexH = 4;
         private const int EnemyTexW = 9;
         private const int EnemyTexH = 3;
-        private const float BaseCell = 16f;
 
         private readonly GameApp _app;
         private readonly Image _track;
@@ -86,9 +85,8 @@ namespace JoyGame.Render
             byte g = (byte)((c >> 8) & 0xFF);
             byte b = (byte)(c & 0xFF);
 
-            float s = cell / BaseCell;
             DrawBar(_track, GetFill(r, g, b, false), PlayerTexW, PlayerTexH,
-                    cx, cy, dx, dy, rad, ratio, len, thick, s);
+                    cx, cy, dx, dy, rad, ratio, len, thick);
         }
 
         /// <summary>敌人血条：水平悬浮在精灵正上方，固定朱砂红。</summary>
@@ -102,9 +100,8 @@ namespace JoyGame.Render
             float pad = cell * 0.02f;
             float cy = sy - spriteHeightPx * 0.5f - cell * 0.06f - (thick * 0.5f + pad);
 
-            float s = cell / BaseCell;
             DrawBar(_trackEnemy, GetFill(200, 60, 50, true), EnemyTexW, EnemyTexH,
-                    sx, cy, 1f, 0f, 0f, ratio, len, thick, s);
+                    sx, cy, 1f, 0f, 0f, ratio, len, thick);
         }
 
         /// <summary>按角色主色取填充纹理；资产命名用 RGB 十六进制，缺纹理时只画轨道。</summary>
@@ -120,20 +117,22 @@ namespace JoyGame.Render
         }
 
         /// <summary>
-        /// 轨道 1:1 居中，填充从 -长轴端按 ratio 延伸（等价模板"自左侧填充"）。
+        /// 轨道与填充同为 len×thick，填充从 -长轴端按 ratio 延伸（等价模板"自左侧填充"）。
         /// 填充用整张胶囊纹理水平缩放，因此两端保持圆头；纹理尺寸很小，缩放不会有明显失真。
+        /// 轨道不再按原纹素尺寸放大，避免深色轨道在填充满血时外露成一圈黑边。
         /// </summary>
         private void DrawBar(Image track, Image fill,
                              int texW, int texH, float cx, float cy,
                              float dx, float dy, float rot, float ratio,
-                             float len, float thick, float s)
+                             float len, float thick)
         {
             if (track == null) return;
             if (ratio < 0f) ratio = 0f;
             else if (ratio > 1f) ratio = 1f;
 
             Joy.R2d.Image.DrawEx(track, 0f, 0f, texW + 2, texH + 2, cx, cy, rot,
-                                 s, s, (texW + 2) * 0.5f, (texH + 2) * 0.5f);
+                                 len / (texW + 2), thick / (texH + 2),
+                                 (texW + 2) * 0.5f, (texH + 2) * 0.5f);
             if (ratio <= 0f || fill == null) return;
 
             float fillLen = len * ratio;
