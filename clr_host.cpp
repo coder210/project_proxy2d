@@ -311,7 +311,7 @@ bool clr_host_init(int argc, char* argv[])
             { "VIDEO",    SDL_INIT_VIDEO,    true  },
             { "EVENTS",   SDL_INIT_EVENTS,   true  },
             { "AUDIO",    SDL_INIT_AUDIO,    false },
-            { "JOYSTICK", SDL_INIT_JOYSTICK, false },
+            { "GAMEPAD",  SDL_INIT_GAMEPAD,  false },
         };
         for (size_t k = 0; k < SDL_arraysize(kSteps); ++k) {
             SDL_Log("[host] SDL init %s ...", kSteps[k].name);

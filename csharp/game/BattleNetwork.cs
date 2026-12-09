@@ -92,6 +92,10 @@ namespace JoyGame.Game
 
         /// <summary>本地玩家连接槽位；单机/房主固定 1，客户端由 loading 下发。</summary>
         public int LocalConv = 1;
+        /// <summary>本地双人 P2 的保留 Conv；只在无传输的 Single 模式启用，避免与远端连接冲突。</summary>
+        public const int LocalConv2 = 2;
+        /// <summary>本地玩家数：1 为原流程，2 仅由本地双人菜单开启。</summary>
+        public int LocalPlayerCount = 1;
         /// <summary>客户端最后一次 loading 快照帧号（用于丢弃过期命令帧）。</summary>
         public int ServerFrameId;
 
@@ -166,7 +170,7 @@ namespace JoyGame.Game
         {
             get
             {
-                int n = _cfg.LocalPlayer ? 1 : 0;
+                int n = _cfg.LocalPlayer ? LocalPlayerCount : 0;
                 if (_server != null) n += _server.ConnectionCount;
                 return n < 1 ? 1 : n;
             }
@@ -223,6 +227,15 @@ namespace JoyGame.Game
 
         public void Tick(int localMask, int localYaw)
         {
+            Tick(localMask, localYaw, 0, Protocol.AimYawInvalid);
+        }
+
+        /// <summary>
+        /// 本地玩家输入采集。第二组只在 Single 本地双人时有效；
+        /// 联机客户端仍只上报自己那一个 Conv，避免破坏帧同步。
+        /// </summary>
+        public void Tick(int localMask, int localYaw, int secondMask, int secondYaw)
+        {
             if (!_cfg.Authoritative)
             {
                 SendInput(localMask, localYaw);
@@ -238,6 +251,16 @@ namespace JoyGame.Game
                     Attack = (localMask & Protocol.InputAttack) != 0 ? 1 : 0,
                     YawQ = localYaw,
                 };
+                if (LocalPlayerCount >= 2)
+                {
+                    _inputsByConv[LocalConv2] = new Protocol.PlayerInput
+                    {
+                        Conv = LocalConv2,
+                        Dir = secondMask & Protocol.InputDirMask,
+                        Attack = (secondMask & Protocol.InputAttack) != 0 ? 1 : 0,
+                        YawQ = secondYaw,
+                    };
+                }
             }
 
             int frameId = _nextFrameId++;

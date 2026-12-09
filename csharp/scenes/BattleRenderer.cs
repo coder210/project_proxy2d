@@ -137,7 +137,8 @@ namespace JoyGame.Scenes
         }
 
         /// <summary>相机跟随"插值后"的玩家；客户端在 loading/join 完成前先把地图摆到中间。</summary>
-        public void UpdateCamera(GameWorld map, BattleWorld battle, Player localPlayer, float renderAlpha)
+        public void UpdateCamera(GameWorld map, BattleWorld battle, Player localPlayer, float renderAlpha,
+                                 Player partner = null)
         {
             if (map == null) return;
             float cell = GameConfig.PixelsPerCell * Scale;
@@ -155,8 +156,14 @@ namespace JoyGame.Scenes
             }
 
             // 相机跟随"插值后"的玩家位置，避免整张地图以 20Hz 一起跳。
+            // 本地双人没有分屏，取两人中点，尽量把两个角色都留在画面里。
             float px = RenderCenterX(focus, renderAlpha) * cell;
             float py = RenderCenterY(focus, renderAlpha) * cell;
+            if (partner != null)
+            {
+                px = (px + RenderCenterX(partner, renderAlpha) * cell) * 0.5f;
+                py = (py + RenderCenterY(partner, renderAlpha) * cell) * 0.5f;
+            }
 
             _camX = mapW > _app.Width ? Clamp(px - _app.Width * 0.5f, 0f, mapW - _app.Width)
                                      : (mapW - _app.Width) * 0.5f;

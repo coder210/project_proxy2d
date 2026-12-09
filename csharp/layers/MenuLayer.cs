@@ -21,9 +21,10 @@ namespace JoyGame.Layers
         public const int MenuOnline = 2;
         public const int MenuSettings = 3;
         public const int MenuExit = 4;
+        public const int MenuLocalCoop = 5;
 
-        private static readonly string[] Labels = { "单人游戏", "联机游戏", "设置", "退出" };
-        private static readonly int[] Codes = { MenuStart, MenuOnline, MenuSettings, MenuExit };
+        private static readonly string[] Labels = { "单人游戏", "本地双人", "联机游戏", "设置", "退出" };
+        private static readonly int[] Codes = { MenuStart, MenuLocalCoop, MenuOnline, MenuSettings, MenuExit };
 
         private readonly GameHost _app;
         private readonly Button[] _buttons = new Button[Labels.Length];
@@ -55,7 +56,7 @@ namespace JoyGame.Layers
             w = 120.0f * s;
             h = 44.0f * s;
             float gap = 12.0f * s;
-            float block = h * 4 + gap * 3;
+            float block = h * Labels.Length + gap * (Labels.Length - 1);
             float startY = (_app.Height - block) * 0.5f + 20.0f * s;
             // 按当前逻辑宽度居中：宽屏下等价于设计稿中心 240*s 加 UiOffsetX。
             x = (_app.Width - w) * 0.5f;

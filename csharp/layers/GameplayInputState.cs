@@ -12,8 +12,9 @@ namespace JoyGame.Layers
         public int KeyboardMask;
         public int StickMask;
         public int TouchAttackMask;
+        public int GamepadMask;
 
-        public int Mask => KeyboardMask | StickMask | TouchAttackMask;
+        public int Mask => KeyboardMask | StickMask | TouchAttackMask | GamepadMask;
 
         public void SetKeyboard(int mask)
         {
@@ -26,13 +27,24 @@ namespace JoyGame.Layers
         /// </summary>
         public void SetStick(float dx, float dy, float magnitude)
         {
-            StickMask &= ~Protocol.InputDirMask;
-            if (magnitude <= 0.25f) return;
+            StickMask = (StickMask & ~Protocol.InputDirMask) | DirectionMask(dx, dy, magnitude);
+        }
 
-            if (dy < -0.35f) StickMask |= Protocol.InputUp;
-            if (dy > 0.35f) StickMask |= Protocol.InputDown;
-            if (dx < -0.35f) StickMask |= Protocol.InputLeft;
-            if (dx > 0.35f) StickMask |= Protocol.InputRight;
+        /// <summary>物理手柄单独占一组位，清手柄时不会误伤屏幕摇杆/触摸攻击。</summary>
+        public void SetGamepadStick(float dx, float dy, float magnitude)
+        {
+            GamepadMask = (GamepadMask & ~Protocol.InputDirMask) | DirectionMask(dx, dy, magnitude);
+        }
+
+        private static int DirectionMask(float dx, float dy, float magnitude)
+        {
+            if (magnitude <= 0.25f) return 0;
+            int mask = 0;
+            if (dy < -0.35f) mask |= Protocol.InputUp;
+            if (dy > 0.35f) mask |= Protocol.InputDown;
+            if (dx < -0.35f) mask |= Protocol.InputLeft;
+            if (dx > 0.35f) mask |= Protocol.InputRight;
+            return mask;
         }
 
         public void ClearStickDirections()
@@ -46,12 +58,19 @@ namespace JoyGame.Layers
             else TouchAttackMask &= ~Protocol.InputAttack;
         }
 
+        public void SetGamepadAttack(bool down)
+        {
+            if (down) GamepadMask |= Protocol.InputAttack;
+            else GamepadMask &= ~Protocol.InputAttack;
+        }
+
         /// <summary>暂停/销毁时清移动与攻击位；瞄准角保持锁存。</summary>
         public void ClearAll()
         {
             KeyboardMask = 0;
             StickMask = 0;
             TouchAttackMask = 0;
+            GamepadMask = 0;
         }
     }
 }

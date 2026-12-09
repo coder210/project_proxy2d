@@ -1,0 +1,115 @@
+using System;
+using JoyGame.Layers;
+
+namespace JoyGame.Input
+{
+    /// <summary>一帧的手柄快照。轴值与 SDL_GamepadAxis 编码一致，已归一化到 [-1,1]。</summary>
+    internal struct GamepadSnapshot
+    {
+        public bool Connected;
+        public float LeftX;
+        public float LeftY;
+        public float RightTrigger;
+        public bool South;
+        public bool DpadUp;
+        public bool DpadDown;
+        public bool DpadLeft;
+        public bool DpadRight;
+    }
+
+    /// <summary>输入源抽象：真实手柄走 joy API，冒烟检查可注入假快照。</summary>
+    internal interface IGamepadSource
+    {
+        GamepadSnapshot Read(int index);
+    }
+
+    /// <summary>SDL_GamepadAxis / SDL_GamepadButton 在 SDL3 里的固定编码。</summary>
+    internal sealed class JoyGamepadSource : IGamepadSource
+    {
+        public const int AxisLeftX = 0;
+        public const int AxisLeftY = 1;
+        public const int AxisRightTrigger = 5;
+
+        public const int ButtonSouth = 0;
+        public const int ButtonDpadUp = 11;
+        public const int ButtonDpadDown = 12;
+        public const int ButtonDpadLeft = 13;
+        public const int ButtonDpadRight = 14;
+
+        public GamepadSnapshot Read(int index)
+        {
+            Joy.Core.Gamepad.Poll();
+            if (index < 0 || index >= Joy.Core.Gamepad.Count()) return default;
+            if (!Joy.Core.Gamepad.IsConnected(index)) return default;
+
+            return new GamepadSnapshot
+            {
+                Connected = true,
+                LeftX = Joy.Core.Gamepad.GetAxis(index, AxisLeftX),
+                LeftY = Joy.Core.Gamepad.GetAxis(index, AxisLeftY),
+                RightTrigger = Joy.Core.Gamepad.GetAxis(index, AxisRightTrigger),
+                South = Joy.Core.Gamepad.GetButton(index, ButtonSouth),
+                DpadUp = Joy.Core.Gamepad.GetButton(index, ButtonDpadUp),
+                DpadDown = Joy.Core.Gamepad.GetButton(index, ButtonDpadDown),
+                DpadLeft = Joy.Core.Gamepad.GetButton(index, ButtonDpadLeft),
+                DpadRight = Joy.Core.Gamepad.GetButton(index, ButtonDpadRight),
+            };
+        }
+    }
+
+    internal static class GamepadInput
+    {
+        public static IGamepadSource Source { get; set; } = new JoyGamepadSource();
+
+        public static GamepadSnapshot Read(int index = 0)
+        {
+            return Source != null ? Source.Read(index) : default;
+        }
+    }
+
+    /// <summary>
+    /// 手柄快照 → 玩法输入的纯映射。放在独立静态类里，冒烟检查无需建场景即可断言。
+    /// 左摇杆或十字键走方向位；A 键或 RT 走攻击位。
+    /// </summary>
+    internal static class GamepadInputMapper
+    {
+        private const float Deadzone = 0.25f;
+        private const float TriggerAttackThreshold = 0.5f;
+
+        public static void ResolveVector(GamepadSnapshot gp, out float dx, out float dy, out float len)
+        {
+            dx = gp.LeftX;
+            dy = gp.LeftY;
+
+            bool dpad = gp.DpadUp || gp.DpadDown || gp.DpadLeft || gp.DpadRight;
+            if (dpad)
+            {
+                dx = (gp.DpadRight ? 1f : 0f) - (gp.DpadLeft ? 1f : 0f);
+                dy = (gp.DpadDown ? 1f : 0f) - (gp.DpadUp ? 1f : 0f);
+            }
+
+            len = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (!dpad && len > 1f)
+            {
+                dx /= len;
+                dy /= len;
+                len = 1f;
+            }
+            if (len < Deadzone)
+            {
+                dx = 0f;
+                dy = 0f;
+                len = 0f;
+            }
+        }
+
+        public static void Apply(GameplayInputState state, GamepadSnapshot gp)
+        {
+            if (state == null) return;
+            ResolveVector(gp, out float dx, out float dy, out float len);
+            state.SetGamepadStick(dx, dy, len);
+            state.SetGamepadAttack(gp.Connected &&
+                (gp.South || gp.RightTrigger >= TriggerAttackThreshold));
+        }
+    }
+}

@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Net;
-using System.Net.Sockets;
 using System.Text;
 using JoyGame.Config;
 using JoyGame.Audio;
@@ -226,61 +224,75 @@ namespace JoyGame.Scenes
                     {
                         Joy.R2d.ComboboxInput.SetText(_ipCombo, _ipItems[idx]);
                         Joy.R2d.ComboboxInput.SetOpen(_ipCombo, false);
-                        _ipFocused = true;
+                        SetIpFocus(input, true);
                         return true;
                     }
                     // 再点输入框本身表示收起；点其它地方也收起并失焦。
                     _ipFocused = inRect && !inArrow;
                     Joy.R2d.ComboboxInput.SetOpen(_ipCombo, false);
-                    if (_ipFocused) input.ShowSoftKeyboard();
-                    else input.HideSoftKeyboard();
+                    SetIpFocus(input, _ipFocused);
                     return inRect;
                 }
                 if (inArrow)
                 {
                     // 展开候选：先收键盘，否则列表被输入法挡住。
-                    _ipFocused = false;
-                    input.HideSoftKeyboard();
+                    SetIpFocus(input, false);
                     Joy.R2d.ComboboxInput.SetOpen(_ipCombo, true);
                     return true;
                 }
                 if (inRect)
                 {
-                    _ipFocused = true;
-                    input.ShowSoftKeyboard();
+                    SetIpFocus(input, true);
                     // 桌面没有软键盘，保留"点输入框即展开候选"的旧交互。
                     if (!input.SoftKeyboard) Joy.R2d.ComboboxInput.SetOpen(_ipCombo, true);
                     return true;
                 }
-                _ipFocused = false;
-                input.HideSoftKeyboard();
+                SetIpFocus(input, false);
                 return false;
             }
-            if (!_ipFocused) return false;
+            if (!_ipFocused || !Joy.R2d.ComboboxInput.IsFocused(_ipCombo)) return false;
 
-            string text = GetText(_ipCombo, true);
-            if (input.GetKeyWasPressed(Scancodes.Backspace) && text.Length > 0)
-                text = text.Substring(0, text.Length - 1);
+            if (input.GetKeyWasPressed(Scancodes.Backspace))
+                Joy.R2d.ComboboxInput.Backspace(_ipCombo);
 
+            string text = Joy.R2d.ComboboxInput.GetText(_ipCombo) ?? string.Empty;
             string typed = input.TakeTypedText();
             if (typed.Length > 0)
             {
-                // IME/软键盘提交的文字：只保留数字与第一个小数点。
-                for (int i = 0; i < typed.Length && text.Length < 15; i++)
+                // IME/软键盘提交的文字：按 IPv4 前缀规则逐字过滤，再走 joy 控件插入。
+                StringBuilder accepted = new StringBuilder(typed.Length);
+                for (int i = 0; i < typed.Length; i++)
                 {
-                    char ch = typed[i];
-                    if ((ch >= '0' && ch <= '9') || (ch == '.' && !text.Contains(".")))
-                        text += ch;
+                    string candidate = text + typed[i];
+                    if (!IsIpv4Prefix(candidate)) continue;
+                    accepted.Append(typed[i]);
+                    text = candidate;
                 }
+                if (accepted.Length > 0) Joy.R2d.ComboboxInput.Insert(_ipCombo, accepted.ToString());
             }
             else
             {
                 int digit = DigitOf(input);
-                if (digit >= 0 && text.Length < 15) text += (char)('0' + digit);
-                else if (input.GetKeyWasPressed(Scancodes.Period) && text.Length < 15 && !text.Contains(".")) text += ".";
+                if (digit >= 0)
+                {
+                    string s = ((char)('0' + digit)).ToString();
+                    if (IsIpv4Prefix(text + s)) Joy.R2d.ComboboxInput.Insert(_ipCombo, s);
+                }
+                else if (input.GetKeyWasPressed(Scancodes.Period))
+                {
+                    if (IsIpv4Prefix(text + ".")) Joy.R2d.ComboboxInput.Insert(_ipCombo, ".");
+                }
             }
-            Joy.R2d.ComboboxInput.SetText(_ipCombo, text);
             return false;
+        }
+
+        private void SetIpFocus(InputSnapshot input, bool focused)
+        {
+            _ipFocused = focused;
+            if (focused) Joy.R2d.ComboboxInput.Focus(_ipCombo);
+            else Joy.R2d.ComboboxInput.Blur(_ipCombo);
+            if (focused) input.ShowSoftKeyboard();
+            else input.HideSoftKeyboard();
         }
 
         private void HandlePortInput(InputSnapshot input, float mx, float my, bool click)
@@ -303,13 +315,15 @@ namespace JoyGame.Scenes
 
             if (input.GetKeyWasPressed(Scancodes.Backspace)) Joy.R2d.Inputbox.Backspace(_portInput);
 
+            string text = GetText(_portInput);
             string typed = input.TakeTypedText();
             if (typed.Length > 0)
             {
                 StringBuilder digits = new StringBuilder(typed.Length);
                 for (int i = 0; i < typed.Length; i++)
                     if (typed[i] >= '0' && typed[i] <= '9') digits.Append(typed[i]);
-                if (digits.Length > 0) Joy.R2d.Inputbox.Insert(_portInput, digits.ToString());
+                if (digits.Length > 0 && IsPortPrefix(text + digits.ToString()))
+                    Joy.R2d.Inputbox.Insert(_portInput, digits.ToString());
             }
             else
             {
@@ -317,7 +331,7 @@ namespace JoyGame.Scenes
                 if (digit >= 0)
                 {
                     string s = ((char)('0' + digit)).ToString();
-                    Joy.R2d.Inputbox.Insert(_portInput, s);
+                    if (IsPortPrefix(text + s)) Joy.R2d.Inputbox.Insert(_portInput, s);
                 }
             }
         }
@@ -338,8 +352,65 @@ namespace JoyGame.Scenes
             return -1;
         }
 
+        // IPv4 输入规则留在业务层：控件只负责通用文本编辑，不内嵌 IP 语法。
+        // 允许输入过程中的前缀（"192." / "192.168.2."），完整地址要求四段且每段 0..255。
+        private static bool IsIpv4Prefix(string text)
+        {
+            if (text.Length == 0) return true;
+            string[] parts = text.Split('.');
+            if (parts.Length > 4) return false;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string octet = parts[i];
+                // 末尾点是正在输入下一段，允许；中间空段（"1..2"）不允许。
+                if (octet.Length == 0) return i == parts.Length - 1;
+                if (octet.Length > 3) return false;
+                int value = 0;
+                for (int j = 0; j < octet.Length; j++)
+                {
+                    char ch = octet[j];
+                    if (ch < '0' || ch > '9') return false;
+                    value = value * 10 + (ch - '0');
+                }
+                if (value > 255) return false;
+            }
+            return true;
+        }
+
+        private static bool IsIpv4Address(string text)
+        {
+            string[] parts = text.Split('.');
+            if (parts.Length != 4) return false;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (parts[i].Length == 0 || parts[i].Length > 3) return false;
+                int value = 0;
+                for (int j = 0; j < parts[i].Length; j++)
+                {
+                    char ch = parts[i][j];
+                    if (ch < '0' || ch > '9') return false;
+                    value = value * 10 + (ch - '0');
+                }
+                if (value > 255) return false;
+            }
+            return true;
+        }
+
+        private static bool IsPortPrefix(string text)
+        {
+            if (text.Length == 0 || text.Length > 5) return false;
+            int value = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char ch = text[i];
+                if (ch < '0' || ch > '9') return false;
+                value = value * 10 + (ch - '0');
+            }
+            return value <= 65535;
+        }
+
         // 控件内部存的是 UTF-8 字节，必须按 UTF-8 整体解码（逐字节 (char) 会破坏多字节字符）
-        private static string GetText(ComboboxInput ci, bool ip)
+        private static string GetText(ComboboxInput ci)
         {
             return Joy.R2d.ComboboxInput.GetText(ci) ?? string.Empty;
         }
@@ -354,10 +425,13 @@ namespace JoyGame.Scenes
             int n = 0;
             try
             {
-                foreach (IPAddress addr in Dns.GetHostAddresses(Dns.GetHostName()))
+                int count = Joy.Sys.Socket.GetLocalIpCount();
+                for (int i = 0; i < count && n < max; i++)
                 {
-                    if (addr.AddressFamily != AddressFamily.InterNetwork || n >= max) continue;
-                    outItems[n++] = addr.ToString();
+                    // JOY_MAX_IP = 127，这里按整个缓冲区容量取，避免长接口名被截断。
+                    var item = Joy.Sys.Socket.GetLocalIp(i, 128);
+                    if (item.Ret <= 0 || string.IsNullOrEmpty(item.Buf)) continue;
+                    outItems[n++] = item.Buf;
                 }
             }
             catch (Exception ex)
@@ -374,12 +448,14 @@ namespace JoyGame.Scenes
             SettingsStore s = App.Settings;
             bool changed = false;
 
-            string ip = GetText(_ipCombo, true);
-            if (ip != s.ServerIp) { s.ServerIp = ip; changed = true; }
+            string ip = GetText(_ipCombo);
+            // 只保存完整 IPv4，避免输入中途的后缀被写进 settings.cfg。
+            if (IsIpv4Address(ip) && ip != s.ServerIp) { s.ServerIp = ip; changed = true; }
 
             string portText = GetText(_portInput);
             if (int.TryParse(portText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int port) &&
-                port != s.ServerPort) { s.ServerPort = port; changed = true; }
+                port > 0 && port <= 65535 && port != s.ServerPort)
+            { s.ServerPort = port; changed = true; }
 
             float bgm = Joy.R2d.Slider.GetValue(_bgmSlider);
             if (Math.Abs(bgm - s.BgmVolume) > 0.0001f)

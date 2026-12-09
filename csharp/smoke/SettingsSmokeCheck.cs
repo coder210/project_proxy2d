@@ -1,0 +1,257 @@
+using System;
+using System.IO;
+using System.Reflection;
+using JoyGame.Config;
+using JoyGame.Input;
+using JoyGame.Render;
+using JoyGame.Scenes;
+using ComboboxInput = Joy.R2d.ComboboxInput;
+using Inputbox = Joy.R2d.Inputbox;
+
+namespace JoyGame.Smoke
+{
+    /// <summary>
+    /// 设置页输入回归（只在 PROXY2D_SETTINGS_SMOKE=1 下运行）：
+    ///   1) 用真实鼠标点击进入 IP 编辑态，并验证 IP/端口之间会互相转移焦点；
+    ///   2) 用模拟按键验证 IP 可输入多个点、非法 IPv4 前缀被拒、不完整 IP 不写设置；
+    ///   3) 验证端口拒绝 &gt;65535、边界值 65535 可保存；
+    ///   4) 验证 joy 本机 IP 枚举至少有结果（无网卡时走 127.0.0.1 回退）。
+    /// 检查前后会还原 settings.cfg，避免污染日常运行环境。
+    /// </summary>
+    internal static class SettingsSmokeCheck
+    {
+        internal static bool Passed { get; private set; }
+        internal static string Detail { get; private set; } = "not-run";
+
+        private const float Dt = 1.0f / 60.0f;
+        private const float IpX = 200f;
+        private const float IpY = 52f;
+        private const float PortX = 200f;
+        private const float PortY = 92f;
+
+        internal static void Run()
+        {
+            string stage = "init";
+            GameHost app = null;
+            string settingsPath = AssetPaths.Resolve(SettingsStore.FileName);
+            bool hadFile = false;
+            byte[] fileBefore = null;
+            bool hasSettingsSnapshot = false;
+            string ipBefore = null;
+            int portBefore = 0;
+            float bgmBefore = 0f;
+            float sfxBefore = 0f;
+            bool fullscreenBefore = false;
+            bool collisionBefore = false;
+
+            try
+            {
+                stage = "settings-snapshot";
+                hadFile = File.Exists(settingsPath);
+                if (hadFile) fileBefore = File.ReadAllBytes(settingsPath);
+
+                app = new GameHost(480, 320, 0);
+                ipBefore = app.Settings.ServerIp;
+                portBefore = app.Settings.ServerPort;
+                bgmBefore = app.Settings.BgmVolume;
+                sfxBefore = app.Settings.SfxVolume;
+                fullscreenBefore = app.Settings.Fullscreen;
+                collisionBefore = app.Settings.ShowCollision;
+                hasSettingsSnapshot = true;
+
+                // 固定初值，让所有断言与机器上已有的 settings.cfg 无关。
+                app.Settings.ServerIp = "1.2.3.4";
+                app.Settings.ServerPort = 30000;
+                app.Settings.BgmVolume = 0.5f;
+                app.Settings.SfxVolume = 1.0f;
+                app.Settings.Fullscreen = false;
+                app.Settings.ShowCollision = false;
+
+                stage = "scene";
+                app.Assets.Load(app.R2d);
+                app.Scenes.Push(new SettingsScene(app));
+                SettingsScene scene = (SettingsScene)app.Scenes.Current;
+                ComboboxInput ipCombo = Field<ComboboxInput>(scene, "_ipCombo");
+                Inputbox portInput = Field<Inputbox>(scene, "_portInput");
+
+                ComboboxInput.SetText(ipCombo, "1.2.3.4");
+                Inputbox.SetText(portInput, "30000");
+                ComboboxInput.Blur(ipCombo);
+                Inputbox.Blur(portInput);
+                Joy.Core.InputState.Reset();
+
+                stage = "ip-focus";
+                // 第一次点开候选，第二次点输入框收起并进入编辑。
+                Click(app, IpX, IpY);
+                Click(app, IpX, IpY);
+                Check(ComboboxInput.IsFocused(ipCombo), "IP control did not take focus");
+                Check(!Inputbox.IsFocused(portInput), "port control must stay defocused");
+                Check(!ComboboxInput.IsOpen(ipCombo), "IP dropdown must close on second click");
+
+                stage = "ip-multi-dot";
+                ComboboxInput.SetText(ipCombo, string.Empty);
+                TypeText(app, "1.2.3.4");
+                Check(Text(ipCombo) == "1.2.3.4", "multiple dots rejected: " + Text(ipCombo));
+                TypeKey(app, Scancodes.Backspace);
+                Check(Text(ipCombo) == "1.2.3.", "IP backspace failed: " + Text(ipCombo));
+                TypeKey(app, Scancodes.DigitKey(4));
+                Check(Text(ipCombo) == "1.2.3.4", "IP re-entry failed: " + Text(ipCombo));
+                Check(app.Settings.ServerIp == "1.2.3.4", "complete IP was not kept");
+
+                stage = "ip-prefix";
+                ComboboxInput.SetText(ipCombo, string.Empty);
+                TypeText(app, "256.");
+                // 256 越界时第三位已被拒，末点落在 "25." 上仍是合法前缀。
+                Check(Text(ipCombo) == "25.", "invalid IPv4 prefix accepted: " + Text(ipCombo));
+                Check(app.Settings.ServerIp == "1.2.3.4", "incomplete IP was saved: " + app.Settings.ServerIp);
+
+                stage = "port-focus";
+                Click(app, PortX, PortY);
+                Check(!ComboboxInput.IsFocused(ipCombo), "IP control was not blurred on port click");
+                Check(Inputbox.IsFocused(portInput), "port control did not take focus");
+
+                stage = "port-range";
+                Inputbox.SetText(portInput, "6553");
+                app.Settings.ServerPort = 6553;
+                TypeKey(app, Scancodes.DigitKey(6));
+                Check(Text(portInput) == "6553", "port >65535 accepted: " + Text(portInput));
+                TypeKey(app, Scancodes.DigitKey(5));
+                Check(Text(portInput) == "65535", "port boundary 65535 rejected: " + Text(portInput));
+                Check(app.Settings.ServerPort == 65535, "port boundary was not saved");
+                TypeKey(app, Scancodes.DigitKey(1));
+                Check(Text(portInput) == "65535", "sixth port digit accepted: " + Text(portInput));
+
+                stage = "ip-refocus";
+                Click(app, IpX, IpY);
+                Click(app, IpX, IpY);
+                Check(ComboboxInput.IsFocused(ipCombo), "IP control did not regain focus");
+                Check(!Inputbox.IsFocused(portInput), "port control was not blurred on IP click");
+
+                stage = "local-ips";
+                string[] ips = new string[8];
+                int count = LocalIps(ips);
+                Check(count > 0 && !string.IsNullOrEmpty(ips[0]), "local IP enumeration returned nothing");
+                bool fallback = count == 1 && ips[0] == "127.0.0.1";
+
+                Passed = true;
+                Detail = "ip-dots=ok ip-prefix=ok ip-save=ok port-range=ok focus=ok" +
+                         " local-ips=" + count + (fallback ? " fallback=127.0.0.1" : string.Empty);
+                Joy.Host.log("[settings-smoke] PASS " + Detail);
+                Joy.Host.set_exit_code(0);
+            }
+            catch (Exception ex)
+            {
+                Fail(stage, ex.GetType().Name + ": " + ex.Message);
+            }
+            finally
+            {
+                if (app != null)
+                {
+                    app.Scenes.Reset();
+                    app.Audio.Shutdown();
+                    if (hasSettingsSnapshot)
+                    {
+                        app.Settings.ServerIp = ipBefore;
+                        app.Settings.ServerPort = portBefore;
+                        app.Settings.BgmVolume = bgmBefore;
+                        app.Settings.SfxVolume = sfxBefore;
+                        app.Settings.Fullscreen = fullscreenBefore;
+                        app.Settings.ShowCollision = collisionBefore;
+                    }
+                }
+                Joy.Core.InputState.Reset();
+                RestoreSettingsFile(settingsPath, hadFile, fileBefore);
+            }
+        }
+
+        private static void Fail(string stage, string detail)
+        {
+            Passed = false;
+            Detail = stage + ": " + detail;
+            Joy.Host.log("[settings-smoke] FAIL " + Detail);
+            Joy.Host.set_exit_code(1);
+        }
+
+        private static void Check(bool ok, string message)
+        {
+            if (!ok) throw new InvalidOperationException(message);
+        }
+
+        private static void Frame(GameHost app)
+        {
+            app.Tick(Dt);
+            // 正常由 clr_host_iterate 每帧调用；此处同步驱动时必须手动清边沿。
+            Joy.Core.InputState.EndFrame();
+        }
+
+        private static void TypeKey(GameHost app, int scancode)
+        {
+            Joy.Core.InputState.FeedKey(scancode, true);
+            Frame(app);
+            Joy.Core.InputState.FeedKey(scancode, false);
+            Frame(app);
+        }
+
+        private static void TypeText(GameHost app, string text)
+        {
+            foreach (char ch in text)
+            {
+                int scancode;
+                if (ch == '.') scancode = Scancodes.Period;
+                else if (ch >= '0' && ch <= '9') scancode = Scancodes.DigitKey(ch - '0');
+                else throw new InvalidOperationException("unsupported smoke key: " + ch);
+                TypeKey(app, scancode);
+            }
+        }
+
+        private static void Click(GameHost app, float x, float y)
+        {
+            Joy.Core.InputState.FeedMouseMove(x, y);
+            Joy.Core.InputState.FeedMouseButton(1, true);
+            Frame(app);
+            Joy.Core.InputState.FeedMouseButton(1, false);
+            Frame(app);
+        }
+
+        private static string Text(ComboboxInput ci)
+        {
+            return ComboboxInput.GetText(ci) ?? string.Empty;
+        }
+
+        private static string Text(Inputbox ti)
+        {
+            return Inputbox.GetText(ti) ?? string.Empty;
+        }
+
+        private static T Field<T>(object obj, string name) where T : class
+        {
+            FieldInfo field = typeof(SettingsScene).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+            if (field == null) throw new InvalidOperationException("missing SettingsScene field: " + name);
+            T value = field.GetValue(obj) as T;
+            if (value == null) throw new InvalidOperationException("null SettingsScene field: " + name);
+            return value;
+        }
+
+        private static int LocalIps(string[] items)
+        {
+            MethodInfo method = typeof(SettingsScene).GetMethod("LocalIps",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            if (method == null) throw new InvalidOperationException("missing SettingsScene.LocalIps");
+            object[] args = { items, items.Length };
+            return (int)method.Invoke(null, args);
+        }
+
+        private static void RestoreSettingsFile(string path, bool hadFile, byte[] before)
+        {
+            try
+            {
+                if (hadFile) File.WriteAllBytes(path, before);
+                else if (File.Exists(path)) File.Delete(path);
+            }
+            catch (Exception ex)
+            {
+                Joy.Host.log("[settings-smoke] restore settings.cfg failed: " + ex.Message);
+            }
+        }
+    }
+}

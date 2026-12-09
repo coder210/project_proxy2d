@@ -67,6 +67,13 @@ namespace JoyGame
                              (Environment.GetEnvironmentVariable("SDL_VIDEODRIVER") ?? "<unset>"));
             }
 
+            // 设置页输入回归：只驱动 SettingsScene 的输入链路，不进入游戏流程。
+            if (Environment.GetEnvironmentVariable("PROXY2D_SETTINGS_SMOKE") == "1")
+            {
+                SettingsSmokeCheck.Run();
+                return;
+            }
+
             // 网络底层自检：只验 msgpack/协议/状态指纹/回环链路，不进入游戏流程。
             if (Environment.GetEnvironmentVariable("PROXY2D_NET_SMOKE") == "1")
             {
@@ -97,6 +104,7 @@ namespace JoyGame
                 _app.Scenes.Reset();
                 _app.Audio.Shutdown();
             }
+            Joy.Core.Gamepad.CloseAll();
             Joy.Sys.Socket.ReleaseNetenv();
         }
     }

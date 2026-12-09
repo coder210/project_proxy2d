@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Security.Cryptography;
 using System.Text;
 
 namespace JoyGame.Net
@@ -50,10 +49,10 @@ namespace JoyGame.Net
                 sb.Append(e.Id).Append(':').Append(e.X).Append(':').Append(e.Y).Append(',');
             }
 
-            byte[] hash = MD5.HashData(Encoding.UTF8.GetBytes(sb.ToString()));
-            var hex = new StringBuilder(32);
-            for (int i = 0; i < hash.Length; i++) hex.Append(hash[i].ToString("x2"));
-            return hex.ToString();
+            string text = sb.ToString();
+            // joy 的 md5x 直接产出 32 位小写 hex；容量含结尾 '\0'，与 C 侧模板一致。
+            var md5 = Joy.Core.Utils.Md5x(text, (ulong)Encoding.UTF8.GetByteCount(text), 33);
+            return md5.Ret == 32 ? md5.Output : string.Empty;
         }
 
         /// <summary>把实体列表编成 "id,x,y;..."（按 id 升序），用于校验记录落盘。</summary>

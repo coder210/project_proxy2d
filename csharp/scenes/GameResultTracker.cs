@@ -34,12 +34,16 @@ namespace JoyGame.Scenes
         }
 
         /// <summary>每个真正模拟过的逻辑帧调用一次。</summary>
-        public void Update(float dt, BattleWorld battle, Player localPlayer, int logicTicks)
+        public void Update(float dt, BattleWorld battle, Player localPlayer, int logicTicks,
+                           Player partner = null)
         {
             if (Posted || !_cfg.LocalPlayer) return;
 
             GameResultKind observed = GameResultKind.None;
-            if (_cfg.EndOnLocalDeath && localPlayer != null && localPlayer.Dead)
+            // 双人合作：只有全部本地玩家阵亡才判负；单人保持原语义。
+            bool allLocalDead = localPlayer != null && localPlayer.Dead &&
+                                (partner == null || partner.Dead);
+            if (_cfg.EndOnLocalDeath && allLocalDead)
                 observed = GameResultKind.Defeat;
             else if (battle != null && battle.Result == BattleResult.Victory)
                 observed = GameResultKind.Victory;

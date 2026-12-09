@@ -63,6 +63,12 @@ namespace JoyGame.Layers
         private bool _prevMouseLeft;
         private bool _showPauseButton = true;
 
+        // 物理手柄：每帧快照，仅用于把 UI 摇杆头同步到手柄方向；
+        // 玩法位由 GameplayInputState.GamepadMask 独立承载。
+        private bool _gamepadConnected;
+        private float _gamepadX;
+        private float _gamepadY;
+
         private float Scale => _app.Height / 320.0f;
 
         private float StickRadius => StickRadiusDesign * Scale;
@@ -155,6 +161,7 @@ namespace JoyGame.Layers
         public void HandleUiEvent(InputSnapshot input)
         {
             SyncLayout();
+            PollGamepad();
 
             float wx = input.WindowX;
             float wy = input.WindowY;
@@ -220,6 +227,18 @@ namespace JoyGame.Layers
         }
 
         /// <summary>
+        /// 物理手柄输入先于触摸命中更新：A/RT 攻击与左摇杆/十字键移动都进
+        /// GamepadMask，不会清掉屏幕摇杆或触摸攻击自己的位。
+        /// </summary>
+        private void PollGamepad()
+        {
+            GamepadSnapshot gp = GamepadInput.Read(0);
+            GamepadInputMapper.Apply(_input, gp);
+            GamepadInputMapper.ResolveVector(gp, out _gamepadX, out _gamepadY, out float len);
+            _gamepadConnected = gp.Connected && len > 0f;
+        }
+
+        /// <summary>
         /// 引擎死区 0.1 之后再做旧手感要求的 0.25 死区；方向已由 8WAY 模式吸附。
         /// </summary>
         private void ApplyStickFromJoy()
@@ -261,18 +280,26 @@ namespace JoyGame.Layers
                 // JoystickSetVector 会置 dragging=true；触摸拖拽时绝不覆盖它的状态。
                 float sx = 0f;
                 float sy = 0f;
-                int kb = _input.KeyboardMask;
-                if ((kb & Protocol.InputRight) != 0) sx += 1f;
-                if ((kb & Protocol.InputLeft) != 0) sx -= 1f;
-                if ((kb & Protocol.InputDown) != 0) sy += 1f;
-                if ((kb & Protocol.InputUp) != 0) sy -= 1f;
-                if (sx != 0f || sy != 0f)
+                if (_gamepadConnected)
                 {
-                    float len = (float)Math.Sqrt(sx * sx + sy * sy);
-                    sx /= len;
-                    sy /= len;
+                    sx = _gamepadX;
+                    sy = _gamepadY;
                 }
-                // (0,0) 走 JoystickReset，键盘松开时摇杆头回中。
+                else
+                {
+                    int kb = _input.KeyboardMask;
+                    if ((kb & Protocol.InputRight) != 0) sx += 1f;
+                    if ((kb & Protocol.InputLeft) != 0) sx -= 1f;
+                    if ((kb & Protocol.InputDown) != 0) sy += 1f;
+                    if ((kb & Protocol.InputUp) != 0) sy -= 1f;
+                    if (sx != 0f || sy != 0f)
+                    {
+                        float len = (float)Math.Sqrt(sx * sx + sy * sy);
+                        sx /= len;
+                        sy /= len;
+                    }
+                }
+                // (0,0) 走 JoystickReset，输入松开时摇杆头回中。
                 Joy.R2d.Joystick.SetVector(_stick, sx, sy);
             }
             Joy.R2d.Joystick.Draw(_stick);
