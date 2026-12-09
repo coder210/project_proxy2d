@@ -34,12 +34,12 @@ namespace JoyGame.Render
         private const int EnemyTexH = 3;
         private const float BaseCell = 16f;
 
-        private readonly GameHost _app;
+        private readonly GameApp _app;
         private readonly Image _track;
         private readonly Image _trackEnemy;
         private readonly Dictionary<string, Image> _fills = new Dictionary<string, Image>();
 
-        public HpBarRenderer(GameHost app)
+        public HpBarRenderer(GameApp app)
         {
             _app = app;
             _track = TryLoad("sprites/ui/hpbar_track.png");

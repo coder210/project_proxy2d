@@ -19,21 +19,21 @@ namespace JoyGame.Render
     /// </summary>
     internal static class Painter
     {
-        public static void Fill(GameHost app, float x, float y, float w, float h,
+        public static void Fill(GameApp app, float x, float y, float w, float h,
                                 int r, int g, int b, int a = 255)
         {
             Joy.R2d.Jr2d.SetColorf(app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
             Joy.R2d.Shape.DrawRectangle(app.R2d, "fill", x, y, w, h);
         }
 
-        public static void Stroke(GameHost app, float x, float y, float w, float h,
+        public static void Stroke(GameApp app, float x, float y, float w, float h,
                                   int r, int g, int b, int a = 255)
         {
             Joy.R2d.Jr2d.SetColorf(app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
             Joy.R2d.Shape.DrawRectangle(app.R2d, "line", x, y, w, h);
         }
 
-        public static void Line(GameHost app, float x1, float y1, float x2, float y2,
+        public static void Line(GameApp app, float x1, float y1, float x2, float y2,
                                 int r, int g, int b, int a = 255)
         {
             Joy.R2d.Jr2d.SetColorf(app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
@@ -50,7 +50,7 @@ namespace JoyGame.Render
             Joy.R2d.Button.SetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
         }
 
-        public static void Text(GameHost app, string text, float x, float y,
+        public static void Text(GameApp app, string text, float x, float y,
                                 int r = 232, int g = 236, int b = 245)
         {
             if (app.Assets.FontSmall == null) return;
@@ -58,7 +58,7 @@ namespace JoyGame.Render
                                  (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 
-        public static void TextCenter(GameHost app, string text, float cx, float cy, bool big = false,
+        public static void TextCenter(GameApp app, string text, float cx, float cy, bool big = false,
                                       int r = 232, int g = 236, int b = 245, int a = 255)
         {
             Font font = big ? app.Assets.FontBig : app.Assets.FontSmall;
@@ -72,7 +72,7 @@ namespace JoyGame.Render
                                  cx - w * 0.5f, cy - size * 0.5f);
         }
 
-        public static int TextWidth(GameHost app, string text)
+        public static int TextWidth(GameApp app, string text)
         {
             Font font = app.Assets.FontSmall;
             if (font == null || string.IsNullOrEmpty(text)) return 0;
@@ -84,7 +84,7 @@ namespace JoyGame.Render
         /// （srcrect 固定 NULL 表示整张图），绕开了 joy_rect_t* 无法进
         /// joy_value 的 L3 限制。图片缺失时退回同尺寸色块。
         /// </summary>
-        public static void Sprite(GameHost app, Image image, float cx, float cy, float size,
+        public static void Sprite(GameApp app, Image image, float cx, float cy, float size,
                                   int fallbackR, int fallbackG, int fallbackB)
         {
             if (image != null)

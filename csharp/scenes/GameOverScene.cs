@@ -22,7 +22,7 @@ namespace JoyGame.Scenes
         Aborted = 4,
     }
 
-    /// <summary>结算数据。由 PlayScene 在逻辑帧生成，经 GameHost 路由给 GameOverScene。</summary>
+    /// <summary>结算数据。由 PlayScene 在逻辑帧生成，经 GameApp 路由给 GameOverScene。</summary>
     internal sealed class GameResult
     {
         public GameResultKind Kind;
@@ -50,7 +50,7 @@ namespace JoyGame.Scenes
 
         private float Scale => App.Height / 320.0f;
 
-        public GameOverScene(GameHost app, GameResult result) : base(app, "GameOver")
+        public GameOverScene(GameApp app, GameResult result) : base(app, "GameOver")
         {
             _result = result ?? new GameResult
             {
@@ -86,7 +86,7 @@ namespace JoyGame.Scenes
 
         public override void Update(float dt)
         {
-            InputSnapshot input = App.Input;
+            InputFrame input = App.Input;
             float mx = input.WindowX;
             float my = input.WindowY;
             bool click = input.MouseLeftDown;

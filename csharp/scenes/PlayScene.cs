@@ -3,7 +3,6 @@ using JoyGame.Config;
 using JoyGame.Game;
 using JoyGame.Layers;
 using JoyGame.Net;
-using JoyGame.Numerics;
 using JoyGame.World;
 using JoyGame.Input;
 using Scene = Joy.Scene.Scene;
@@ -31,11 +30,11 @@ namespace JoyGame.Scenes
         public const int VictoryTriggered = GameResultTriggered;
 
         private readonly NetModeConfig _cfg;
-        private GameWorld _map;
-        private BattleWorld _battle;
+        private LevelMap _map;
+        private MatchState _battle;
         private Player _player;
         // 本地双人 P2：仅 Single 模式启用；未连接第二只手柄时输入恒为空闲。
-        private Player _player2;
+        private Player _secondPlayer;
         private int _localPlayers = 1;
         private float _accumulator;
         // 渲染插值系数：0 = 上一逻辑帧，1 = 当前逻辑帧（= 累加器余量 / 固定步长）。
@@ -58,14 +57,14 @@ namespace JoyGame.Scenes
         private float _lanBeaconTimer;
 
         private int _aimYawLatch = Protocol.AimYawInvalid;
-        private int _aimYawLatch2 = Protocol.AimYawInvalid;
+        private int _secondAimYawLatch = Protocol.AimYawInvalid;
 
         private GameplayInputState _inputState;
-        private GameplayInputState _inputState2;
+        private GameplayInputState _secondInput;
         private PauseMenuLayer _pauseLayer;
         private GameplayControlsLayer _gcl;
 
-        public PlayScene(GameHost app) : base(app, "game")
+        public PlayScene(GameApp app) : base(app, "game")
         {
             _cfg = NetModeConfig.ForMode((int)App.Mode);
         }
@@ -74,7 +73,7 @@ namespace JoyGame.Scenes
         {
             Joy.Host.log("[play scene] start level=" + App.SelectedLevel +
                          " mode=" + App.Mode + " cfg=" + _cfg.LogTag);
-            _battle = new BattleWorld(App.SelectedLevel, SeedForLevel(App.SelectedLevel));
+            _battle = new MatchState(App.SelectedLevel, SeedForLevel(App.SelectedLevel));
             _map = _battle.Map;
             _accumulator = 0f;
             _logicTicks = 0;
@@ -103,15 +102,15 @@ namespace JoyGame.Scenes
                     if (_cfg.Transport == NetTransport.None)
                     {
                         _player = _battle.AddLocalPlayer(CharacterCatalog.Get(App.SelectedCharId));
-                        _player.Conv = _net.LocalConv;
+                        _player.Slot = _net.LocalSlot;
                         if (_localPlayers >= 2)
                         {
                             SecondPlayerSpawn(_map, out long p2x, out long p2y);
-                            _player2 = _battle.AddLocalPlayer(CharacterCatalog.Get(P2CharacterId(App)));
-                            _player2.Conv = BattleNetwork.LocalConv2;
-                            _player2.RestorePosition(p2x, p2y);
-                            Joy.Host.log("[play scene] local co-op P2 char=" + P2CharacterId(App) +
-                                         " conv=" + BattleNetwork.LocalConv2);
+                            _secondPlayer = _battle.AddLocalPlayer(CharacterCatalog.Get(SecondPlayerCharacterId(App)));
+                            _secondPlayer.Slot = BattleNetwork.SecondSlot;
+                            _secondPlayer.RestorePosition(p2x, p2y);
+                            Joy.Host.log("[play scene] local co-op P2 char=" + SecondPlayerCharacterId(App) +
+                                         " conv=" + BattleNetwork.SecondSlot);
                         }
                     }
                     else
@@ -148,17 +147,17 @@ namespace JoyGame.Scenes
                 _inputState = new GameplayInputState();
                 _pauseLayer = new PauseMenuLayer(App, _inputState);
                 _gcl = new GameplayControlsLayer(App, _inputState, () => _pauseLayer.Open());
-                if (_localPlayers >= 2) _inputState2 = new GameplayInputState();
+                if (_localPlayers >= 2) _secondInput = new GameplayInputState();
             }
             // 首帧直接对齐到当前逻辑帧，避免从上一帧位置滑入。
-            _renderer.UpdateCamera(_map, _battle, _player, _renderAlpha, _player2);
+            _renderer.UpdateCamera(_map, _battle, _player, _renderAlpha, _secondPlayer);
 
             // 冒烟夹具：跳过战斗直接验证事件 → GameOverScene → 按钮路由。
             GameResultKind forced = ReadForcedResult();
             if (forced != GameResultKind.None)
             {
                 if (forced == GameResultKind.Victory)
-                    _battle.Kills = GameWorld.EnemyTotal(App.SelectedLevel);
+                    _battle.Kills = LevelMap.EnemyTotal(App.SelectedLevel);
                 _results.PostImmediate(forced, _battle, 0);
             }
         }
@@ -170,7 +169,7 @@ namespace JoyGame.Scenes
         /// pause_layer->handle_event（模态优先）→ 场景键盘玩法 → 操作层。
         /// 本移植的操作层是鼠标/触摸快照驱动，走 HandleUiEvent 转发。
         /// </summary>
-        public override void HandleEvent(InputSnapshot input)
+        public override void HandleEvent(InputFrame input)
         {
             PollSecondPlayer();
             // 模板 main.cpp 的 F1：全局切换调试 HUD，不受暂停菜单影响。
@@ -179,7 +178,7 @@ namespace JoyGame.Scenes
             HandleGameplayKeyboard(input);
         }
 
-        public override void HandleUiEvent(InputSnapshot input)
+        public override void HandleUiEvent(InputFrame input)
         {
             // 暂停层打开时吞掉全部 UI 输入；关闭时交给操作层。
             if (_pauseLayer != null && _pauseLayer.IsOpen)
@@ -195,11 +194,11 @@ namespace JoyGame.Scenes
         /// </summary>
         private void PollSecondPlayer()
         {
-            if (_inputState2 == null) return;
-            GamepadInputMapper.Apply(_inputState2, GamepadInput.Read(1));
+            if (_secondInput == null) return;
+            GamepadInputMapper.Apply(_secondInput, GamepadInput.Read(1));
         }
 
-        private void HandleGameplayKeyboard(InputSnapshot input)
+        private void HandleGameplayKeyboard(InputFrame input)
         {
             if (_inputState == null) return;
             if (_pauseLayer != null && _pauseLayer.IsOpen)
@@ -207,7 +206,7 @@ namespace JoyGame.Scenes
                 _inputState.SetKeyboard(0);
                 _inputState.SetGamepadStick(0f, 0f, 0f);
                 _inputState.SetGamepadAttack(false);
-                if (_inputState2 != null) _inputState2.ClearAll();
+                if (_secondInput != null) _secondInput.ClearAll();
                 return;
             }
 
@@ -261,7 +260,7 @@ namespace JoyGame.Scenes
             // 暂停时余量被清零，强制取 1 冻结在当前逻辑帧，避免画面回退一帧。
             _renderAlpha = simPaused ? 1f
                 : Clamp(_accumulator / GameConfig.FixedTimestep, 0f, 1f);
-            _renderer.UpdateCamera(_map, _battle, _player, _renderAlpha, _player2);
+            _renderer.UpdateCamera(_map, _battle, _player, _renderAlpha, _secondPlayer);
         }
 
         /// <summary>
@@ -277,9 +276,9 @@ namespace JoyGame.Scenes
         {
             int mask = _inputState != null ? _inputState.Mask : 0;
             int yaw = _inputState != null ? ResolveAimYaw() : Protocol.AimYawInvalid;
-            int mask2 = _inputState2 != null ? _inputState2.Mask : 0;
-            int yaw2 = _inputState2 != null
-                ? ResolveAimYaw(_inputState2, ref _aimYawLatch2) : Protocol.AimYawInvalid;
+            int mask2 = _secondInput != null ? _secondInput.Mask : 0;
+            int yaw2 = _secondInput != null
+                ? ResolveAimYaw(_secondInput, ref _secondAimYawLatch) : Protocol.AimYawInvalid;
 
             // 模板 tick()：权威端采集并广播命令帧；客户端上报输入。
             _net.Tick(mask, yaw, mask2, yaw2);
@@ -299,15 +298,15 @@ namespace JoyGame.Scenes
             _net.AfterStep();
 
             // 客户端/房主的本地玩家要在 join 帧消费后才拿得到引用。
-            _player = _battle.FindPlayer(_net.LocalConv);
+            _player = _battle.FindPlayer(_net.LocalSlot);
             if (_localPlayers >= 2)
-                _player2 = _battle.FindPlayer(BattleNetwork.LocalConv2);
+                _secondPlayer = _battle.FindPlayer(BattleNetwork.SecondSlot);
 
             // 模板 player_shoot_system：确实生成箭的那个逻辑帧才播弓弦声。
             if ((_player != null && _player.FiredThisTick) ||
-                (_player2 != null && _player2.FiredThisTick)) App.Audio.PlayBow();
+                (_secondPlayer != null && _secondPlayer.FiredThisTick)) App.Audio.PlayBow();
 
-            _results.Update(GameConfig.FixedTimestep, _battle, _player, _logicTicks, _player2);
+            _results.Update(GameConfig.FixedTimestep, _battle, _player, _logicTicks, _secondPlayer);
         }
 
         /// <summary>
@@ -356,7 +355,7 @@ namespace JoyGame.Scenes
         /// 四周都堵死时退回出生格并沿 x 轻推 0.1 格（仍在格内，不会卡进墙）。
         /// Player 坐标是左上角，碰撞盒 0.8 格，所以格内边距取 0.1。
         /// </summary>
-        internal static void SecondPlayerSpawn(GameWorld map, out long x, out long y)
+        internal static void SecondPlayerSpawn(LevelMap map, out long x, out long y)
         {
             map.PlayerSpawn(out long sx, out long sy);
             int cell = map.PlayerCell;
@@ -372,23 +371,23 @@ namespace JoyGame.Scenes
                     int ny = cy + dys[i];
                     if (nx < 0 || ny < 0 || nx >= map.Width || ny >= map.Height) continue;
                     if (map.Collidable(nx, ny)) continue;
-                    x = Fixed.FromFloat(nx + 0.1f);
-                    y = Fixed.FromFloat(ny + 0.1f);
+                    x = Joy.Jmath.Fp.FromFloat(nx + 0.1f);
+                    y = Joy.Jmath.Fp.FromFloat(ny + 0.1f);
                     return;
                 }
             }
-            long half = Fixed.FromFloat(0.4f);
-            x = Fixed.Add(Fixed.Sub(sx, half), Fixed.FromFloat(0.1f));
-            y = Fixed.Sub(sy, half);
+            long half = Joy.Jmath.Fp.FromFloat(0.4f);
+            x = Joy.Jmath.Fp.Add(Joy.Jmath.Fp.Sub(sx, half), Joy.Jmath.Fp.FromFloat(0.1f));
+            y = Joy.Jmath.Fp.Sub(sy, half);
         }
 
         /// <summary>本地双人的 P2 角色：未显式选择时取 P1 的相邻角色，避免两人同模。</summary>
-        internal static int P2CharacterId(GameHost app)
+        internal static int SecondPlayerCharacterId(GameApp app)
         {
             int count = CharacterCatalog.All.Count;
             if (count <= 1 || app == null) return 0;
             int first = app.SelectedCharId;
-            int second = app.SelectedCharId2;
+            int second = app.SecondCharacterId;
             if (second < 0 || second >= count || second == first)
                 second = (first + 1) % count;
             return second;
@@ -450,9 +449,9 @@ namespace JoyGame.Scenes
             if (_pauseLayer != null) { _pauseLayer.Destroy(); _pauseLayer = null; }
             if (_gcl != null) { _gcl.Destroy(); _gcl = null; }
             _inputState = null;
-            _inputState2 = null;
+            _secondInput = null;
             _player = null;
-            _player2 = null;
+            _secondPlayer = null;
             if (_renderer != null) { _renderer.Destroy(); _renderer = null; }
             _results = null;
             _net?.Dispose();

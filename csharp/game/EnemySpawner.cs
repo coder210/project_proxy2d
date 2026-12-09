@@ -10,10 +10,10 @@ namespace JoyGame.Game
     /// </summary>
     internal static class EnemySpawner
     {
-        public static void SpawnInitial(BattleWorld world)
+        public static void SpawnInitial(MatchState world)
         {
-            GameWorld.SpawnDef[] defs = world.Map.EnemyDefs();
-            world.EnemyQuotaRemaining = GameWorld.EnemyTotal(world.Level);
+            LevelMap.SpawnDef[] defs = world.Map.EnemyDefs();
+            world.EnemyQuotaRemaining = LevelMap.EnemyTotal(world.Level);
             if (defs.Length == 0) return;
 
             int n = Math.Min(GameConfig.MaintainEnemyCount, world.EnemyQuotaRemaining);
@@ -27,9 +27,9 @@ namespace JoyGame.Game
             world.NextEnemySpawnIdx = n % defs.Length;
         }
 
-        public static void Maintain(BattleWorld world)
+        public static void Maintain(MatchState world)
         {
-            GameWorld.SpawnDef[] defs = world.Map.EnemyDefs();
+            LevelMap.SpawnDef[] defs = world.Map.EnemyDefs();
             if (defs.Length == 0) return;
 
             int alive = AliveCount(world);
@@ -48,7 +48,7 @@ namespace JoyGame.Game
             world.EnemyQuotaRemaining -= need;
         }
 
-        private static int AliveCount(BattleWorld world)
+        private static int AliveCount(MatchState world)
         {
             int alive = 0;
             for (int i = 0; i < world.Enemies.Count; i++)

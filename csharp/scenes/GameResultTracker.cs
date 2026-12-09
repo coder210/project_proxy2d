@@ -8,11 +8,11 @@ namespace JoyGame.Scenes
     /// <summary>
     /// 一局结算的观察与延迟上报（从 PlayScene 拆出）：
     /// 清空敌人必判胜利；单机本地玩家死亡判负（由模式能力 EndOnLocalDeath 决定）。
-    /// 只读 BattleWorld / 本地玩家状态，不写任何逻辑；Dedicated Server 不登记结算。
+    /// 只读 MatchState / 本地玩家状态，不写任何逻辑；Dedicated Server 不登记结算。
     /// </summary>
     internal sealed class GameResultTracker
     {
-        private readonly GameHost _app;
+        private readonly GameApp _app;
         private readonly NetModeConfig _cfg;
 
         private GameResultKind _observed = GameResultKind.None;
@@ -20,7 +20,7 @@ namespace JoyGame.Scenes
 
         public bool Posted { get; private set; }
 
-        public GameResultTracker(GameHost app, NetModeConfig cfg)
+        public GameResultTracker(GameApp app, NetModeConfig cfg)
         {
             _app = app;
             _cfg = cfg;
@@ -34,7 +34,7 @@ namespace JoyGame.Scenes
         }
 
         /// <summary>每个真正模拟过的逻辑帧调用一次。</summary>
-        public void Update(float dt, BattleWorld battle, Player localPlayer, int logicTicks,
+        public void Update(float dt, MatchState battle, Player localPlayer, int logicTicks,
                            Player partner = null)
         {
             if (Posted || !_cfg.LocalPlayer) return;
@@ -63,17 +63,17 @@ namespace JoyGame.Scenes
         }
 
         /// <summary>冒烟夹具：跳过观察延迟直接上报。</summary>
-        public void PostImmediate(GameResultKind kind, BattleWorld battle, int logicTicks)
+        public void PostImmediate(GameResultKind kind, MatchState battle, int logicTicks)
         {
             Post(kind, battle, logicTicks);
         }
 
-        private void Post(GameResultKind kind, BattleWorld battle, int logicTicks)
+        private void Post(GameResultKind kind, MatchState battle, int logicTicks)
         {
             if (Posted) return;
             Posted = true;
 
-            int total = GameWorld.EnemyTotal(_app.SelectedLevel);
+            int total = LevelMap.EnemyTotal(_app.SelectedLevel);
             int kills = battle != null ? battle.Kills : 0;
             int remaining = total - kills;
 

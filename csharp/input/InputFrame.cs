@@ -8,7 +8,7 @@ namespace JoyGame.Input
     /// C# 侧只补充鼠标逻辑坐标换算和软键盘请求。方法名对齐 Unity 的
     /// Input.GetKey / Input.GetKeyDown。
     /// </summary>
-    internal sealed class InputSnapshot
+    internal sealed class InputFrame
     {
         private const int KeyCount = 512;
 

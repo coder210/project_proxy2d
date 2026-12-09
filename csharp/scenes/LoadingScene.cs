@@ -22,7 +22,7 @@ namespace JoyGame.Scenes
         private int _dotCount;
         private bool _loaded;
 
-        public LoadingScene(GameHost app, GameModeKind mode) : base(app, "Loading")
+        public LoadingScene(GameApp app, GameModeKind mode) : base(app, "Loading")
         {
             _targetMode = mode;
         }

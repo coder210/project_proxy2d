@@ -32,7 +32,7 @@ namespace JoyGame.Smoke
         internal static void Run()
         {
             string stage = "init";
-            GameHost app = null;
+            GameApp app = null;
             string settingsPath = AssetPaths.Resolve(SettingsStore.FileName);
             bool hadFile = false;
             byte[] fileBefore = null;
@@ -50,7 +50,7 @@ namespace JoyGame.Smoke
                 hadFile = File.Exists(settingsPath);
                 if (hadFile) fileBefore = File.ReadAllBytes(settingsPath);
 
-                app = new GameHost(480, 320, 0);
+                app = new GameApp(480, 320, 0);
                 ipBefore = app.Settings.ServerIp;
                 portBefore = app.Settings.ServerPort;
                 bgmBefore = app.Settings.BgmVolume;
@@ -177,14 +177,14 @@ namespace JoyGame.Smoke
             if (!ok) throw new InvalidOperationException(message);
         }
 
-        private static void Frame(GameHost app)
+        private static void Frame(GameApp app)
         {
             app.Tick(Dt);
             // 正常由 clr_host_iterate 每帧调用；此处同步驱动时必须手动清边沿。
             Joy.Core.InputState.EndFrame();
         }
 
-        private static void TypeKey(GameHost app, int scancode)
+        private static void TypeKey(GameApp app, int scancode)
         {
             Joy.Core.InputState.FeedKey(scancode, true);
             Frame(app);
@@ -192,7 +192,7 @@ namespace JoyGame.Smoke
             Frame(app);
         }
 
-        private static void TypeText(GameHost app, string text)
+        private static void TypeText(GameApp app, string text)
         {
             foreach (char ch in text)
             {
@@ -204,7 +204,7 @@ namespace JoyGame.Smoke
             }
         }
 
-        private static void Click(GameHost app, float x, float y)
+        private static void Click(GameApp app, float x, float y)
         {
             Joy.Core.InputState.FeedMouseMove(x, y);
             Joy.Core.InputState.FeedMouseButton(1, true);

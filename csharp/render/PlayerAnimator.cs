@@ -29,7 +29,7 @@ namespace JoyGame.Render
         private const int CondIfTrue = 4;
         private const int CondTrigger = 6;
 
-        private readonly GameHost _app;
+        private readonly GameApp _app;
         private readonly CharacterDef _def;
         private readonly Janimator _anim;
         private float _frameH = 64f;
@@ -44,7 +44,7 @@ namespace JoyGame.Render
         /// <summary>角色帧缩放 = 目标格宽 / 当前帧高；武器按同一基准缩放。</summary>
         public float RoleScale(float cell) => _frameH > 0f ? cell / _frameH : cell / 64f;
 
-        public PlayerAnimator(GameHost app, CharacterDef def)
+        public PlayerAnimator(GameApp app, CharacterDef def)
         {
             _app = app;
             _def = def;

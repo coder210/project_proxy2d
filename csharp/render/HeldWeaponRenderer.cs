@@ -26,11 +26,11 @@ namespace JoyGame.Render
         private const float BowWithArrowX = 320f;
         private const float BowNoArrowX = 384f;
 
-        private readonly GameHost _app;
+        private readonly GameApp _app;
         private readonly Dictionary<string, Image> _images = new Dictionary<string, Image>();
         private readonly string _handPath;
 
-        public HeldWeaponRenderer(GameHost app, CharacterDef def)
+        public HeldWeaponRenderer(GameApp app, CharacterDef def)
         {
             _app = app;
 

@@ -47,7 +47,7 @@ namespace JoyGame.Layers
         private const string ButtonNormalPath = "sprites/ui/button_circle.png";
         private const string ButtonPressedPath = "sprites/ui/button_circle_highlight.png";
 
-        private readonly GameHost _app;
+        private readonly GameApp _app;
         private readonly GameplayInputState _input;
         private readonly Action _onPause;
 
@@ -89,7 +89,7 @@ namespace JoyGame.Layers
 
         private float PauseY => PauseTopDesign * Scale;
 
-        public GameplayControlsLayer(GameHost app, GameplayInputState input, Action onPause)
+        public GameplayControlsLayer(GameApp app, GameplayInputState input, Action onPause)
         {
             _app = app;
             _input = input;
@@ -158,7 +158,7 @@ namespace JoyGame.Layers
         /// click 门控照旧：按下沿才命中按钮/摇杆，任意松开清攻击与摇杆；
         /// 优先级暂停 > 攻击 > 摇杆，引擎控件命中统一传窗口像素。
         /// </summary>
-        public void HandleUiEvent(InputSnapshot input)
+        public void HandleUiEvent(InputFrame input)
         {
             SyncLayout();
             PollGamepad();

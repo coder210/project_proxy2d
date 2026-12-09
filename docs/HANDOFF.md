@@ -95,12 +95,12 @@ cd build/Debug
 
 场景基类与调度：`csharp/scenes/Scene.cs`、`SceneManager.cs`（`Push`/`Change`/`RequestTransition`/`SetPending`/`PostUserEvent`/`ProcessPending`）。
 
-UI 层：`csharp/layers/MenuLayer.cs`、`PauseMenuLayer.cs`、`GameplayControlsLayer.cs`、`GameplayInputState.cs`。`PlayScene` 按模板顺序路由：事件 = 暂停层（模态优先）→ 键盘玩法 → 操作层；渲染 = HUD → 操作层 → 暂停层；销毁 = 暂停层 → 操作层。`GameplayControlsLayer` 用 `Painter`/`InputSnapshot` 自绘命中与布局，贴图复用模板 `assets/sprites/ui/joystick_circle_pad_c.png` / `joystick_circle_nub_b.png` / `button_circle(_highlight).png`（8 向摇杆 + 右下攻击键），与键盘共用 `GameplayInputState.Mask` / `AimStickYawQ`。两层只在 `cfg.LocalPlayer` 时创建。
+UI 层：`csharp/layers/MenuLayer.cs`、`PauseMenuLayer.cs`、`GameplayControlsLayer.cs`、`GameplayInputState.cs`。`PlayScene` 按模板顺序路由：事件 = 暂停层（模态优先）→ 键盘玩法 → 操作层；渲染 = HUD → 操作层 → 暂停层；销毁 = 暂停层 → 操作层。`GameplayControlsLayer` 用 `Painter`/`InputFrame` 自绘命中与布局，贴图复用模板 `assets/sprites/ui/joystick_circle_pad_c.png` / `joystick_circle_nub_b.png` / `button_circle(_highlight).png`（8 向摇杆 + 右下攻击键），与键盘共用 `GameplayInputState.Mask` / `AimStickYawQ`。两层只在 `cfg.LocalPlayer` 时创建。
 
 ### 2.2 可直接复用的运行时设施
 
-- `GameHost`（`csharp/runtime/GameHost.cs`，`internal sealed`）：`Window`、`R2d`、`Width`、`Height`、`SmokeFrames`、`Assets`、`Input`、`Settings`、`Scenes`、`SelectedCharId`、`SelectedLevel`、`SelectedNickname`、`Mode`、`SetMode()`、`Frame`、`Fps`。`Tick()` 里每帧 `Input.BeginFrame → Scenes.HandleEvent → ProcessUserEvents → Update → ProcessPending → Render`。
-- `InputSnapshot`：`WindowX/Y`、`MouseX/Y`、`MouseLeft`、`MouseLeftDown`、`AnyKeyDown`、`GetKey(scancode)`、`GetKeyDown(scancode)`、`SetSimulatedKey/ClearSimulatedKeys`（冒烟用）。
+- `GameApp`（`csharp/scenes/GameApp.cs`，`internal sealed`）：`Window`、`R2d`、`Width`、`Height`、`SmokeFrames`、`Assets`、`Input`、`Settings`、`Scenes`、`SelectedCharId`、`SelectedLevel`、`SelectedNickname`、`Mode`、`SetMode()`、`Frame`、`Fps`。`Tick()` 里每帧 `Input.BeginFrame → Scenes.HandleEvent → ProcessUserEvents → Update → ProcessPending → Render`。
+- `InputFrame`：`WindowX/Y`、`MouseX/Y`、`MouseLeft`、`MouseLeftDown`、`AnyKeyDown`、`GetKey(scancode)`、`GetKeyDown(scancode)`、`SetSimulatedKey/ClearSimulatedKeys`（冒烟用）。
 - `Painter`：`Fill`、`Stroke`、`Line`、`Text`、`TextCenter`、`TextWidth`、`Sprite`。
 - `AssetLibrary`：`Load(r2d)`、`PlayerImage`、`EnemyImage`、`FontSmall/FontBig/FontTitle`、`PlayerW/H`、`EnemyW/H`、`HasCjkFont`。
 - `Fixed`：Q32.32 定点（`One`、`FromFloat`、`ToFloat`、`Mul/Div/Sqrt`）。
@@ -129,7 +129,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 
 ### 2.4 玩法数据
 
-- `csharp/world/GameWorld.cs`（`JoyGame.World`，关卡数据）：模板 `map_def.h + spawn_def.h` 的移植。提供 `Width/Height/Grid/PlayerCell/EnemyCells/EnemyCount`、`At(x,y)`、`Collidable(x,y)`、`EnemyTotal(level)`、`EnemyDefs()`（含 `PatrolRadius/DetectRadius/AttackRadius`）、`PlayerSpawn(out x,out y)`、按关卡缓存。
+- `csharp/world/LevelMap.cs`（`JoyGame.World`，关卡数据）：模板 `map_def.h + spawn_def.h` 的移植。提供 `Width/Height/Grid/PlayerCell/EnemyCells/EnemyCount`、`At(x,y)`、`Collidable(x,y)`、`EnemyTotal(level)`、`EnemyDefs()`（含 `PatrolRadius/DetectRadius/AttackRadius`）、`PlayerSpawn(out x,out y)`、按关卡缓存。
 - `csharp/config/`：`CharacterCatalog`、`WeaponCatalog`、`GameConfig`（模板常量集合）、`LevelCatalog`。
 
 ---
@@ -142,15 +142,15 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 
 ### 3.2 GameOverScene（通用结算场景）
 
-已新建 `csharp/scenes/GameOverScene.cs`：白底、居中标题/摘要/提示、纸白按钮（`再战一局` / `重试本关` → LevelSelect（沿用当前模式），`回主菜单` → MainScene）。模板 `victory_scene.cpp` 只是胜利支路，本项目用 `GameResultKind`（Victory/Defeat/Timeout/Aborted）+ `GameResult` 统一承载成功/失败/超时/中断。PlayScene 在逻辑帧从同一份运行时状态判定（HP<=0 失败，当前敌人槽位清零胜利并延时 1.2s），经 `GameHost.PostGameResult` → `GameResultEvent` → `GameOverScene`；Dedicated Server 不切场景。冒烟可用 `PROXY2D_START_PLAY=1` + `PROXY2D_FORCE_GAME_RESULT=1|2|3|4` 直达结算页。
+已新建 `csharp/scenes/GameOverScene.cs`：白底、居中标题/摘要/提示、纸白按钮（`再战一局` / `重试本关` → LevelSelect（沿用当前模式），`回主菜单` → MainScene）。模板 `victory_scene.cpp` 只是胜利支路，本项目用 `GameResultKind`（Victory/Defeat/Timeout/Aborted）+ `GameResult` 统一承载成功/失败/超时/中断。PlayScene 在逻辑帧从同一份运行时状态判定（HP<=0 失败，当前敌人槽位清零胜利并延时 1.2s），经 `GameApp.PostGameResult` → `GameResultEvent` → `GameOverScene`；Dedicated Server 不切场景。冒烟可用 `PROXY2D_START_PLAY=1` + `PROXY2D_FORCE_GAME_RESULT=1|2|3|4` 直达结算页。
 
 ### 3.3 C# 侧没有 ECS（旧的 systems/components 底稿已删除）
 
-早期未完成移植的 5 个 `csharp/components/*` 与 12 个 `csharp/systems/*` 底稿已在提交 `151f6dd` 删除（共 1768 行）。当前战斗核心是 `csharp/game/` 的 OOP 聚合根 `BattleWorld`（取代模板的 registry + 多 System 调度），`Protocol.Entity` 只是联机快照的线格式，不是 ECS 实体。
+早期未完成移植的 5 个 `csharp/components/*` 与 12 个 `csharp/systems/*` 底稿已在提交 `151f6dd` 删除（共 1768 行）。当前战斗核心是 `csharp/game/` 的 OOP 聚合根 `MatchState`（取代模板的 registry + 多 System 调度），`Protocol.Entity` 只是联机快照的线格式，不是 ECS 实体。
 
 保留下来的 3 个文件已按职责重排，并全部纳入 `csharp/JoyGame.csproj` 编译：
 
-- `csharp/world/GameWorld.cs` → `JoyGame.World`：tilemap → 格网/出生点
+- `csharp/world/LevelMap.cs` → `JoyGame.World`：tilemap → 格网/出生点
 - `csharp/render/PlayerAnimator.cs`、`HeldWeaponRenderer.cs` → `JoyGame.Render`：纯渲染辅助
 
 目录名不再使用 `systems/` / `components/`；它们是模板对照坐标，不代表 C# 侧存在 ECS。
@@ -162,14 +162,14 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 - `--mode=server` 启动后直接 `push(new GameScene)`（不进菜单）；
 - 其它模式从主菜单 → Loading → GameScene。
 
-接 PlayScene 时应同时处理：读取上述环境变量、设置 `GameHost.Mode`，Server 模式跳过菜单。
+接 PlayScene 时应同时处理：读取上述环境变量、设置 `GameApp.Mode`，Server 模式跳过菜单。
 
 ### 3.5 工作区状态（历史快照，2026-11-30）
 
 以下清单记录的是当时的未提交成果，**不要回滚**；当前主仓与 joy 子模块工作区均已干净，改动已提交并推送。
 
 - 主仓（未跟踪）：`csharp/net/`、`csharp/smoke/NetSmokeCheck.cs`、`csharp/scenes/{CharacterSelect,LevelSelect,Loading,Online}Scene.cs`、`csharp/runtime/LanDiscovery.cs`、`csharp/config/WeaponCatalog.cs`、`assets/sprites/characters/`
-- 主仓（已改）：`csharp/JoyGame.csproj`、`csharp/runtime/{GameHost,InputSnapshot,JoyEntry,SettingsStore}.cs`、`csharp/config/CharacterCatalog.cs`、`csharp/scenes/SettingsScene.cs`、`csharp/world/GameWorld.cs`
+- 主仓（已改）：`csharp/JoyGame.csproj`、`csharp/runtime/{GameApp,InputFrame,JoyEntry,SettingsStore}.cs`、`csharp/config/CharacterCatalog.cs`、`csharp/scenes/SettingsScene.cs`、`csharp/world/LevelMap.cs`
 - joy 子模块（已改）：`src/jr2d.{c,h}`、`api/idl/joy.idl`、`api/generated/*`、`modules/cs/bindings/api/api_generated.c`、`modules/cs/scripts/Api.generated.cs`、`api/generated/coverage.md`
 - 未跟踪的 `--verbose/` 目录来源不明，不要提交，可忽略/询问后再删。
 
@@ -188,11 +188,11 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 1. 新建 `csharp/scenes/PlayScene.cs`（`internal sealed class PlayScene : Scene`，`Name = "game"`）。
 2. 固定步长循环：`Fixed`/`GameConfig.FixedTimestep = 1/20`，`accumulator += dt`，按固定步消费；另存 `renderDt` 给渲染。
 3. 模式配置：`_cfg = NetModeConfig.ForMode((int)App.Mode)`；本阶段只用于日志与后续分支占位。
-4. 地图与相机：用 `GameWorld.Load(App.SelectedLevel)` 画网格（16px/格），相机跟随玩家出生点（`PlayerSpawn`），先画静态地图。
+4. 地图与相机：用 `LevelMap.Load(App.SelectedLevel)` 画网格（16px/格），相机跟随玩家出生点（`PlayerSpawn`），先画静态地图。
 5. HUD：右上角「剩余敌人 / 总数」、左上角 FPS/Frame（用 `App.Fps`、`App.Frame`）。
 6. 暂停层：移植模板 `layers/pause_menu_layer`（继续/设置/返回主菜单/退出）；ESC 打开/关闭。模板为纯 button 层，可先在 PlayScene 内用 `Painter` + 命中检测实现，后续再抽 `layers/PauseMenuLayer.cs`。
 7. 改 `LoadingScene`：`new PlayScene(App)` 替换占位，删除 `PlayScenePlaceholder`。
-8. `GameHost.ProcessUserEvents` 增加 `VICTORY_EVENT` 路由（可先留空/日志）。
+8. `GameApp.ProcessUserEvents` 增加 `VICTORY_EVENT` 路由（可先留空/日志）。
 
 验收：
 - `Loading → PlayScene` 打印 `[play scene] start level=N mode=...`；
@@ -211,7 +211,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 按模板依赖顺序，**每完成一组就编译 + 冒烟**，不要一次性全接：
 
 1. 出生与刷怪：`map_spawn_system`、`spawn_enemy_system`、`enemy_maintain_system`
-   - 现有 `GameWorld.EnemyDefs()` / `EnemyTotal()` 已提供数据。
+   - 现有 `LevelMap.EnemyDefs()` / `EnemyTotal()` 已提供数据。
 2. 移动与碰撞：`movement_system`、`collision_system`、`separation_system`
 3. 战斗：`player_shoot_system`、`melee_attack_system`、`bullet_system`、`knockback_system`、`player_death_system`
 4. AI 与寻路：`ai_system`、`pathfinding_system`
@@ -269,7 +269,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 
 ## 6. 约定与坑
 
-1. **临时调试入口**：过去调试新场景时会临时在 `GameHost.Start()` 里按环境变量直接 `Scenes.Push(new XxxScene(this))`，验证完**必须撤除**。
+1. **临时调试入口**：过去调试新场景时会临时在 `GameApp.Start()` 里按环境变量直接 `Scenes.Push(new XxxScene(this))`，验证完**必须撤除**。
 2. **中文字宽**：`Joy.R2d.Text.Printx` 的 `len` 是 UTF-8 字节数；居中用 `Joy.R2d.Jr2d.TextMeasureW` 或 `Painter.TextWidth`，不要用字符数估算（模板有 `jtext_measurex`）。
 3. **图片**：用 `ImageDrawRect` / `JoyR2dImageDrawExScalar`（全标量），不要用 `jrect_t*` 版本。
 4. **场景切换**：场景内用 `App.Scenes.RequestTransition(...)`（延迟到本帧事件结束），不要在 `Render` 里直接 `Change`。

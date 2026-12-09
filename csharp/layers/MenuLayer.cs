@@ -26,11 +26,11 @@ namespace JoyGame.Layers
         private static readonly string[] Labels = { "单人游戏", "本地双人", "联机游戏", "设置", "退出" };
         private static readonly int[] Codes = { MenuStart, MenuLocalCoop, MenuOnline, MenuSettings, MenuExit };
 
-        private readonly GameHost _app;
+        private readonly GameApp _app;
         private readonly Button[] _buttons = new Button[Labels.Length];
         private bool _prevMouseLeft;
 
-        public MenuLayer(GameHost app)
+        public MenuLayer(GameApp app)
         {
             _app = app;
 
@@ -75,7 +75,7 @@ namespace JoyGame.Layers
             }
         }
 
-        public void HandleUiEvent(InputSnapshot input)
+        public void HandleUiEvent(InputFrame input)
         {
             SyncButtons();
 

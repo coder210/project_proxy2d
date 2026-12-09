@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-using JoyGame.Numerics;
 using JoyMsgpackPacker = Joy.Codec.JoyMsgpackPacker;
 
 namespace JoyGame.Net

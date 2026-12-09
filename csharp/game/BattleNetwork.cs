@@ -19,7 +19,7 @@ namespace JoyGame.Game
     ///   → 每逻辑帧上报变化的输入 → 收到命令帧才模拟（确定性锁步）。
     ///
     /// 每逻辑帧的固定调用顺序（见 PlayScene.LogicTick，不可调换）：
-    ///   Tick → ConsumeCommandFrame → ApplyFrame → BattleWorld.Step → AfterStep
+    ///   Tick → ConsumeCommandFrame → ApplyFrame → MatchState.Step → AfterStep
     /// 权威端 Tick 内部打包本帧命令并广播；客户端只有取到命令帧才会进入 Step。
     ///
     /// 与模板的唯一增量：loading 额外下发 enemy_quota/next_spawn_idx/kills，
@@ -55,8 +55,8 @@ namespace JoyGame.Game
             public int Kills;
         }
 
-        private readonly GameHost _app;
-        private readonly BattleWorld _world;
+        private readonly GameApp _app;
+        private readonly MatchState _world;
         private readonly NetModeConfig _cfg;
 
         private NetServer _server;
@@ -91,9 +91,9 @@ namespace JoyGame.Game
         private readonly List<ChecksumRecord> _checksumRecords = new List<ChecksumRecord>();
 
         /// <summary>本地玩家连接槽位；单机/房主固定 1，客户端由 loading 下发。</summary>
-        public int LocalConv = 1;
+        public int LocalSlot = 1;
         /// <summary>本地双人 P2 的保留 Conv；只在无传输的 Single 模式启用，避免与远端连接冲突。</summary>
-        public const int LocalConv2 = 2;
+        public const int SecondSlot = 2;
         /// <summary>本地玩家数：1 为原流程，2 仅由本地双人菜单开启。</summary>
         public int LocalPlayerCount = 1;
         /// <summary>客户端最后一次 loading 快照帧号（用于丢弃过期命令帧）。</summary>
@@ -110,7 +110,7 @@ namespace JoyGame.Game
         private bool _clientConnected;
         private bool _disposed;
 
-        public BattleNetwork(GameHost app, BattleWorld world, NetModeConfig cfg)
+        public BattleNetwork(GameApp app, MatchState world, NetModeConfig cfg)
         {
             _app = app;
             _world = world;
@@ -159,7 +159,7 @@ namespace JoyGame.Game
         {
             _pendingJoins.Add(new Protocol.PlayerJoin
             {
-                Conv = LocalConv,
+                Conv = LocalSlot,
                 PositionX = x,
                 PositionY = y,
                 CharId = charId,
@@ -244,18 +244,18 @@ namespace JoyGame.Game
 
             if (_cfg.LocalPlayer)
             {
-                _inputsByConv[LocalConv] = new Protocol.PlayerInput
+                _inputsByConv[LocalSlot] = new Protocol.PlayerInput
                 {
-                    Conv = LocalConv,
+                    Conv = LocalSlot,
                     Dir = localMask & Protocol.InputDirMask,
                     Attack = (localMask & Protocol.InputAttack) != 0 ? 1 : 0,
                     YawQ = localYaw,
                 };
                 if (LocalPlayerCount >= 2)
                 {
-                    _inputsByConv[LocalConv2] = new Protocol.PlayerInput
+                    _inputsByConv[SecondSlot] = new Protocol.PlayerInput
                     {
-                        Conv = LocalConv2,
+                        Conv = SecondSlot,
                         Dir = secondMask & Protocol.InputDirMask,
                         Attack = (secondMask & Protocol.InputAttack) != 0 ? 1 : 0,
                         YawQ = secondYaw,
@@ -563,7 +563,7 @@ namespace JoyGame.Game
         /// <summary>模板 handle_loading：按快照重建世界，再告知服务端本地玩家加入。</summary>
         private void HandleLoading(Protocol.LoadingInfo info, List<Protocol.Entity> entities)
         {
-            LocalConv = info.Conv;
+            LocalSlot = info.Conv;
             ServerFrameId = info.FrameId;
             _recvCommands.Clear();
             ResetInputCache();   // 服务端此刻没有本 conv 的输入，必须重发一次
@@ -580,7 +580,7 @@ namespace JoyGame.Game
             _world.FrameId = info.FrameId;
 
             _world.Map.PlayerSpawn(out long spawnX, out long spawnY);
-            GameWorld.SpawnDef[] enemyDefs = _world.Map.EnemyDefs();
+            LevelMap.SpawnDef[] enemyDefs = _world.Map.EnemyDefs();
 
             for (int i = 0; i < entities.Count; i++)
             {
@@ -590,7 +590,7 @@ namespace JoyGame.Game
                     CharacterDef def = CharacterCatalog.Get(e.PlayerCharId);
                     var player = new Player(e.Id, def, spawnX, spawnY)
                     {
-                        Conv = e.PlayerConv,
+                        Slot = e.PlayerConv,
                         Hp = (int)e.Hp,
                     };
                     player.RestorePosition(e.PositionX, e.PositionY);

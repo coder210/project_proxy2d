@@ -14,7 +14,7 @@ namespace JoyGame.Scenes
     /// 最小宿主：只持有窗口/渲染句柄、资源、输入与 SceneManager。
     /// 场景生命周期与切换完全由模板式 SceneManager 管理。
     /// </summary>
-    internal sealed class GameHost
+    internal sealed class GameApp
     {
         public Jwindow Window { get; }
         public Jr2d R2d { get; }
@@ -34,7 +34,7 @@ namespace JoyGame.Scenes
         public int SmokeFrames { get; }
 
         public AssetLibrary Assets { get; } = new AssetLibrary();
-        public InputSnapshot Input { get; } = new InputSnapshot();
+        public InputFrame Input { get; } = new InputFrame();
         public SettingsStore Settings { get; } = new SettingsStore();
         /// <summary>音频：游戏内音效/BGM、UI 音效与设置页试听统一入口。</summary>
         public AudioManager Audio { get; } = new AudioManager();
@@ -43,7 +43,7 @@ namespace JoyGame.Scenes
         /// <summary>模板 Context::selected_char_id / selected_nickname。</summary>
         public int SelectedCharId { get; set; }
         /// <summary>本地双人的 P2 角色；进 PlayScene 时若未显式选择则自动取相邻角色。</summary>
-        public int SelectedCharId2 { get; set; } = -1;
+        public int SecondCharacterId { get; set; } = -1;
         /// <summary>本地玩家数：1 保持原流程，2 只在 Single 模式由菜单开启。</summary>
         public int LocalPlayers { get; set; } = 1;
         public int SelectedLevel { get; set; } = 1;
@@ -59,7 +59,7 @@ namespace JoyGame.Scenes
         private float _fpsTime;
         private int _fpsFrames;
 
-        public GameHost(int width, int height, int smokeFrames)
+        public GameApp(int width, int height, int smokeFrames)
         {
             Width = width;
             Height = height;

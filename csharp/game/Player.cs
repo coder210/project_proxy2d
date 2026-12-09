@@ -1,5 +1,4 @@
 using JoyGame.Config;
-using JoyGame.Numerics;
 
 namespace JoyGame.Game
 {
@@ -33,8 +32,8 @@ namespace JoyGame.Game
         public readonly long MoveStep;
         public readonly long DiagonalStep;
 
-        /// <summary>联机连接槽位（单机/房主本地玩家为 1），用于命令帧按 conv 绑定输入。</summary>
-        public int Conv;
+        /// <summary>本地玩家槽位（单机/房主为 1），命令帧按此槽位绑定输入。</summary>
+        public int Slot;
         /// <summary>角色配置下标；快照下发与远端玩家渲染用。</summary>
         public readonly int CharId;
 
@@ -55,12 +54,12 @@ namespace JoyGame.Game
         {
             Id = id;
             CharId = def.Id;
-            Width = Fixed.FromFloat(SizeCells);
+            Width = Joy.Jmath.Fp.FromFloat(SizeCells);
             Height = Width;
             SpawnX = spawnCenterX;
             SpawnY = spawnCenterY;
-            X = Fixed.Sub(spawnCenterX, Fixed.Mul(Width, Half));
-            Y = Fixed.Sub(spawnCenterY, Fixed.Mul(Height, Half));
+            X = Joy.Jmath.Fp.Sub(spawnCenterX, Joy.Jmath.Fp.Mul(Width, Half));
+            Y = Joy.Jmath.Fp.Sub(spawnCenterY, Joy.Jmath.Fp.Mul(Height, Half));
             PrevX = X;
             PrevY = Y;
 
@@ -68,8 +67,8 @@ namespace JoyGame.Game
             Hp = MaxHp;
 
             float speed = def.MoveSpeed > 0f ? def.MoveSpeed : GameConfig.MoveSpeedFallback;
-            MoveStep = Fixed.Mul(Fixed.FromFloat(speed), Fixed.FromFloat(GameConfig.FixedTimestep));
-            DiagonalStep = Fixed.Mul(MoveStep, Fixed.FromFloat(GameConfig.DiagonalFactor));
+            MoveStep = Joy.Jmath.Fp.Mul(Joy.Jmath.Fp.FromFloat(speed), Joy.Jmath.Fp.FromFloat(GameConfig.FixedTimestep));
+            DiagonalStep = Joy.Jmath.Fp.Mul(MoveStep, Joy.Jmath.Fp.FromFloat(GameConfig.DiagonalFactor));
 
             Weapon = def.Weapon ?? "";
             WeaponInfo = WeaponCatalog.FindByName(Weapon);
@@ -93,7 +92,7 @@ namespace JoyGame.Game
             AttackPressed = command.AttackPressed;
         }
 
-        public void Tick(BattleWorld world)
+        public void Tick(MatchState world)
         {
             FiredThisTick = false;
 
@@ -123,10 +122,10 @@ namespace JoyGame.Game
 
                 long dx = 0;
                 long dy = 0;
-                if (up) dy = Fixed.Sub(dy, step);
-                if (down) dy = Fixed.Add(dy, step);
-                if (left) dx = Fixed.Sub(dx, step);
-                if (right) dx = Fixed.Add(dx, step);
+                if (up) dy = Joy.Jmath.Fp.Sub(dy, step);
+                if (down) dy = Joy.Jmath.Fp.Add(dy, step);
+                if (left) dx = Joy.Jmath.Fp.Sub(dx, step);
+                if (right) dx = Joy.Jmath.Fp.Add(dx, step);
 
                 Move(world.Map, dx, dy);
 
@@ -139,7 +138,7 @@ namespace JoyGame.Game
             UpdateAttack(world);
         }
 
-        private void UpdateAttack(BattleWorld world)
+        private void UpdateAttack(MatchState world)
         {
             if (!AttackPressed) return;
             AttackPressed = false;
@@ -194,10 +193,10 @@ namespace JoyGame.Game
             dy = 0;
             switch (faceDir)
             {
-                case 0: dy = Fixed.One; break;                    // 下
-                case 1: dx = Fixed.Sub(0, Fixed.One); break;      // 左
-                case 2: dx = Fixed.One; break;                    // 右
-                default: dy = Fixed.Sub(0, Fixed.One); break;     // 上
+                case 0: dy = Joy.Jmath.Fp.One(); break;                    // 下
+                case 1: dx = Joy.Jmath.Fp.Sub(0, Joy.Jmath.Fp.One()); break;      // 左
+                case 2: dx = Joy.Jmath.Fp.One(); break;                    // 右
+                default: dy = Joy.Jmath.Fp.Sub(0, Joy.Jmath.Fp.One()); break;     // 上
             }
         }
 
@@ -211,8 +210,8 @@ namespace JoyGame.Game
         public void Revive()
         {
             Hp = MaxHp;
-            X = Fixed.Sub(SpawnX, Fixed.Mul(Width, Half));
-            Y = Fixed.Sub(SpawnY, Fixed.Mul(Height, Half));
+            X = Joy.Jmath.Fp.Sub(SpawnX, Joy.Jmath.Fp.Mul(Width, Half));
+            Y = Joy.Jmath.Fp.Sub(SpawnY, Joy.Jmath.Fp.Mul(Height, Half));
             PrevX = X;
             PrevY = Y;
             InvulnTicks = GameConfig.SpawnInvulnTicks;

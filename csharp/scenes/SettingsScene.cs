@@ -44,7 +44,7 @@ namespace JoyGame.Scenes
         private bool _prevMouseLeft;
         private float _ipX, _ipY, _ipW, _ipH;
 
-        public SettingsScene(GameHost app) : base(app, "Settings") { }
+        public SettingsScene(GameApp app) : base(app, "Settings") { }
 
         private float Scale => App.Height / 320.0f;
 
@@ -159,7 +159,7 @@ namespace JoyGame.Scenes
 
         public override void Update(float dt)
         {
-            InputSnapshot input = App.Input;
+            InputFrame input = App.Input;
             float mx = input.WindowX;
             float my = input.WindowY;
             bool click = input.MouseLeftDown;
@@ -200,7 +200,7 @@ namespace JoyGame.Scenes
         }
 
         /// <summary>返回本次点击是否被 IP 下拉框消费（选项点击不应穿透到下方控件）。</summary>
-        private bool HandleIpInput(InputSnapshot input, float mx, float my, bool click)
+        private bool HandleIpInput(InputFrame input, float mx, float my, bool click)
         {
             bool inRect = Joy.Collision.Collision2d.CheckPointRectangle(input.MouseX, input.MouseY, _ipX, _ipY, _ipW, _ipH);
             // 软键盘平台：点右侧箭头才展开候选列表（否则键盘会盖住列表），
@@ -286,7 +286,7 @@ namespace JoyGame.Scenes
             return false;
         }
 
-        private void SetIpFocus(InputSnapshot input, bool focused)
+        private void SetIpFocus(InputFrame input, bool focused)
         {
             _ipFocused = focused;
             if (focused) Joy.R2d.ComboboxInput.Focus(_ipCombo);
@@ -295,7 +295,7 @@ namespace JoyGame.Scenes
             else input.HideSoftKeyboard();
         }
 
-        private void HandlePortInput(InputSnapshot input, float mx, float my, bool click)
+        private void HandlePortInput(InputFrame input, float mx, float my, bool click)
         {
             if (click)
             {
@@ -345,7 +345,7 @@ namespace JoyGame.Scenes
             if (released) Joy.R2d.Slider.SetPressed(slider, false);
         }
 
-        private static int DigitOf(InputSnapshot input)
+        private static int DigitOf(InputFrame input)
         {
             for (int d = 0; d < 10; d++)
                 if (input.GetKeyWasPressed(Scancodes.DigitKey(d))) return d;

@@ -32,7 +32,7 @@ namespace JoyGame.Layers
             }
         }
 
-        private readonly GameHost _app;
+        private readonly GameApp _app;
         private readonly GameplayInputState _input;
         private readonly bool _singlePlayer;
 
@@ -56,7 +56,7 @@ namespace JoyGame.Layers
 
         private float Scale => _app.Height / 320.0f;
 
-        public PauseMenuLayer(GameHost app, GameplayInputState input)
+        public PauseMenuLayer(GameApp app, GameplayInputState input)
         {
             _app = app;
             _input = input;
@@ -71,7 +71,7 @@ namespace JoyGame.Layers
         }
 
         /// <summary>ESC / 安卓返回键：暂停层优先消费，返回 true 表示模态吞掉。</summary>
-        public bool HandleEvent(InputSnapshot input)
+        public bool HandleEvent(InputFrame input)
         {
             if (!input.GetKeyDown(Scancodes.Escape) && !input.GetKeyDown(Scancodes.AcBack))
                 return false;
@@ -91,7 +91,7 @@ namespace JoyGame.Layers
             return true;
         }
 
-        public bool HandleUiEvent(InputSnapshot input)
+        public bool HandleUiEvent(InputFrame input)
         {
             if (!IsOpen) return false;
 

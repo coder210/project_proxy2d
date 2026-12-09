@@ -31,7 +31,7 @@ namespace JoyGame.Scenes
         private MenuLayer _menu;
         private readonly Random _rng = new Random();
 
-        public MainScene(GameHost app) : base(app, "Main") { }
+        public MainScene(GameApp app) : base(app, "Main") { }
 
         public override void Load()
         {
@@ -57,7 +57,7 @@ namespace JoyGame.Scenes
             _menu = new MenuLayer(App);
         }
 
-        public override void HandleUiEvent(InputSnapshot input)
+        public override void HandleUiEvent(InputFrame input)
         {
             if (_menu != null) _menu.HandleUiEvent(input);
         }

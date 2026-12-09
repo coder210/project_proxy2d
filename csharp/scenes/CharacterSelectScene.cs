@@ -70,7 +70,7 @@ namespace JoyGame.Scenes
         private bool _prevMouseLeft;
         private bool _nicknameFocused;
 
-        public CharacterSelectScene(GameHost app, GameModeKind mode) : base(app, "CharSelect")
+        public CharacterSelectScene(GameApp app, GameModeKind mode) : base(app, "CharSelect")
         {
             _mode = mode;
         }
@@ -171,7 +171,7 @@ namespace JoyGame.Scenes
             ApplyCardScroll();
         }
 
-        public override void HandleUiEvent(InputSnapshot input)
+        public override void HandleUiEvent(InputFrame input)
         {
             bool pressed = input.MouseLeft;
             bool down = input.MouseLeftDown;
@@ -240,7 +240,7 @@ namespace JoyGame.Scenes
             _prevMouseLeft = pressed;
         }
 
-        private void HandleScroll(InputSnapshot input, bool down, bool pressed, bool released)
+        private void HandleScroll(InputFrame input, bool down, bool pressed, bool released)
         {
             if (_cardView == null) return;
             if (down)
@@ -266,7 +266,7 @@ namespace JoyGame.Scenes
             }
         }
 
-        private void HandleNickname(InputSnapshot input, bool down)
+        private void HandleNickname(InputFrame input, bool down)
         {
             if (_nickname == null) return;
             if (down)

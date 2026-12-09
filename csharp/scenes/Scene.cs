@@ -10,18 +10,18 @@ namespace JoyGame.Scenes
     /// </summary>
     internal abstract class Scene
     {
-        protected GameHost App { get; }
+        protected GameApp App { get; }
         public string Name { get; }
 
-        protected Scene(GameHost app, string name)
+        protected Scene(GameApp app, string name)
         {
             App = app;
             Name = name;
         }
 
         public virtual void Load() { }
-        public virtual void HandleEvent(InputSnapshot input) { }
-        public virtual void HandleUiEvent(InputSnapshot input) { }
+        public virtual void HandleEvent(InputFrame input) { }
+        public virtual void HandleUiEvent(InputFrame input) { }
         public virtual void Update(float dt) { }
         public virtual void Render() { }
         public virtual void Destroy() { }

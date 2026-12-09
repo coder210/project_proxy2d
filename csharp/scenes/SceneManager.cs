@@ -70,7 +70,7 @@ namespace JoyGame.Scenes
             Adopt(ref _current, next);
         }
 
-        public void HandleEvent(InputSnapshot input)
+        public void HandleEvent(InputFrame input)
         {
             if (_current == null) return;
             _current.HandleEvent(input);

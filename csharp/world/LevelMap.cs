@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using JoyGame.Numerics;
 using JoyGame.Render;
 using Jtilemap = Joy.Scene.Jtilemap;
 using JtilemapObjectLayer = Joy.Scene.JtilemapObjectLayer;
@@ -18,7 +17,7 @@ namespace JoyGame.World
     /// 逻辑坐标仍用 fp_t（32 位小数），但单位改成"格"：一格 = One，
     /// 与模板一致（模板 1 格 = 1 米，PIXELS_PER_METER 只影响渲染）。
     /// </summary>
-    internal sealed class GameWorld
+    internal sealed class LevelMap
     {
         public const int MaxCells = 4096;
         public const int MaxSpawns = 256;
@@ -35,7 +34,7 @@ namespace JoyGame.World
         public int EnemyCount;
         public int Level = -1;
 
-        private static readonly GameWorld[] Cache = new GameWorld[LevelCount + 1];
+        private static readonly LevelMap[] Cache = new LevelMap[LevelCount + 1];
 
         /// <summary>joy 解析出的 tilemap：保留给瓦片层渲染用（关卡常驻缓存，不显式 destroy）。</summary>
         public Jtilemap Tilemap { get; private set; }
@@ -43,12 +42,12 @@ namespace JoyGame.World
         /// <summary>图集文件是否就位。缺图时 joy 会画洋红占位块，这种情况下退回字符格网绘制。</summary>
         public bool TileArtAvailable { get; private set; }
 
-        public static GameWorld Load(int level)
+        public static LevelMap Load(int level)
         {
             if (level < 1 || level > LevelCount) level = 1;
             if (Cache[level] != null) return Cache[level];
 
-            var w = new GameWorld { Level = level };
+            var w = new LevelMap { Level = level };
             string path = AssetPaths.Resolve(
                 Path.Combine("levels", "level" + level.ToString(CultureInfo.InvariantCulture) + ".tmj"));
             // .tmj 的解析交给 joy 的 Tiled JSON 加载器（joy_scene_tilemap_load_file_json），
@@ -200,11 +199,11 @@ namespace JoyGame.World
                 int cy = cell / Width;
                 defs[i] = new SpawnDef
                 {
-                    X = Fixed.FromFloat(cx + 0.5f),
-                    Y = Fixed.FromFloat(cy + 0.5f),
-                    PatrolRadius = Fixed.FromFloat(3.0f),
-                    DetectRadius = Fixed.FromFloat(6.0f),
-                    AttackRadius = Fixed.FromFloat(1.5f),
+                    X = Joy.Jmath.Fp.FromFloat(cx + 0.5f),
+                    Y = Joy.Jmath.Fp.FromFloat(cy + 0.5f),
+                    PatrolRadius = Joy.Jmath.Fp.FromFloat(3.0f),
+                    DetectRadius = Joy.Jmath.Fp.FromFloat(6.0f),
+                    AttackRadius = Joy.Jmath.Fp.FromFloat(1.5f),
                 };
             }
             return defs;
@@ -214,12 +213,12 @@ namespace JoyGame.World
         {
             if (PlayerCell < 0)
             {
-                x = Fixed.FromFloat(0.5f);
-                y = Fixed.FromFloat(0.5f);
+                x = Joy.Jmath.Fp.FromFloat(0.5f);
+                y = Joy.Jmath.Fp.FromFloat(0.5f);
                 return;
             }
-            x = Fixed.FromFloat((PlayerCell % Width) + 0.5f);
-            y = Fixed.FromFloat((PlayerCell / Width) + 0.5f);
+            x = Joy.Jmath.Fp.FromFloat((PlayerCell % Width) + 0.5f);
+            y = Joy.Jmath.Fp.FromFloat((PlayerCell / Width) + 0.5f);
         }
     }
 }

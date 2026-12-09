@@ -16,7 +16,7 @@ namespace JoyGame
     /// </summary>
     public static class JoyEntry
     {
-        private static GameHost _app;
+        private static GameApp _app;
 
         // ---- 绑定初始化入口 ----
 
@@ -81,7 +81,7 @@ namespace JoyGame
                 return;
             }
 
-            _app = new GameHost(width, height, smokeFrames);
+            _app = new GameApp(width, height, smokeFrames);
             if (smokeFrames > 0) BindingSmokeCheck.Run();
             _app.Start();
             Joy.Host.log("[host] init " + width + "x" + height +

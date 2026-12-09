@@ -5,7 +5,6 @@ using JoyGame.Game;
 using JoyGame.Net;
 using JoyGame.Render;
 using JoyGame.World;
-using JoyGame.Numerics;
 using Font = Joy.R2d.Font;
 using Image = Joy.R2d.Image;
 using Jr2d = Joy.R2d.Jr2d;
@@ -18,7 +17,7 @@ namespace JoyGame.Scenes
     /// PlayScene 的战场绘制与相机（模板 draw_map_pass / draw_player_pass / draw_enemy_pass /
     /// draw_bullet_pass / frame_display_pass 的移植）：
     /// 瓦片地图、玩家/敌人/箭、HUD、调试文字，以及 20Hz 逻辑帧之间的位置插值。
-    /// 只读 BattleWorld / GameWorld，不修改任何逻辑状态。
+    /// 只读 MatchState / LevelMap，不修改任何逻辑状态。
     /// </summary>
     internal sealed class BattleRenderer
     {
@@ -42,7 +41,7 @@ namespace JoyGame.Scenes
         private const float PlayerDrawCells = PlayerVisibleCells / PlayerBodyRatio;   // ≈ 1.19 格
         private const float EnemyDrawCells = 1.0f;
 
-        private readonly GameHost _app;
+        private readonly GameApp _app;
         private readonly HpBarRenderer _hpBars;
         private readonly Dictionary<int, PlayerVisual> _visuals =
             new Dictionary<int, PlayerVisual>();
@@ -69,7 +68,7 @@ namespace JoyGame.Scenes
 
         private float Scale => _app.Height / 320.0f;
 
-        public BattleRenderer(GameHost app)
+        public BattleRenderer(GameApp app)
         {
             _app = app;
             _hpBars = new HpBarRenderer(app);
@@ -101,7 +100,7 @@ namespace JoyGame.Scenes
         /// 用渲染帧 dt 推进（12 FPS 取帧），不写回任何逻辑状态。
         /// 攻击 trigger 取按键/触屏的按下沿（松开再按才算一次），避免按住时反复重置。
         /// </summary>
-        public void UpdateAnimation(float dt, BattleWorld battle, Player localPlayer, int localMask)
+        public void UpdateAnimation(float dt, MatchState battle, Player localPlayer, int localMask)
         {
             if (battle == null) return;
 
@@ -137,7 +136,7 @@ namespace JoyGame.Scenes
         }
 
         /// <summary>相机跟随"插值后"的玩家；客户端在 loading/join 完成前先把地图摆到中间。</summary>
-        public void UpdateCamera(GameWorld map, BattleWorld battle, Player localPlayer, float renderAlpha,
+        public void UpdateCamera(LevelMap map, MatchState battle, Player localPlayer, float renderAlpha,
                                  Player partner = null)
         {
             if (map == null) return;
@@ -171,7 +170,7 @@ namespace JoyGame.Scenes
                                       : (mapH - _app.Height) * 0.5f;
         }
 
-        public void Render(GameWorld map, BattleWorld battle, Player localPlayer,
+        public void Render(LevelMap map, MatchState battle, Player localPlayer,
                            float renderAlpha, int logicTicks, int logicFps)
         {
             DrawMap(map, battle, renderAlpha);
@@ -192,16 +191,16 @@ namespace JoyGame.Scenes
         private float RenderCenterX(Actor actor, float renderAlpha)
         {
             // 插值碰撞盒中心 = 插值左上角 + 半宽（宽高在逻辑帧间不变）
-            float x = Joy.Jmath.Ft.Lerp(Fixed.ToFloat(actor.PrevX),
-                                           Fixed.ToFloat(actor.X), renderAlpha);
-            return x + Fixed.ToFloat(actor.Width) * 0.5f;
+            float x = Joy.Jmath.Ft.Lerp(Joy.Jmath.Fp.ToFloat(actor.PrevX),
+                                           Joy.Jmath.Fp.ToFloat(actor.X), renderAlpha);
+            return x + Joy.Jmath.Fp.ToFloat(actor.Width) * 0.5f;
         }
 
         private float RenderCenterY(Actor actor, float renderAlpha)
         {
-            float y = Joy.Jmath.Ft.Lerp(Fixed.ToFloat(actor.PrevY),
-                                           Fixed.ToFloat(actor.Y), renderAlpha);
-            return y + Fixed.ToFloat(actor.Height) * 0.5f;
+            float y = Joy.Jmath.Ft.Lerp(Joy.Jmath.Fp.ToFloat(actor.PrevY),
+                                           Joy.Jmath.Fp.ToFloat(actor.Y), renderAlpha);
+            return y + Joy.Jmath.Fp.ToFloat(actor.Height) * 0.5f;
         }
 
         private static float Clamp(float v, float lo, float hi)
@@ -211,9 +210,9 @@ namespace JoyGame.Scenes
 
         private PlayerVisual EnsureVisual(Player p)
         {
-            // 键必须用 Conv：RemoveStaleVisuals 走 BattleWorld.FindPlayer(conv)，
+            // 键必须用 Slot：RemoveStaleVisuals 走 MatchState.FindPlayer(conv)，
             // 而 Player.Id 是 entity id（单机里是 11），按 Id 存会每帧被误判为离场并重建。
-            if (_visuals.TryGetValue(p.Conv, out PlayerVisual visual)) return visual;
+            if (_visuals.TryGetValue(p.Slot, out PlayerVisual visual)) return visual;
 
             CharacterDef def = CharacterCatalog.Get(p.CharId);
             visual = new PlayerVisual
@@ -221,12 +220,12 @@ namespace JoyGame.Scenes
                 Anim = new PlayerAnimator(_app, def),
                 Weapon = new HeldWeaponRenderer(_app, def),
             };
-            _visuals[p.Conv] = visual;
+            _visuals[p.Slot] = visual;
             return visual;
         }
 
         /// <summary>清理已离场玩家的动画缓存，避免长时间房间内字典无限增长。</summary>
-        private void RemoveStaleVisuals(BattleWorld battle)
+        private void RemoveStaleVisuals(MatchState battle)
         {
             if (_visuals.Count == 0) return;
             _staleIds.Clear();
@@ -237,7 +236,7 @@ namespace JoyGame.Scenes
             for (int i = 0; i < _staleIds.Count; i++) _visuals.Remove(_staleIds[i]);
         }
 
-        private void DrawMap(GameWorld map, BattleWorld battle, float renderAlpha)
+        private void DrawMap(LevelMap map, MatchState battle, float renderAlpha)
         {
             float s = Scale;
             float cell = GameConfig.PixelsPerCell * s;
@@ -327,13 +326,13 @@ namespace JoyGame.Scenes
             for (int i = 0; i < battle.Bullets.Count; i++)
             {
                 Bullet bullet = battle.Bullets[i];
-                float x1 = Fixed.ToFloat(bullet.CenterX) * cell - _camX;
-                float y1 = Fixed.ToFloat(bullet.CenterY) * cell - _camY;
+                float x1 = Joy.Jmath.Fp.ToFloat(bullet.CenterX) * cell - _camX;
+                float y1 = Joy.Jmath.Fp.ToFloat(bullet.CenterY) * cell - _camY;
 
                 if (arrow != null)
                 {
-                    float vx = Fixed.ToFloat(bullet.Vx);
-                    float vy = Fixed.ToFloat(bullet.Vy);
+                    float vx = Joy.Jmath.Fp.ToFloat(bullet.Vx);
+                    float vy = Joy.Jmath.Fp.ToFloat(bullet.Vy);
                     float ang = (vx == 0f && vy == 0f)
                         ? 0f
                         : (float)Math.Atan2(vy, vx) + (float)(Math.PI * 0.5);
@@ -344,8 +343,8 @@ namespace JoyGame.Scenes
                 else
                 {
                     // 图集缺失时的替代画法：上一帧中心到当前帧中心的线段
-                    float x0 = (Fixed.ToFloat(bullet.PrevX) + Fixed.ToFloat(bullet.Width) * 0.5f) * cell - _camX;
-                    float y0 = (Fixed.ToFloat(bullet.PrevY) + Fixed.ToFloat(bullet.Height) * 0.5f) * cell - _camY;
+                    float x0 = (Joy.Jmath.Fp.ToFloat(bullet.PrevX) + Joy.Jmath.Fp.ToFloat(bullet.Width) * 0.5f) * cell - _camX;
+                    float y0 = (Joy.Jmath.Fp.ToFloat(bullet.PrevY) + Joy.Jmath.Fp.ToFloat(bullet.Height) * 0.5f) * cell - _camY;
                     Painter.Line(_app, x0, y0, x1, y1,
                                  UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB, 255);
                 }
@@ -366,7 +365,7 @@ namespace JoyGame.Scenes
         /// 借 joy 的 tilemap 渲染器画一层瓦片。返回 false 表示这一帧画不了瓦片
         /// （无图集 / 渲染器建不出来 / 该层不存在），调用方据此退回占位画法。
         /// </summary>
-        private bool DrawTileLayer(GameWorld map, string layerName, float cell)
+        private bool DrawTileLayer(LevelMap map, string layerName, float cell)
         {
             if (_tileRenderFailed || map == null || map.Tilemap == null || !map.TileArtAvailable)
                 return false;
@@ -391,7 +390,7 @@ namespace JoyGame.Scenes
         }
 
         /// <summary>没有瓦片图时的占位画法：碰撞格涂墨 + 淡色网格线。</summary>
-        private void DrawGridPlaceholder(GameWorld map, float cell)
+        private void DrawGridPlaceholder(LevelMap map, float cell)
         {
             int gx0 = Math.Max(0, (int)Math.Floor(_camX / cell));
             int gy0 = Math.Max(0, (int)Math.Floor(_camY / cell));
@@ -431,12 +430,12 @@ namespace JoyGame.Scenes
             }
         }
 
-        private void DrawHud(BattleWorld battle, Player localPlayer, int logicTicks, int logicFps)
+        private void DrawHud(MatchState battle, Player localPlayer, int logicTicks, int logicFps)
         {
             if (battle == null) return;
             float s = Scale;
 
-            int total = GameWorld.EnemyTotal(_app.SelectedLevel);
+            int total = LevelMap.EnemyTotal(_app.SelectedLevel);
             int remaining = total - battle.Kills;
             if (remaining < 0) remaining = 0;
             if (remaining > total) remaining = total;
@@ -467,7 +466,7 @@ namespace JoyGame.Scenes
 
             if (!ShowDebugHud) return;
 
-            // 模板 draw_fps_pass：顶行 FPS @ (8,4)；0.5s 均值刷新在 GameHost::Tick 里。
+            // 模板 draw_fps_pass：顶行 FPS @ (8,4)；0.5s 均值刷新在 GameApp::Tick 里。
             DrawTextShadowed("FPS: " + (int)(_app.Fps + 0.5f), 8f * s, 4f * s);
 
             // 模板 player_status_hud_pass：@ (8,20)。POS 用实体中心（米），
@@ -479,8 +478,8 @@ namespace JoyGame.Scenes
             }
             else
             {
-                float posX = Fixed.ToFloat(localPlayer.X) + Fixed.ToFloat(localPlayer.Width) * 0.5f;
-                float posY = Fixed.ToFloat(localPlayer.Y) + Fixed.ToFloat(localPlayer.Height) * 0.5f;
+                float posX = Joy.Jmath.Fp.ToFloat(localPlayer.X) + Joy.Jmath.Fp.ToFloat(localPlayer.Width) * 0.5f;
+                float posY = Joy.Jmath.Fp.ToFloat(localPlayer.Y) + Joy.Jmath.Fp.ToFloat(localPlayer.Height) * 0.5f;
                 string pos = "POS:(" + Fmt1(posX) + ", " + Fmt1(posY) + ")";
                 if (localPlayer.Dead)
                 {

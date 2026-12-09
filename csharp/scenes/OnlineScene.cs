@@ -81,7 +81,7 @@ namespace JoyGame.Scenes
         private float _listX, _listY, _listW, _listH;
         private float _rowX, _rowW, _rowTop, _rowH, _rowPitch;
 
-        public OnlineScene(GameHost app) : base(app, "Online") { }
+        public OnlineScene(GameApp app) : base(app, "Online") { }
 
         private float Scale => App.Height / 320.0f;
 
@@ -202,7 +202,7 @@ namespace JoyGame.Scenes
 
         private void HandleTyping()
         {
-            InputSnapshot input = App.Input;
+            InputFrame input = App.Input;
             string typed = input.TakeTypedText();
             if (_ipFocused && _ipInput != null)
             {
@@ -243,14 +243,14 @@ namespace JoyGame.Scenes
             Joy.R2d.Inputbox.Insert(box, s);
         }
 
-        private static int DigitOf(InputSnapshot input)
+        private static int DigitOf(InputFrame input)
         {
             for (int d = 0; d <= 9; d++)
                 if (input.GetKeyWasPressed(Scancodes.DigitKey(d))) return d;
             return -1;
         }
 
-        public override void HandleUiEvent(InputSnapshot input)
+        public override void HandleUiEvent(InputFrame input)
         {
             bool down = input.MouseLeftDown;
             bool pressed = input.MouseLeft;
@@ -349,12 +349,12 @@ namespace JoyGame.Scenes
             _prevMouseLeft = pressed;
         }
 
-        private static bool Hit(Button btn, InputSnapshot input)
+        private static bool Hit(Button btn, InputFrame input)
         {
             return btn != null && Joy.R2d.Button.IsHovered(btn, input.WindowX, input.WindowY);
         }
 
-        private void HoverAll(InputSnapshot input)
+        private void HoverAll(InputFrame input)
         {
             if (_create != null) Joy.R2d.Button.IsHovered(_create, input.WindowX, input.WindowY);
             if (_join != null) Joy.R2d.Button.IsHovered(_join, input.WindowX, input.WindowY);
@@ -376,7 +376,7 @@ namespace JoyGame.Scenes
             if (_connect != null) Joy.R2d.Button.SetPressed(_connect, false);
         }
 
-        private void SelectRoomAt(InputSnapshot input)
+        private void SelectRoomAt(InputFrame input)
         {
             Layout();
             var rooms = LanDiscovery.Get().Rooms;

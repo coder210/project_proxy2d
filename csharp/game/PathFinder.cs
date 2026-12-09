@@ -12,7 +12,7 @@ namespace JoyGame.Game
         private static readonly int[] DirX = { 1, -1, 0, 0 };
         private static readonly int[] DirY = { 0, 0, 1, -1 };
 
-        public static List<int> Find(GameWorld map, int sx, int sy, int tx, int ty)
+        public static List<int> Find(LevelMap map, int sx, int sy, int tx, int ty)
         {
             var result = new List<int>();
             if (!Walkable(map, sx, sy) || !Walkable(map, tx, ty)) return result;
@@ -136,7 +136,7 @@ namespace JoyGame.Game
             return result;
         }
 
-        private static bool Walkable(GameWorld map, int gx, int gy)
+        private static bool Walkable(LevelMap map, int gx, int gy)
         {
             return gx >= 0 && gy >= 0 && gx < map.Width && gy < map.Height &&
                    !map.Collidable(gx, gy);

@@ -84,7 +84,7 @@ namespace JoyGame.Scenes
         private bool _scrollConsumed;
         private bool _prevMouseLeft;
 
-        public LevelSelectScene(GameHost app, GameModeKind mode) : base(app, "LevelSelect")
+        public LevelSelectScene(GameApp app, GameModeKind mode) : base(app, "LevelSelect")
         {
             _mode = mode;
         }
@@ -116,7 +116,7 @@ namespace JoyGame.Scenes
                 _previewGrid[i] = null;
                 if (!_ready[i]) continue;
 
-                GameWorld world = GameWorld.Load(i + 1);
+                LevelMap world = LevelMap.Load(i + 1);
                 _previewW[i] = world.Width;
                 _previewH[i] = world.Height;
                 _previewPlayer[i] = world.PlayerCell;
@@ -209,7 +209,7 @@ namespace JoyGame.Scenes
             ApplyLevelScroll();
         }
 
-        public override void HandleEvent(InputSnapshot input)
+        public override void HandleEvent(InputFrame input)
         {
             if (_tipActive)
             {
@@ -240,7 +240,7 @@ namespace JoyGame.Scenes
             }
         }
 
-        public override void HandleUiEvent(InputSnapshot input)
+        public override void HandleUiEvent(InputFrame input)
         {
             bool pressed = input.MouseLeft;
             bool down = input.MouseLeftDown;
@@ -312,7 +312,7 @@ namespace JoyGame.Scenes
             _prevMouseLeft = pressed;
         }
 
-        private void HandleScroll(InputSnapshot input, bool down, bool pressed, bool released)
+        private void HandleScroll(InputFrame input, bool down, bool pressed, bool released)
         {
             if (_view == null) return;
             if (down)
@@ -369,7 +369,7 @@ namespace JoyGame.Scenes
 
             string charText = "当前角色：" + CharacterCatalog.Get(App.SelectedCharId).Name;
             if (App.LocalPlayers >= 2)
-                charText += "  P2：" + CharacterCatalog.Get(PlayScene.P2CharacterId(App)).Name;
+                charText += "  P2：" + CharacterCatalog.Get(PlayScene.SecondPlayerCharacterId(App)).Name;
             int charW = Joy.R2d.Jr2d.TextMeasureW(App.R2d, App.Assets.FontSmall, charText);
             DrawText(App.Assets.FontSmall, charText,
                 App.Width - charW - 16f * s, 11f * s,

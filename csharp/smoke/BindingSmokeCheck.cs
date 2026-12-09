@@ -28,6 +28,7 @@ namespace JoyGame.Smoke
         private static string _vec2Detail = "n/a";
         private static string _utf8Detail = "n/a";
         private static string _rayDetail = "n/a";
+        private static string _floorDetail = "n/a";
         private static string _gamepadDetail = "n/a";
         private static string _coopDetail = "n/a";
         private static string _spawnDetail = "n/a";
@@ -111,7 +112,14 @@ namespace JoyGame.Smoke
                              (gamepadConnected || (gamepadAxis == 0f && !gamepadButton));
             _gamepadDetail = "count=" + gamepadCount + " connected=" + gamepadConnected;
 
-            return seedOk && hashOk && vec2Ok && textOk && outOk && utf8Ok && rayOk && gamepadOk;
+            // 定点向下取整现在走 C 层 Fp.FloorToInt；必须同时覆盖正数与负数。
+            int floorNeg = Joy.Jmath.Fp.FloorToInt(Joy.Jmath.Fp.FromFloat(-1.25f));
+            int floorPos = Joy.Jmath.Fp.FloorToInt(Joy.Jmath.Fp.FromFloat(2.75f));
+            bool floorOk = floorNeg == -2 && floorPos == 2;
+            _floorDetail = floorNeg + "," + floorPos;
+
+            return seedOk && hashOk && vec2Ok && textOk && outOk && utf8Ok && rayOk
+                && gamepadOk && floorOk;
         }
 
         private sealed class FakeGamepadSource : IGamepadSource
@@ -162,8 +170,8 @@ namespace JoyGame.Smoke
                     BindingFlags.Instance | BindingFlags.NonPublic);
                 var inputs = field?.GetValue(net) as Dictionary<int, Protocol.PlayerInput>;
                 bool netOk = inputs != null
-                          && inputs.TryGetValue(net.LocalConv, out Protocol.PlayerInput i1)
-                          && inputs.TryGetValue(BattleNetwork.LocalConv2, out Protocol.PlayerInput i2)
+                          && inputs.TryGetValue(net.LocalSlot, out Protocol.PlayerInput i1)
+                          && inputs.TryGetValue(BattleNetwork.SecondSlot, out Protocol.PlayerInput i2)
                           && i1.Dir == Protocol.InputRight
                           && i2.Dir == Protocol.InputLeft;
                 _coopDetail = "index=" + indexOk + " mask=" + masksOk + " idle=" + idleOk
@@ -180,11 +188,11 @@ namespace JoyGame.Smoke
         /* 本地双人出生点：P2 不得与 P1 完全重叠，碰撞盒也不能压在墙上。 */
         private static bool CheckCoopSpawn()
         {
-            GameWorld map = GameWorld.Load(1);
+            LevelMap map = LevelMap.Load(1);
             PlayScene.SecondPlayerSpawn(map, out long x, out long y);
             PlayScene.SecondPlayerSpawn(map, out long x2, out long y2);
             map.PlayerSpawn(out long cx, out long cy);
-            long half = Fixed.FromFloat(0.4f);
+            long half = Joy.Jmath.Fp.FromFloat(0.4f);
             bool apart = x != cx - half || y != cy - half;
             bool deterministic = x == x2 && y == y2;
             bool free = true;
@@ -291,6 +299,7 @@ namespace JoyGame.Smoke
                        + " real=" + realOk + " opaque=" + opaqueOk
                        + " vec2=" + _vec2Detail + " utf8=" + _utf8Detail
                        + " ray=" + _rayDetail + " gamepad=" + _gamepadDetail
+                       + " floor=" + _floorDetail
                        + " map=" + gamepadMapOk + " coop=" + _coopDetail
                        + " spawn=" + _spawnDetail;
                 Joy.Host.log("[api.cs] " + (Passed ? "PASS " : "FAIL ") + Detail);

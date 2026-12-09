@@ -17,7 +17,7 @@ namespace JoyGame.Scenes
         private float _elapsed;
         private float _alpha;
 
-        public SplashScene(GameHost app) : base(app, "Splash") { }
+        public SplashScene(GameApp app) : base(app, "Splash") { }
 
         public override void Load()
         {
