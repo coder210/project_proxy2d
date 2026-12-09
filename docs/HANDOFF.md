@@ -270,7 +270,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 ## 6. 约定与坑
 
 1. **临时调试入口**：过去调试新场景时会临时在 `GameApp.Start()` 里按环境变量直接 `Scenes.Push(new XxxScene(this))`，验证完**必须撤除**。
-2. **中文字宽**：`Joy.R2d.Text.Printx` 的 `len` 是 UTF-8 字节数；居中用 `Joy.R2d.Jr2d.TextMeasureW` 或 `Painter.TextWidth`，不要用字符数估算（模板有 `jtext_measurex`）。
+2. **中文字宽**：`Joy.R2d.Text.Printx` 的 `len` 是 UTF-8 字节数；居中用 `Joy.R2d.R2d.TextMeasureW` 或 `Painter.TextWidth`，不要用字符数估算（模板有 `jtext_measurex`）。
 3. **图片**：用 `ImageDrawRect` / `JoyR2dImageDrawExScalar`（全标量），不要用 `jrect_t*` 版本。
 4. **场景切换**：场景内用 `App.Scenes.RequestTransition(...)`（延迟到本帧事件结束），不要在 `Render` 里直接 `Change`。
 5. **两仓检查**：提交前分别执行 `git diff --check`（主仓与 `third_party/joy`）。joy 的改动要先在子模块提交，再更新主仓 gitlink。

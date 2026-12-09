@@ -9,7 +9,7 @@ using JoyGame.Input;
 using JoyGame.Render;
 using Button = Joy.R2d.Button;
 using Font = Joy.R2d.Font;
-using Jr2d = Joy.R2d.Jr2d;
+using R2d = Joy.R2d.R2dRenderer;
 using Scrollview = Joy.R2d.Scrollview;
 using Scene = Joy.Scene.Scene;
 
@@ -370,7 +370,7 @@ namespace JoyGame.Scenes
             string charText = "当前角色：" + CharacterCatalog.Get(App.SelectedCharId).Name;
             if (App.LocalPlayers >= 2)
                 charText += "  P2：" + CharacterCatalog.Get(PlayScene.SecondPlayerCharacterId(App)).Name;
-            int charW = Joy.R2d.Jr2d.TextMeasureW(App.R2d, App.Assets.FontSmall, charText);
+            int charW = Joy.R2d.R2dRenderer.TextMeasureW(App.R2d, App.Assets.FontSmall, charText);
             DrawText(App.Assets.FontSmall, charText,
                 App.Width - charW - 16f * s, 11f * s,
                 200, 200, 208);

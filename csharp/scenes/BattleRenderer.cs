@@ -7,8 +7,8 @@ using JoyGame.Render;
 using JoyGame.World;
 using Font = Joy.R2d.Font;
 using Image = Joy.R2d.Image;
-using Jr2d = Joy.R2d.Jr2d;
-using JtilemapRender = Joy.Scene.JtilemapRender;
+using R2d = Joy.R2d.R2dRenderer;
+using TilemapRender = Joy.Scene.TilemapRender;
 using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.Scenes
@@ -53,7 +53,7 @@ namespace JoyGame.Scenes
 
         // joy tilemap 瓦片层渲染器（懒建）：模板 draw_map_pass 一次性画完整张地图，
         // Background/Foreground 都在角色之下，实体永远盖住草、栅栏等点缀。
-        private JtilemapRender _tileRender;
+        private TilemapRender _tileRender;
         private bool _tileRenderFailed;
 
         // 飞行中的箭贴图：tilesheet.png row9 col7（448,576,64x64），懒加载失败则退回线段画法。
@@ -337,7 +337,7 @@ namespace JoyGame.Scenes
                         ? 0f
                         : (float)Math.Atan2(vy, vx) + (float)(Math.PI * 0.5);
                     float scale = cell / 64f;   // 箭贴图 1 米 = 1 格
-                    Joy.R2d.Jr2d.ImageDrawExScalar(arrow, 448f, 576f, 64f, 64f,
+                    Joy.R2d.R2dRenderer.ImageDrawExScalar(arrow, 448f, 576f, 64f, 64f,
                         x1, y1, ang, scale, scale, 32f, 32f);
                 }
                 else
@@ -374,7 +374,7 @@ namespace JoyGame.Scenes
             {
                 try
                 {
-                    _tileRender = Joy.Scene.JtilemapRender.Create(_app.R2d, AssetPaths.TileBase, null, null);
+                    _tileRender = Joy.Scene.TilemapRender.Create(_app.R2d, AssetPaths.TileBase, null, null);
                 }
                 catch (InvalidOperationException)
                 {
@@ -384,8 +384,8 @@ namespace JoyGame.Scenes
             }
 
             // 每格画布像素随窗口缩放变化，逐帧同步；相机是画布像素偏移。
-            Joy.Scene.JtilemapRender.SetTilePx(_tileRender, cell);
-            return Joy.Scene.JtilemapRender.Layer(_tileRender, map.Tilemap, layerName,
+            Joy.Scene.TilemapRender.SetTilePx(_tileRender, cell);
+            return Joy.Scene.TilemapRender.Layer(_tileRender, map.Tilemap, layerName,
                                                 _camX, _camY, (uint)(_elapsedSeconds * 1000f));
         }
 
@@ -529,7 +529,7 @@ namespace JoyGame.Scenes
         private int TextWidth(Font font, string text)
         {
             if (font == null || string.IsNullOrEmpty(text)) return 0;
-            return Joy.R2d.Jr2d.TextMeasureW(_app.R2d, font, text);
+            return Joy.R2d.R2dRenderer.TextMeasureW(_app.R2d, font, text);
         }
     }
 }

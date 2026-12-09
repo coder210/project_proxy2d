@@ -7,7 +7,7 @@ using JoyGame.Input;
 using JoyGame.Render;
 using Button = Joy.R2d.Button;
 using Font = Joy.R2d.Font;
-using Jr2d = Joy.R2d.Jr2d;
+using R2d = Joy.R2d.R2dRenderer;
 using Slider = Joy.R2d.Slider;
 
 namespace JoyGame.Layers
@@ -502,7 +502,7 @@ namespace JoyGame.Layers
         private int TextWidth(Font font, string text)
         {
             if (font == null || string.IsNullOrEmpty(text)) return 0;
-            return Joy.R2d.Jr2d.TextMeasureW(_app.R2d, font, text);
+            return Joy.R2d.R2dRenderer.TextMeasureW(_app.R2d, font, text);
         }
 
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)

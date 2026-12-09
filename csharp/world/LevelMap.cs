@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using JoyGame.Render;
-using Jtilemap = Joy.Scene.Jtilemap;
-using JtilemapObjectLayer = Joy.Scene.JtilemapObjectLayer;
+using Tilemap = Joy.Scene.Tilemap;
+using TilemapObjectLayer = Joy.Scene.TilemapObjectLayer;
 using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.World
@@ -37,7 +37,7 @@ namespace JoyGame.World
         private static readonly LevelMap[] Cache = new LevelMap[LevelCount + 1];
 
         /// <summary>joy 解析出的 tilemap：保留给瓦片层渲染用（关卡常驻缓存，不显式 destroy）。</summary>
-        public Jtilemap Tilemap { get; private set; }
+        public Tilemap Tilemap { get; private set; }
 
         /// <summary>图集文件是否就位。缺图时 joy 会画洋红占位块，这种情况下退回字符格网绘制。</summary>
         public bool TileArtAvailable { get; private set; }
@@ -52,12 +52,12 @@ namespace JoyGame.World
                 Path.Combine("levels", "level" + level.ToString(CultureInfo.InvariantCulture) + ".tmj"));
             // .tmj 的解析交给 joy 的 Tiled JSON 加载器（joy_scene_tilemap_load_file_json），
             // 本类只负责把对象层栅格化成游戏用的字符格网。
-            Jtilemap tm = null;
+            Tilemap tm = null;
             if (File.Exists(path))
             {
                 try
                 {
-                    tm = Joy.Scene.Jtilemap.LoadFileJson(path);
+                    tm = Joy.Scene.Tilemap.LoadFileJson(path);
                 }
                 catch (InvalidOperationException)
                 {
@@ -75,10 +75,10 @@ namespace JoyGame.World
                 return w;
             }
 
-            w.Width = Joy.Scene.Jtilemap.GetWidth(tm);
-            w.Height = Joy.Scene.Jtilemap.GetHeight(tm);
-            int tileW = Joy.Scene.Jtilemap.GetTilewidth(tm);
-            int tileH = Joy.Scene.Jtilemap.GetTileheight(tm);
+            w.Width = Joy.Scene.Tilemap.GetWidth(tm);
+            w.Height = Joy.Scene.Tilemap.GetHeight(tm);
+            int tileW = Joy.Scene.Tilemap.GetTilewidth(tm);
+            int tileH = Joy.Scene.Tilemap.GetTileheight(tm);
             int total = w.Width * w.Height;
             for (int i = 0; i < total && i < MaxCells; i++) w.Grid[i] = '.';
 
@@ -97,13 +97,13 @@ namespace JoyGame.World
         }
 
         /// <summary>按候选名找对象层。joy 的 find 未命中会抛异常，这里转成 null。</summary>
-        private static JtilemapObjectLayer FindObjectLayer(Jtilemap tm, params string[] names)
+        private static TilemapObjectLayer FindObjectLayer(Tilemap tm, params string[] names)
         {
             foreach (string name in names)
             {
                 try
                 {
-                    return Joy.Scene.Jtilemap.FindObjectLayer(tm, name);
+                    return Joy.Scene.Tilemap.FindObjectLayer(tm, name);
                 }
                 catch (InvalidOperationException)
                 {
@@ -112,7 +112,7 @@ namespace JoyGame.World
             return null;
         }
 
-        private void Rasterize(JtilemapObjectLayer layer, int tileW, int tileH)
+        private void Rasterize(TilemapObjectLayer layer, int tileW, int tileH)
         {
             if (layer == null || tileW <= 0 || tileH <= 0) return;
             int count = Joy.Scene.Scene.JoySceneTilemapObjectLayerGetCount(layer);
@@ -134,7 +134,7 @@ namespace JoyGame.World
             }
         }
 
-        private void ParseSpawns(JtilemapObjectLayer layer, int tileW, int tileH, bool enemy)
+        private void ParseSpawns(TilemapObjectLayer layer, int tileW, int tileH, bool enemy)
         {
             if (layer == null || tileW <= 0 || tileH <= 0) return;
             int count = Joy.Scene.Scene.JoySceneTilemapObjectLayerGetCount(layer);

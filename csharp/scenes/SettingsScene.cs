@@ -11,7 +11,7 @@ using Checkbox = Joy.R2d.Checkbox;
 using ComboboxInput = Joy.R2d.ComboboxInput;
 using Font = Joy.R2d.Font;
 using Inputbox = Joy.R2d.Inputbox;
-using Jr2d = Joy.R2d.Jr2d;
+using R2d = Joy.R2d.R2dRenderer;
 using Slider = Joy.R2d.Slider;
 using Scene = Joy.Scene.Scene;
 
@@ -112,7 +112,7 @@ namespace JoyGame.Scenes
                 UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 255,
                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255,
                 UiPalette.CardR, UiPalette.CardG, UiPalette.CardB, 255);
-            Joy.R2d.Jr2d.CheckboxSetStateInt(_fullscreenCb, App.Settings.Fullscreen ? 1 : 0);
+            Joy.R2d.R2dRenderer.CheckboxSetStateInt(_fullscreenCb, App.Settings.Fullscreen ? 1 : 0);
 
             Cell(5, 1, out fx, out fy, out fw, out _);
             _collisionCb = Joy.R2d.Checkbox.Create(fx / App.Width, fy / App.Height,
@@ -122,7 +122,7 @@ namespace JoyGame.Scenes
                 UiPalette.LineR, UiPalette.LineG, UiPalette.LineB, 255,
                 UiPalette.InkR, UiPalette.InkG, UiPalette.InkB, 255,
                 UiPalette.CardR, UiPalette.CardG, UiPalette.CardB, 255);
-            Joy.R2d.Jr2d.CheckboxSetStateInt(_collisionCb, App.Settings.ShowCollision ? 1 : 0);
+            Joy.R2d.R2dRenderer.CheckboxSetStateInt(_collisionCb, App.Settings.ShowCollision ? 1 : 0);
 
             // 模板 settings_scene.cpp：底部居中 100x36，三态同为纯白（applyFlatButton）。
             _backButton = Joy.R2d.Button.Create(App.R2d,
@@ -473,7 +473,7 @@ namespace JoyGame.Scenes
                 changed = true;
             }
 
-            bool fs = Joy.R2d.Jr2d.CheckboxGetStateInt(_fullscreenCb) == 1;
+            bool fs = Joy.R2d.R2dRenderer.CheckboxGetStateInt(_fullscreenCb) == 1;
             if (fs != s.Fullscreen)
             {
                 s.Fullscreen = fs;
@@ -482,7 +482,7 @@ namespace JoyGame.Scenes
                 // 全屏只影响当前进程，不触发 settings.cfg 写盘
             }
 
-            bool showCol = Joy.R2d.Jr2d.CheckboxGetStateInt(_collisionCb) == 1;
+            bool showCol = Joy.R2d.R2dRenderer.CheckboxGetStateInt(_collisionCb) == 1;
             if (showCol != s.ShowCollision)
             {
                 s.ShowCollision = showCol;
@@ -502,7 +502,7 @@ namespace JoyGame.Scenes
             Painter.Fill(App, 0f, 0f, w, h, 255, 255, 255, 255);
 
             // 标题：模板 font28 (28px)，水平居中
-            float titleW = Joy.R2d.Jr2d.TextMeasureW(App.R2d, App.Assets.FontTitle, "设置");
+            float titleW = Joy.R2d.R2dRenderer.TextMeasureW(App.R2d, App.Assets.FontTitle, "设置");
             DrawText(App.Assets.FontTitle, "设置", (w - titleW) * 0.5f, 12.0f * s,
                      30, 30, 40);
 
@@ -511,7 +511,7 @@ namespace JoyGame.Scenes
             {
                 Cell(row, 0, out float lx, out float ly, out float lw, out float lh);
                 DrawText(App.Assets.FontBig, labels[row], lx,
-                         ly + (lh - Joy.R2d.Jr2d.TextMeasureH(App.R2d, App.Assets.FontBig,
+                         ly + (lh - Joy.R2d.R2dRenderer.TextMeasureH(App.R2d, App.Assets.FontBig,
                              labels[row])) * 0.5f,
                          50, 50, 60);
             }
@@ -525,8 +525,8 @@ namespace JoyGame.Scenes
                         CellRight(2, out float bgmRx, out float bgmCy) + bgmRx, bgmCy);
             DrawPercent(App.Assets.FontBig, App.Settings.SfxVolume,
                         CellRight(3, out float sfxRx, out float sfxCy) + sfxRx, sfxCy);
-            Joy.R2d.Jr2d.CheckboxDrawFont(_fullscreenCb, App.R2d, App.Assets.FontBig);
-            Joy.R2d.Jr2d.CheckboxDrawFont(_collisionCb, App.R2d, App.Assets.FontBig);
+            Joy.R2d.R2dRenderer.CheckboxDrawFont(_fullscreenCb, App.R2d, App.Assets.FontBig);
+            Joy.R2d.R2dRenderer.CheckboxDrawFont(_collisionCb, App.R2d, App.Assets.FontBig);
             Joy.R2d.Button.Draw(_backButton);
 
             Joy.R2d.ComboboxInput.DrawDropdown(_ipCombo);
@@ -541,8 +541,8 @@ namespace JoyGame.Scenes
         private void DrawPercent(Font font, float value, float rightX, float cy)
         {
             string text = ((int)(value * 100.0f)).ToString(CultureInfo.InvariantCulture) + "%";
-            int tw = Joy.R2d.Jr2d.TextMeasureW(App.R2d, font, text);
-            int th = Joy.R2d.Jr2d.TextMeasureH(App.R2d, font, text);
+            int tw = Joy.R2d.R2dRenderer.TextMeasureW(App.R2d, font, text);
+            int th = Joy.R2d.R2dRenderer.TextMeasureH(App.R2d, font, text);
             DrawText(font, text, rightX - tw, cy - th * 0.5f, 50, 50, 60);
         }
 

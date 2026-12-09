@@ -7,7 +7,7 @@ using JoyGame.Render;
 using Button = Joy.R2d.Button;
 using Font = Joy.R2d.Font;
 using Inputbox = Joy.R2d.Inputbox;
-using Jr2d = Joy.R2d.Jr2d;
+using R2d = Joy.R2d.R2dRenderer;
 using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.Scenes
@@ -513,7 +513,7 @@ namespace JoyGame.Scenes
                 DrawText(f12, r.Ip + ":" + r.Port, rx + 12f * s, ry + 24f * s,
                     UiPalette.MetaInkR, UiPalette.MetaInkG, UiPalette.MetaInkB);
                 string count = r.Players + "/" + r.MaxPlayers;
-                int cw = Joy.R2d.Jr2d.TextMeasureW(App.R2d, f12, count);
+                int cw = Joy.R2d.R2dRenderer.TextMeasureW(App.R2d, f12, count);
                 DrawText(f12, count, rx + _rowW - 10f * s - cw, ry + 5f * s,
                     UiPalette.MetaInkR, UiPalette.MetaInkG, UiPalette.MetaInkB);
             }

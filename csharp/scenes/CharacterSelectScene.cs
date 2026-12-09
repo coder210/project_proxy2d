@@ -10,7 +10,7 @@ using Button = Joy.R2d.Button;
 using Font = Joy.R2d.Font;
 using Image = Joy.R2d.Image;
 using Inputbox = Joy.R2d.Inputbox;
-using Jr2d = Joy.R2d.Jr2d;
+using R2d = Joy.R2d.R2dRenderer;
 using Scrollview = Joy.R2d.Scrollview;
 using Scene = Joy.Scene.Scene;
 
@@ -474,11 +474,11 @@ namespace JoyGame.Scenes
                 _images[path] = img;
             }
             if (img == null) return;
-            float ih = Joy.R2d.Jr2d.GetImageSizeH(img);
+            float ih = Joy.R2d.R2dRenderer.GetImageSizeH(img);
             if (ih <= 0f) return;
             float baseScale = Scale;
             float scale = designH * baseScale / ih;
-            Joy.R2d.Jr2d.ImageDrawExScalar(img, 0f, 0f, ih, ih,
+            Joy.R2d.R2dRenderer.ImageDrawExScalar(img, 0f, 0f, ih, ih,
                 cx, cy, 0f, scale, scale, ih * 0.5f, ih * 0.5f);
         }
 

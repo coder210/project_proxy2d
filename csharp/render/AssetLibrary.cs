@@ -1,7 +1,7 @@
 using System;
 using Font = Joy.R2d.Font;
 using Image = Joy.R2d.Image;
-using Jr2d = Joy.R2d.Jr2d;
+using R2d = Joy.R2d.R2dRenderer;
 
 namespace JoyGame.Render
 {
@@ -29,7 +29,7 @@ namespace JoyGame.Render
 
         // ImageCreate 在底层返回 NULL 时抛 InvalidOperationException（与 FontCreate 同约定），
         // 贴图缺失时返回 null，让 Painter.Sprite 走色块而不是中断游戏。
-        private static Image TryImage(Jr2d r2d, string path)
+        private static Image TryImage(R2d r2d, string path)
         {
             try { return Joy.R2d.Image.Create(r2d, path); }
             catch (InvalidOperationException) { return null; }
@@ -47,7 +47,7 @@ namespace JoyGame.Render
         public float EnemyW { get; private set; } = 16f;
         public float EnemyH { get; private set; } = 16f;
 
-        public void Load(Jr2d r2d)
+        public void Load(R2d r2d)
         {
             // FontCreate 在底层返回 NULL 时抛 InvalidOperationException（生成代码的约定），
             // 逐个候选 try 一次即可，命中后两个字号共用同一路径。

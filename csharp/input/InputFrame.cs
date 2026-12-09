@@ -1,5 +1,5 @@
 using System;
-using Jr2d = Joy.R2d.Jr2d;
+using R2d = Joy.R2d.R2dRenderer;
 
 namespace JoyGame.Input
 {
@@ -26,7 +26,7 @@ namespace JoyGame.Input
 
         private bool _prevMouseLeft;
 
-        public void BeginFrame(Jr2d r2d)
+        public void BeginFrame(R2d r2d)
         {
             ApplyKeyboardRequest();
             AnyKeyDown = false;
@@ -38,8 +38,8 @@ namespace JoyGame.Input
             WindowX = Joy.Input.mouse_x();
             WindowY = Joy.Input.mouse_y();
             // C# 自绘矩形按逻辑坐标比较
-            MouseX = Joy.R2d.Jr2d.WindowToLogicalX(r2d, WindowX, WindowY);
-            MouseY = Joy.R2d.Jr2d.WindowToLogicalY(r2d, WindowX, WindowY);
+            MouseX = Joy.R2d.R2dRenderer.WindowToLogicalX(r2d, WindowX, WindowY);
+            MouseY = Joy.R2d.R2dRenderer.WindowToLogicalY(r2d, WindowX, WindowY);
             _prevMouseLeft = MouseLeft;
             MouseLeft = Joy.Input.mouse_button(1);
             MouseLeftDown = MouseLeft && !_prevMouseLeft;

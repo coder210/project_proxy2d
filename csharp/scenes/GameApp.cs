@@ -4,8 +4,8 @@ using JoyGame.Audio;
 using JoyGame.Config;
 using JoyGame.Input;
 using JoyGame.Render;
-using Jwindow = Joy.Core.Jwindow;
-using Jr2d = Joy.R2d.Jr2d;
+using Window = Joy.Core.Window;
+using R2d = Joy.R2d.R2dRenderer;
 using SceneManager = Joy.Scene.SceneManager;
 
 namespace JoyGame.Scenes
@@ -16,8 +16,8 @@ namespace JoyGame.Scenes
     /// </summary>
     internal sealed class GameApp
     {
-        public Jwindow Window { get; }
-        public Jr2d R2d { get; }
+        public Window Window { get; }
+        public R2d R2d { get; }
         /// <summary>
         /// 逻辑分辨率：高度固定 320，宽度按窗口宽高比自适应（模板 presentation_set_adaptive）。
         /// 逻辑宽高比始终等于窗口宽高比，所以 LETTERBOX 不会留黑边，宽屏只是多看两侧地图。
@@ -70,9 +70,9 @@ namespace JoyGame.Scenes
             // 模板 SDL_AppInit：设置读完后预热 UI 音效（提前开设备、解码，避免首声延迟）
             Audio.Initialize(Settings);
             Window = Joy.Core.Window.Create("project_proxy2d", width, height);
-            R2d = Joy.R2d.Jr2d.Create(Window);
+            R2d = Joy.R2d.R2dRenderer.Create(Window);
             // 模板 main.cpp:143：全局开启 BLEND，否则半透明阴影/HUD 会被画成不透明黑块
-            Joy.R2d.Jr2d.SetBlendMode(R2d, 1);   // JR2D_BLEND_BLEND
+            Joy.R2d.R2dRenderer.SetBlendMode(R2d, 1);   // JR2D_BLEND_BLEND
             // 全屏不再持久化，启动时始终按窗口化模式创建
             ApplyAdaptivePresentation();
         }
@@ -111,8 +111,8 @@ namespace JoyGame.Scenes
         /// </summary>
         private void ApplyAdaptivePresentation()
         {
-            int outW = Joy.R2d.Jr2d.GetSizeW(R2d);
-            int outH = Joy.R2d.Jr2d.GetSizeH(R2d);
+            int outW = Joy.R2d.R2dRenderer.GetSizeW(R2d);
+            int outH = Joy.R2d.R2dRenderer.GetSizeH(R2d);
             if (outW <= 0 || outH <= 0) return;   // 窗口最小化/尚未就绪
 
             // 取偶数宽度，避免 0.5 像素造成的采样抖动
@@ -122,7 +122,7 @@ namespace JoyGame.Scenes
             if (logicalW == Width) return;
 
             Width = logicalW;
-            Joy.R2d.Jr2d.SetLogicalPresentationMode(R2d, Width, Height, 2);   // 2 = LETTERBOX
+            Joy.R2d.R2dRenderer.SetLogicalPresentationMode(R2d, Width, Height, 2);   // 2 = LETTERBOX
         }
 
         /// <summary>模板 reset_context_for_mode 中的 ctx->mode = mode（本最小宿主暂无网络/ECS 可清）。</summary>
@@ -256,10 +256,10 @@ namespace JoyGame.Scenes
             Scenes.ProcessPending();
 
             // 模板 main.cpp 的清屏色是纯白，和纸片风 UI 统一。
-            Joy.R2d.Jr2d.SetColorf(R2d, 1f, 1f, 1f, 1f);
-            Joy.R2d.Jr2d.Begin(R2d);
+            Joy.R2d.R2dRenderer.SetColorf(R2d, 1f, 1f, 1f, 1f);
+            Joy.R2d.R2dRenderer.Begin(R2d);
             Scenes.Render();
-            Joy.R2d.Jr2d.End(R2d);
+            Joy.R2d.R2dRenderer.End(R2d);
         }
     }
 }

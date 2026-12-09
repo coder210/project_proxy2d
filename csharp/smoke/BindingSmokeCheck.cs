@@ -47,7 +47,7 @@ namespace JoyGame.Smoke
         private static bool CheckRealCalls()
         {
             // joy_scene_procmap_wave_seed(base, wave) = base + wave * 1000003（jprocmap.c:285）
-            uint seed = Joy.Scene.Jpm.WaveSeed(12345u, 2);
+            uint seed = Joy.Scene.Pm.WaveSeed(12345u, 2);
             bool seedOk = seed == 2012351u;
 
             ulong h1 = Joy.Core.App.Murmur3Hash("joy");

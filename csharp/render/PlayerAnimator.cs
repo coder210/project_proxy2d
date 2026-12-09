@@ -2,16 +2,16 @@ using System;
 using JoyGame.Config;
 using JoyGame.Scenes;
 using Image = Joy.R2d.Image;
-using Jr2d = Joy.R2d.Jr2d;
-using Janimator = Joy.Scene.Janimator;
+using R2d = Joy.R2d.R2dRenderer;
+using Animator = Joy.Scene.Animator;
 using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.Render
 {
     /// <summary>
     /// 模板 passes/draw_player_pass.h 的动画部分：状态机与帧推进现在直接用 joy 的
-    /// Janimator（jscene.c），本类只做三件事：
-    /// - 读 characters.json 的 anims，把横向等帧精灵表切成 clip 注册给 Janimator
+    /// Animator（jscene.c），本类只做三件事：
+    /// - 读 characters.json 的 anims，把横向等帧精灵表切成 clip 注册给 Animator
     ///   （帧宽 = 图高，帧数 = 图宽 / 图高，统一 12 FPS）；
     /// - 每帧写入 speed / attack / knocked / dead 参数并调用 JanimatorUpdate；
     /// - 按"帧高 = 1 格、绕帧中心、沿朝向翻转"绘制，并给武器渲染提供对齐基准。
@@ -31,7 +31,7 @@ namespace JoyGame.Render
 
         private readonly GameApp _app;
         private readonly CharacterDef _def;
-        private readonly Janimator _anim;
+        private readonly Animator _anim;
         private float _frameH = 64f;
         private bool _flipH;
 
@@ -99,7 +99,7 @@ namespace JoyGame.Render
         /// <summary>
         /// 把一整条横向精灵表展开成若干 clip 注册给 joy。素材缺失时该状态无 clip，
         /// 由 CharacterDef.AnimPath 统一降级到 idle；连 idle 都没有则该状态画不出来。
-        /// 这里临时建一张 Image 只读尺寸，纹理本身由 Janimator 按路径自行缓存。
+        /// 这里临时建一张 Image 只读尺寸，纹理本身由 Animator 按路径自行缓存。
         /// </summary>
         private int AddClips(string state, string animName)
         {
@@ -111,8 +111,8 @@ namespace JoyGame.Render
             try
             {
                 img = Joy.R2d.Image.Create(_app.R2d, path);
-                float w = Joy.R2d.Jr2d.GetImageSizeW(img);
-                float h = Joy.R2d.Jr2d.GetImageSizeH(img);
+                float w = Joy.R2d.R2dRenderer.GetImageSizeW(img);
+                float h = Joy.R2d.R2dRenderer.GetImageSizeH(img);
                 if (h <= 0f) return 0;
 
                 frames = (int)(w / h);
@@ -161,7 +161,7 @@ namespace JoyGame.Render
         }
 
         /// <summary>
-        /// 以 (cx, cy) 为中心画当前帧。帧高 = 一格（模板：1 米）；翻转交给 Janimator
+        /// 以 (cx, cy) 为中心画当前帧。帧高 = 一格（模板：1 米）；翻转交给 Animator
         /// 的 flip_h，DrawEx 只负责缩放与原点。素材缺失时什么都不画。
         /// </summary>
         public void Draw(float cx, float cy, float cell)

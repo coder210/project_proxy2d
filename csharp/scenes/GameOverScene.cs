@@ -7,7 +7,7 @@ using JoyGame.Input;
 using JoyGame.Render;
 using Button = Joy.R2d.Button;
 using Font = Joy.R2d.Font;
-using Jr2d = Joy.R2d.Jr2d;
+using R2d = Joy.R2d.R2dRenderer;
 using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.Scenes
@@ -165,8 +165,8 @@ namespace JoyGame.Scenes
         private void DrawCentered(Font font, string text, float y, int r, int g, int b)
         {
             if (font == null || string.IsNullOrEmpty(text)) return;
-            int tw = Joy.R2d.Jr2d.TextMeasureW(App.R2d, font, text);
-            int th = Joy.R2d.Jr2d.TextMeasureH(App.R2d, font, text);
+            int tw = Joy.R2d.R2dRenderer.TextMeasureW(App.R2d, font, text);
+            int th = Joy.R2d.R2dRenderer.TextMeasureH(App.R2d, font, text);
             Joy.R2d.Text.Printx(App.R2d, font, text,
                                  (uint)r, (uint)g, (uint)b, 255u,
                                  (App.Width - tw) * 0.5f, y - th * 0.5f);

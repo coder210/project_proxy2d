@@ -4,7 +4,7 @@ using JoyGame.Scenes;
 using Button = Joy.R2d.Button;
 using Font = Joy.R2d.Font;
 using Image = Joy.R2d.Image;
-using Jr2d = Joy.R2d.Jr2d;
+using R2d = Joy.R2d.R2dRenderer;
 
 namespace JoyGame.Render
 {
@@ -22,21 +22,21 @@ namespace JoyGame.Render
         public static void Fill(GameApp app, float x, float y, float w, float h,
                                 int r, int g, int b, int a = 255)
         {
-            Joy.R2d.Jr2d.SetColorf(app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
+            Joy.R2d.R2dRenderer.SetColorf(app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
             Joy.R2d.Shape.DrawRectangle(app.R2d, "fill", x, y, w, h);
         }
 
         public static void Stroke(GameApp app, float x, float y, float w, float h,
                                   int r, int g, int b, int a = 255)
         {
-            Joy.R2d.Jr2d.SetColorf(app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
+            Joy.R2d.R2dRenderer.SetColorf(app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
             Joy.R2d.Shape.DrawRectangle(app.R2d, "line", x, y, w, h);
         }
 
         public static void Line(GameApp app, float x1, float y1, float x2, float y2,
                                 int r, int g, int b, int a = 255)
         {
-            Joy.R2d.Jr2d.SetColorf(app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
+            Joy.R2d.R2dRenderer.SetColorf(app.R2d, r / 255f, g / 255f, b / 255f, a / 255f);
             Joy.R2d.Shape.DrawLine(app.R2d, x1, y1, x2, y2);
         }
 
@@ -66,7 +66,7 @@ namespace JoyGame.Render
 
             int size = big ? 24 : 14;
             float w = string.IsNullOrEmpty(text) ? 0f
-                                                  : Joy.R2d.Jr2d.TextMeasureW(app.R2d, font, text);
+                                                  : Joy.R2d.R2dRenderer.TextMeasureW(app.R2d, font, text);
             Joy.R2d.Text.Printx(app.R2d, font, text,
                                  (uint)r, (uint)g, (uint)b, (uint)a,
                                  cx - w * 0.5f, cy - size * 0.5f);
@@ -76,7 +76,7 @@ namespace JoyGame.Render
         {
             Font font = app.Assets.FontSmall;
             if (font == null || string.IsNullOrEmpty(text)) return 0;
-            return Joy.R2d.Jr2d.TextMeasureW(app.R2d, font, text);
+            return Joy.R2d.R2dRenderer.TextMeasureW(app.R2d, font, text);
         }
 
         /// <summary>
