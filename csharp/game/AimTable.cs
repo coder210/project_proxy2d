@@ -17,9 +17,9 @@ namespace JoyGame.Game
         {
             for (int i = 0; i <= MaxYaw; i++)
             {
-                long rad = Joy.Jmath.Fp.Div(Joy.Jmath.Fp.Mul(Joy.Jmath.Fp.FromInt(i), TwoPi), Joy.Jmath.Fp.FromInt(MaxYaw + 1));
-                CosTable[i] = Joy.Jmath.Fp.Cos(rad);
-                SinTable[i] = Joy.Jmath.Fp.Sin(rad);
+                long rad = Joy.JMath.Fp.Div(Joy.JMath.Fp.Mul(Joy.JMath.Fp.FromInt(i), TwoPi), Joy.JMath.Fp.FromInt(MaxYaw + 1));
+                CosTable[i] = Joy.JMath.Fp.Cos(rad);
+                SinTable[i] = Joy.JMath.Fp.Sin(rad);
             }
         }
 

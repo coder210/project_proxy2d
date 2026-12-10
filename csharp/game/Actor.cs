@@ -10,8 +10,8 @@ namespace JoyGame.Game
     /// </summary>
     internal abstract class Actor
     {
-        protected static readonly long Half = Joy.Jmath.Fp.FromFloat(0.5f);
-        private static readonly long Eps = Joy.Jmath.Fp.FromFloat(0.001f);
+        protected static readonly long Half = Joy.JMath.Fp.FromFloat(0.5f);
+        private static readonly long Eps = Joy.JMath.Fp.FromFloat(0.001f);
 
         public int Id;
         public long X;
@@ -29,8 +29,8 @@ namespace JoyGame.Game
         public long KnockbackVy;
 
         public bool Dead => Hp <= 0;
-        public long CenterX => Joy.Jmath.Fp.Add(X, Joy.Jmath.Fp.Mul(Width, Half));
-        public long CenterY => Joy.Jmath.Fp.Add(Y, Joy.Jmath.Fp.Mul(Height, Half));
+        public long CenterX => Joy.JMath.Fp.Add(X, Joy.JMath.Fp.Mul(Width, Half));
+        public long CenterY => Joy.JMath.Fp.Add(Y, Joy.JMath.Fp.Mul(Height, Half));
 
         /// <summary>逻辑帧开始：保留上一帧位置，供渲染插值。</summary>
         public void BeginTick()
@@ -44,7 +44,7 @@ namespace JoyGame.Game
         {
             if (dy != 0)
             {
-                long cand = Joy.Jmath.Fp.Add(Y, dy);
+                long cand = Joy.JMath.Fp.Add(Y, dy);
                 if (!Blocked(world, X, cand))
                     Y = cand;
                 else
@@ -53,7 +53,7 @@ namespace JoyGame.Game
 
             if (dx != 0)
             {
-                long cand = Joy.Jmath.Fp.Add(X, dx);
+                long cand = Joy.JMath.Fp.Add(X, dx);
                 if (!Blocked(world, cand, Y))
                     X = cand;
                 else
@@ -64,12 +64,12 @@ namespace JoyGame.Game
         /// <summary>碰撞盒覆盖到的格子是否不可通行；越界视为墙。</summary>
         public bool Blocked(LevelMap world, long x, long y)
         {
-            long x1 = Joy.Jmath.Fp.Add(x, Width);
-            long y1 = Joy.Jmath.Fp.Add(y, Height);
-            int gx0 = Joy.Jmath.Fp.FloorToInt(x);
-            int gx1 = Joy.Jmath.Fp.FloorToInt(Joy.Jmath.Fp.Sub(x1, Eps));
-            int gy0 = Joy.Jmath.Fp.FloorToInt(y);
-            int gy1 = Joy.Jmath.Fp.FloorToInt(Joy.Jmath.Fp.Sub(y1, Eps));
+            long x1 = Joy.JMath.Fp.Add(x, Width);
+            long y1 = Joy.JMath.Fp.Add(y, Height);
+            int gx0 = Joy.JMath.Fp.FloorToInt(x);
+            int gx1 = Joy.JMath.Fp.FloorToInt(Joy.JMath.Fp.Sub(x1, Eps));
+            int gy0 = Joy.JMath.Fp.FloorToInt(y);
+            int gy1 = Joy.JMath.Fp.FloorToInt(Joy.JMath.Fp.Sub(y1, Eps));
 
             for (int gy = gy0; gy <= gy1; gy++)
             {
@@ -88,30 +88,30 @@ namespace JoyGame.Game
         {
             if (dir < 0)
             {
-                int g = Joy.Jmath.Fp.FloorToInt(cand);
-                return Joy.Jmath.Fp.FromInt(g + 1);
+                int g = Joy.JMath.Fp.FloorToInt(cand);
+                return Joy.JMath.Fp.FromInt(g + 1);
             }
             else
             {
-                int g = Joy.Jmath.Fp.FloorToInt(Joy.Jmath.Fp.Sub(Joy.Jmath.Fp.Add(cand, size), Eps));
-                return Joy.Jmath.Fp.Sub(Joy.Jmath.Fp.FromInt(g), size);
+                int g = Joy.JMath.Fp.FloorToInt(Joy.JMath.Fp.Sub(Joy.JMath.Fp.Add(cand, size), Eps));
+                return Joy.JMath.Fp.Sub(Joy.JMath.Fp.FromInt(g), size);
             }
         }
 
         public bool Overlaps(Actor other)
         {
-            return X < Joy.Jmath.Fp.Add(other.X, other.Width) &&
-                   Joy.Jmath.Fp.Add(X, Width) > other.X &&
-                   Y < Joy.Jmath.Fp.Add(other.Y, other.Height) &&
-                   Joy.Jmath.Fp.Add(Y, Height) > other.Y;
+            return X < Joy.JMath.Fp.Add(other.X, other.Width) &&
+                   Joy.JMath.Fp.Add(X, Width) > other.X &&
+                   Y < Joy.JMath.Fp.Add(other.Y, other.Height) &&
+                   Joy.JMath.Fp.Add(Y, Height) > other.Y;
         }
 
         /// <summary>模板 AI 用左上角坐标算距离，这里保持同一口径。</summary>
         public long DistanceSqTopLeftTo(Actor other)
         {
-            long dx = Joy.Jmath.Fp.Sub(other.X, X);
-            long dy = Joy.Jmath.Fp.Sub(other.Y, Y);
-            return Joy.Jmath.Fp.Add(Joy.Jmath.Fp.Mul(dx, dx), Joy.Jmath.Fp.Mul(dy, dy));
+            long dx = Joy.JMath.Fp.Sub(other.X, X);
+            long dy = Joy.JMath.Fp.Sub(other.Y, Y);
+            return Joy.JMath.Fp.Add(Joy.JMath.Fp.Mul(dx, dx), Joy.JMath.Fp.Mul(dy, dy));
         }
 
         public virtual void TakeDamage(int amount)
@@ -124,8 +124,8 @@ namespace JoyGame.Game
         /// <summary>沿单位方向施加击退；速度按秒计，tick 内再乘固定步长。</summary>
         public void ApplyKnockback(long unitX, long unitY, long speed, int ticks)
         {
-            KnockbackVx = Joy.Jmath.Fp.Mul(unitX, speed);
-            KnockbackVy = Joy.Jmath.Fp.Mul(unitY, speed);
+            KnockbackVx = Joy.JMath.Fp.Mul(unitX, speed);
+            KnockbackVy = Joy.JMath.Fp.Mul(unitY, speed);
             KnockbackTicks = ticks;
         }
 
@@ -133,12 +133,12 @@ namespace JoyGame.Game
         {
             if (KnockbackTicks <= 0) return;
 
-            long dt = Joy.Jmath.Fp.FromFloat(GameConfig.FixedTimestep);
-            Move(world, Joy.Jmath.Fp.Mul(KnockbackVx, dt), Joy.Jmath.Fp.Mul(KnockbackVy, dt));
+            long dt = Joy.JMath.Fp.FromFloat(GameConfig.FixedTimestep);
+            Move(world, Joy.JMath.Fp.Mul(KnockbackVx, dt), Joy.JMath.Fp.Mul(KnockbackVy, dt));
 
-            long decay = Joy.Jmath.Fp.FromFloat(GameConfig.KnockbackDecay);
-            KnockbackVx = Joy.Jmath.Fp.Mul(KnockbackVx, decay);
-            KnockbackVy = Joy.Jmath.Fp.Mul(KnockbackVy, decay);
+            long decay = Joy.JMath.Fp.FromFloat(GameConfig.KnockbackDecay);
+            KnockbackVx = Joy.JMath.Fp.Mul(KnockbackVx, decay);
+            KnockbackVy = Joy.JMath.Fp.Mul(KnockbackVy, decay);
             KnockbackTicks--;
         }
     }

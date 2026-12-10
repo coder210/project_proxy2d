@@ -54,12 +54,12 @@ namespace JoyGame.Game
         {
             Id = id;
             CharId = def.Id;
-            Width = Joy.Jmath.Fp.FromFloat(SizeCells);
+            Width = Joy.JMath.Fp.FromFloat(SizeCells);
             Height = Width;
             SpawnX = spawnCenterX;
             SpawnY = spawnCenterY;
-            X = Joy.Jmath.Fp.Sub(spawnCenterX, Joy.Jmath.Fp.Mul(Width, Half));
-            Y = Joy.Jmath.Fp.Sub(spawnCenterY, Joy.Jmath.Fp.Mul(Height, Half));
+            X = Joy.JMath.Fp.Sub(spawnCenterX, Joy.JMath.Fp.Mul(Width, Half));
+            Y = Joy.JMath.Fp.Sub(spawnCenterY, Joy.JMath.Fp.Mul(Height, Half));
             PrevX = X;
             PrevY = Y;
 
@@ -67,8 +67,8 @@ namespace JoyGame.Game
             Hp = MaxHp;
 
             float speed = def.MoveSpeed > 0f ? def.MoveSpeed : GameConfig.MoveSpeedFallback;
-            MoveStep = Joy.Jmath.Fp.Mul(Joy.Jmath.Fp.FromFloat(speed), Joy.Jmath.Fp.FromFloat(GameConfig.FixedTimestep));
-            DiagonalStep = Joy.Jmath.Fp.Mul(MoveStep, Joy.Jmath.Fp.FromFloat(GameConfig.DiagonalFactor));
+            MoveStep = Joy.JMath.Fp.Mul(Joy.JMath.Fp.FromFloat(speed), Joy.JMath.Fp.FromFloat(GameConfig.FixedTimestep));
+            DiagonalStep = Joy.JMath.Fp.Mul(MoveStep, Joy.JMath.Fp.FromFloat(GameConfig.DiagonalFactor));
 
             Weapon = def.Weapon ?? "";
             WeaponInfo = WeaponCatalog.FindByName(Weapon);
@@ -122,10 +122,10 @@ namespace JoyGame.Game
 
                 long dx = 0;
                 long dy = 0;
-                if (up) dy = Joy.Jmath.Fp.Sub(dy, step);
-                if (down) dy = Joy.Jmath.Fp.Add(dy, step);
-                if (left) dx = Joy.Jmath.Fp.Sub(dx, step);
-                if (right) dx = Joy.Jmath.Fp.Add(dx, step);
+                if (up) dy = Joy.JMath.Fp.Sub(dy, step);
+                if (down) dy = Joy.JMath.Fp.Add(dy, step);
+                if (left) dx = Joy.JMath.Fp.Sub(dx, step);
+                if (right) dx = Joy.JMath.Fp.Add(dx, step);
 
                 Move(world.Map, dx, dy);
 
@@ -193,10 +193,10 @@ namespace JoyGame.Game
             dy = 0;
             switch (faceDir)
             {
-                case 0: dy = Joy.Jmath.Fp.One(); break;                    // 下
-                case 1: dx = Joy.Jmath.Fp.Sub(0, Joy.Jmath.Fp.One()); break;      // 左
-                case 2: dx = Joy.Jmath.Fp.One(); break;                    // 右
-                default: dy = Joy.Jmath.Fp.Sub(0, Joy.Jmath.Fp.One()); break;     // 上
+                case 0: dy = Joy.JMath.Fp.One(); break;                    // 下
+                case 1: dx = Joy.JMath.Fp.Sub(0, Joy.JMath.Fp.One()); break;      // 左
+                case 2: dx = Joy.JMath.Fp.One(); break;                    // 右
+                default: dy = Joy.JMath.Fp.Sub(0, Joy.JMath.Fp.One()); break;     // 上
             }
         }
 
@@ -210,8 +210,8 @@ namespace JoyGame.Game
         public void Revive()
         {
             Hp = MaxHp;
-            X = Joy.Jmath.Fp.Sub(SpawnX, Joy.Jmath.Fp.Mul(Width, Half));
-            Y = Joy.Jmath.Fp.Sub(SpawnY, Joy.Jmath.Fp.Mul(Height, Half));
+            X = Joy.JMath.Fp.Sub(SpawnX, Joy.JMath.Fp.Mul(Width, Half));
+            Y = Joy.JMath.Fp.Sub(SpawnY, Joy.JMath.Fp.Mul(Height, Half));
             PrevX = X;
             PrevY = Y;
             InvulnTicks = GameConfig.SpawnInvulnTicks;

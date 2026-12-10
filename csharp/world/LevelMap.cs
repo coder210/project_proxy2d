@@ -199,11 +199,11 @@ namespace JoyGame.World
                 int cy = cell / Width;
                 defs[i] = new SpawnDef
                 {
-                    X = Joy.Jmath.Fp.FromFloat(cx + 0.5f),
-                    Y = Joy.Jmath.Fp.FromFloat(cy + 0.5f),
-                    PatrolRadius = Joy.Jmath.Fp.FromFloat(3.0f),
-                    DetectRadius = Joy.Jmath.Fp.FromFloat(6.0f),
-                    AttackRadius = Joy.Jmath.Fp.FromFloat(1.5f),
+                    X = Joy.JMath.Fp.FromFloat(cx + 0.5f),
+                    Y = Joy.JMath.Fp.FromFloat(cy + 0.5f),
+                    PatrolRadius = Joy.JMath.Fp.FromFloat(3.0f),
+                    DetectRadius = Joy.JMath.Fp.FromFloat(6.0f),
+                    AttackRadius = Joy.JMath.Fp.FromFloat(1.5f),
                 };
             }
             return defs;
@@ -213,12 +213,12 @@ namespace JoyGame.World
         {
             if (PlayerCell < 0)
             {
-                x = Joy.Jmath.Fp.FromFloat(0.5f);
-                y = Joy.Jmath.Fp.FromFloat(0.5f);
+                x = Joy.JMath.Fp.FromFloat(0.5f);
+                y = Joy.JMath.Fp.FromFloat(0.5f);
                 return;
             }
-            x = Joy.Jmath.Fp.FromFloat((PlayerCell % Width) + 0.5f);
-            y = Joy.Jmath.Fp.FromFloat((PlayerCell / Width) + 0.5f);
+            x = Joy.JMath.Fp.FromFloat((PlayerCell % Width) + 0.5f);
+            y = Joy.JMath.Fp.FromFloat((PlayerCell / Width) + 0.5f);
         }
     }
 }

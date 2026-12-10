@@ -184,23 +184,23 @@ namespace JoyGame.Scenes
         }
 
         /// <summary>
-        /// 逻辑 20Hz、渲染 60Hz：用 joy 的 JmathFtLerp 在上一逻辑帧与当前逻辑帧之间插值，
+        /// 逻辑 20Hz、渲染 60Hz：用 joy 的 JMathFtLerp 在上一逻辑帧与当前逻辑帧之间插值，
         /// 把离散步进补成连续移动。只影响绘制，逻辑/帧同步仍使用定点真值。
         /// 箭/子弹不参与（匀速弹道插值会产生滞后），仍按逻辑坐标直接绘制。
         /// </summary>
         private float RenderCenterX(Actor actor, float renderAlpha)
         {
             // 插值碰撞盒中心 = 插值左上角 + 半宽（宽高在逻辑帧间不变）
-            float x = Joy.Jmath.Ft.Lerp(Joy.Jmath.Fp.ToFloat(actor.PrevX),
-                                           Joy.Jmath.Fp.ToFloat(actor.X), renderAlpha);
-            return x + Joy.Jmath.Fp.ToFloat(actor.Width) * 0.5f;
+            float x = Joy.JMath.Ft.Lerp(Joy.JMath.Fp.ToFloat(actor.PrevX),
+                                           Joy.JMath.Fp.ToFloat(actor.X), renderAlpha);
+            return x + Joy.JMath.Fp.ToFloat(actor.Width) * 0.5f;
         }
 
         private float RenderCenterY(Actor actor, float renderAlpha)
         {
-            float y = Joy.Jmath.Ft.Lerp(Joy.Jmath.Fp.ToFloat(actor.PrevY),
-                                           Joy.Jmath.Fp.ToFloat(actor.Y), renderAlpha);
-            return y + Joy.Jmath.Fp.ToFloat(actor.Height) * 0.5f;
+            float y = Joy.JMath.Ft.Lerp(Joy.JMath.Fp.ToFloat(actor.PrevY),
+                                           Joy.JMath.Fp.ToFloat(actor.Y), renderAlpha);
+            return y + Joy.JMath.Fp.ToFloat(actor.Height) * 0.5f;
         }
 
         private static float Clamp(float v, float lo, float hi)
@@ -326,13 +326,13 @@ namespace JoyGame.Scenes
             for (int i = 0; i < battle.Bullets.Count; i++)
             {
                 Bullet bullet = battle.Bullets[i];
-                float x1 = Joy.Jmath.Fp.ToFloat(bullet.CenterX) * cell - _camX;
-                float y1 = Joy.Jmath.Fp.ToFloat(bullet.CenterY) * cell - _camY;
+                float x1 = Joy.JMath.Fp.ToFloat(bullet.CenterX) * cell - _camX;
+                float y1 = Joy.JMath.Fp.ToFloat(bullet.CenterY) * cell - _camY;
 
                 if (arrow != null)
                 {
-                    float vx = Joy.Jmath.Fp.ToFloat(bullet.Vx);
-                    float vy = Joy.Jmath.Fp.ToFloat(bullet.Vy);
+                    float vx = Joy.JMath.Fp.ToFloat(bullet.Vx);
+                    float vy = Joy.JMath.Fp.ToFloat(bullet.Vy);
                     float ang = (vx == 0f && vy == 0f)
                         ? 0f
                         : (float)Math.Atan2(vy, vx) + (float)(Math.PI * 0.5);
@@ -343,8 +343,8 @@ namespace JoyGame.Scenes
                 else
                 {
                     // 图集缺失时的替代画法：上一帧中心到当前帧中心的线段
-                    float x0 = (Joy.Jmath.Fp.ToFloat(bullet.PrevX) + Joy.Jmath.Fp.ToFloat(bullet.Width) * 0.5f) * cell - _camX;
-                    float y0 = (Joy.Jmath.Fp.ToFloat(bullet.PrevY) + Joy.Jmath.Fp.ToFloat(bullet.Height) * 0.5f) * cell - _camY;
+                    float x0 = (Joy.JMath.Fp.ToFloat(bullet.PrevX) + Joy.JMath.Fp.ToFloat(bullet.Width) * 0.5f) * cell - _camX;
+                    float y0 = (Joy.JMath.Fp.ToFloat(bullet.PrevY) + Joy.JMath.Fp.ToFloat(bullet.Height) * 0.5f) * cell - _camY;
                     Painter.Line(_app, x0, y0, x1, y1,
                                  UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB, 255);
                 }
@@ -478,8 +478,8 @@ namespace JoyGame.Scenes
             }
             else
             {
-                float posX = Joy.Jmath.Fp.ToFloat(localPlayer.X) + Joy.Jmath.Fp.ToFloat(localPlayer.Width) * 0.5f;
-                float posY = Joy.Jmath.Fp.ToFloat(localPlayer.Y) + Joy.Jmath.Fp.ToFloat(localPlayer.Height) * 0.5f;
+                float posX = Joy.JMath.Fp.ToFloat(localPlayer.X) + Joy.JMath.Fp.ToFloat(localPlayer.Width) * 0.5f;
+                float posY = Joy.JMath.Fp.ToFloat(localPlayer.Y) + Joy.JMath.Fp.ToFloat(localPlayer.Height) * 0.5f;
                 string pos = "POS:(" + Fmt1(posX) + ", " + Fmt1(posY) + ")";
                 if (localPlayer.Dead)
                 {

@@ -371,14 +371,14 @@ namespace JoyGame.Scenes
                     int ny = cy + dys[i];
                     if (nx < 0 || ny < 0 || nx >= map.Width || ny >= map.Height) continue;
                     if (map.Collidable(nx, ny)) continue;
-                    x = Joy.Jmath.Fp.FromFloat(nx + 0.1f);
-                    y = Joy.Jmath.Fp.FromFloat(ny + 0.1f);
+                    x = Joy.JMath.Fp.FromFloat(nx + 0.1f);
+                    y = Joy.JMath.Fp.FromFloat(ny + 0.1f);
                     return;
                 }
             }
-            long half = Joy.Jmath.Fp.FromFloat(0.4f);
-            x = Joy.Jmath.Fp.Add(Joy.Jmath.Fp.Sub(sx, half), Joy.Jmath.Fp.FromFloat(0.1f));
-            y = Joy.Jmath.Fp.Sub(sy, half);
+            long half = Joy.JMath.Fp.FromFloat(0.4f);
+            x = Joy.JMath.Fp.Add(Joy.JMath.Fp.Sub(sx, half), Joy.JMath.Fp.FromFloat(0.1f));
+            y = Joy.JMath.Fp.Sub(sy, half);
         }
 
         /// <summary>本地双人的 P2 角色：未显式选择时取 P1 的相邻角色，避免两人同模。</summary>
