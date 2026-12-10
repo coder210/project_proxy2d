@@ -1,6 +1,6 @@
 using System;
 using JoyGame.Config;
-using JoyGame.Layers;
+using JoyGame.Components;
 using JoyGame.Input;
 using JoyGame.Render;
 using Scene = Joy.Scene.Scene;
@@ -9,7 +9,7 @@ namespace JoyGame.Scenes
 {
     /// <summary>
     /// 模板 scenes/main_scene.cpp 的 1:1 移植：
-    /// 30 个闪动粒子、脉冲标题、底部版本号、MenuLayer 四按钮。
+    /// 30 个闪动粒子、脉冲标题、底部版本号、MenuComponent 四按钮。
     /// 键盘/用户事件路由在宿主（对应模板 main.cpp）里处理。
     /// </summary>
     internal sealed class MainScene : Scene
@@ -28,7 +28,7 @@ namespace JoyGame.Scenes
 
         private readonly Particle[] _particles = new Particle[MaxParticles];
         private float _elapsed;
-        private MenuLayer _menu;
+        private MenuComponent _menu;
         private readonly Random _rng = new Random();
 
         public MainScene(GameApp app) : base(app, "Main") { }
@@ -54,7 +54,7 @@ namespace JoyGame.Scenes
                 };
             }
 
-            _menu = new MenuLayer(App);
+            _menu = new MenuComponent(App);
         }
 
         public override void HandleUiEvent(InputFrame input)

@@ -100,7 +100,7 @@ namespace JoyGame
             if (_app != null)
             {
                 // 模板 game_scene 析构时才落盘 checksum 记录；这里先拆场景再关音频，
-                // 保证退出/冒烟结束时 PlayScene::Destroy → BattleNetwork::Dispose 会执行。
+                // 保证退出/冒烟结束时 PlayScene::Destroy → MatchSession::Dispose 会执行。
                 _app.Scenes.Reset();
                 _app.Audio.Shutdown();
             }

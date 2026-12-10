@@ -268,7 +268,7 @@ bool clr_host_init(int argc, char* argv[])
      * 横版 480x320 只能占竖屏中的窄条。 */
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
     /* 与 joy_topdown_template/game.cpp 对齐：让安卓返回键以 SDL_SCANCODE_AC_BACK
-     * 事件送达 C# 的 PauseMenuLayer，而不是直接关闭 Activity。 */
+     * 事件送达 C# 的 PauseComponent，而不是直接关闭 Activity。 */
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
 #endif
     align_working_dir(argc > 0 ? argv[0] : NULL);

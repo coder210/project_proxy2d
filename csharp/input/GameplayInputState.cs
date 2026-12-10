@@ -1,6 +1,6 @@
 using JoyGame.Net;
 
-namespace JoyGame.Layers
+namespace JoyGame.Input
 {
     /// <summary>
     /// PlayScene 本地玩家的输入状态。键盘、屏幕摇杆、攻击键分别记录，

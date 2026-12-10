@@ -1,5 +1,4 @@
 using System;
-using JoyGame.Layers;
 
 namespace JoyGame.Input
 {

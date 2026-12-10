@@ -7,7 +7,7 @@ using JoyGame.Input;
 using JoyGame.Numerics;
 using JoyGame.Scenes;
 using JoyGame.World;
-using JoyGame.Layers;
+using JoyGame.Components;
 using JoyGame.Net;
 using Scene = Joy.Scene.Scene;
 
@@ -136,7 +136,7 @@ namespace JoyGame.Smoke
         private static bool CheckLocalCoopInput()
         {
             IGamepadSource previous = GamepadInput.Source;
-            BattleNetwork net = null;
+            MatchSession net = null;
             try
             {
                 var fake = new FakeGamepadSource
@@ -162,16 +162,16 @@ namespace JoyGame.Smoke
                 GamepadInputMapper.Apply(idle, GamepadInput.Read(1));
                 bool idleOk = idle.Mask == 0;
 
-                net = new BattleNetwork(null, null,
+                net = new MatchSession(null, null,
                     NetModeConfig.ForMode((int)JoyGame.Scenes.GameModeKind.Single));
                 net.LocalPlayerCount = 2;
                 net.Tick(Protocol.InputRight, 0, Protocol.InputLeft, 0);
-                FieldInfo field = typeof(BattleNetwork).GetField("_inputsByConv",
+                FieldInfo field = typeof(MatchSession).GetField("_inputsBySlot",
                     BindingFlags.Instance | BindingFlags.NonPublic);
                 var inputs = field?.GetValue(net) as Dictionary<int, Protocol.PlayerInput>;
                 bool netOk = inputs != null
                           && inputs.TryGetValue(net.LocalSlot, out Protocol.PlayerInput i1)
-                          && inputs.TryGetValue(BattleNetwork.SecondSlot, out Protocol.PlayerInput i2)
+                          && inputs.TryGetValue(MatchSession.SecondSlot, out Protocol.PlayerInput i2)
                           && i1.Dir == Protocol.InputRight
                           && i2.Dir == Protocol.InputLeft;
                 _coopDetail = "index=" + indexOk + " mask=" + masksOk + " idle=" + idleOk

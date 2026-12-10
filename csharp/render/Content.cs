@@ -10,7 +10,7 @@ namespace JoyGame.Render
     /// 图片改用全标量版 ImageCreate / ImageDrawRect：绕开 joy_rect_t* 无法进
     /// joy_value 的 L3 限制；图片缺失时 Painter.Sprite 退回同尺寸色块。
     /// </summary>
-    internal sealed class AssetLibrary
+    internal sealed class Content
     {
         // 仓内只保留含中文字形的字体。早先随模板分发的 ARIALNB.TTF 及 Arial 系列变体
         // 只有拉丁字形，中文码点查不到字形会落到 .notdef，渲染成豆腐块/乱码，已全部移除。

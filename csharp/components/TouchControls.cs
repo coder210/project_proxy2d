@@ -10,7 +10,7 @@ using Image = Joy.R2d.Image;
 using Joystick = Joy.R2d.Joystick;
 using JoystickGetDirectionResult = Joy.R2d.JoystickGetDirectionResult;
 
-namespace JoyGame.Layers
+namespace JoyGame.Components
 {
     /// <summary>
     /// 模板 layers/gameplay_controls_layer.cpp 的 joy 控件版：
@@ -19,7 +19,7 @@ namespace JoyGame.Layers
     /// GameplayInputState 同步；引擎控件吃窗口像素（input.WindowX/Y），
     /// 布局尺寸仍按逻辑像素（Width/Height/Scale）每帧下发。
     /// </summary>
-    internal sealed class GameplayControlsLayer
+    internal sealed class TouchControls
     {
         // 触屏控件尺寸：原来照搬 480x320 设计稿的 72/64 逻辑像素，在按屏幕高度缩放的
         // 手机上直径占了 45% 屏高（约 9 格地图），显得过大。统一缩到 56（约 35% 屏高），
@@ -30,7 +30,7 @@ namespace JoyGame.Layers
         private const float AttackSizeDesign = 56f;
         private const float AttackRightDesign = 4f;
         private const float AttackBottomDesign = 6f;
-        // 暂停按钮与模板 PauseMenuLayer::syncLayout 一致：右上角 36x36、四周留边 8。
+        // 暂停按钮与模板 PauseComponent::syncLayout 一致：右上角 36x36、四周留边 8。
         private const float PauseSizeDesign = 36f;
         private const float PauseRightDesign = 8f;
         private const float PauseTopDesign = 8f;
@@ -40,7 +40,7 @@ namespace JoyGame.Layers
         // joy_joystick_dir_mode：0=全向，1=四向，2=八向；吸附交给引擎。
         private const int DirMode8Way = 2;
 
-        // 与 AssetLibrary.Load 的 sprites/ui 贴图一致；JoystickSetTextures 按路径加载
+        // 与 Content.Load 的 sprites/ui 贴图一致；JoystickSetTextures 按路径加载
         // 并由 JoystickDestroy 释放，Button 贴图则由各 Button 自己持有。
         private const string StickPadPath = "sprites/ui/joystick_circle_pad_c.png";
         private const string StickNubPath = "sprites/ui/joystick_circle_nub_b.png";
@@ -55,7 +55,7 @@ namespace JoyGame.Layers
         private Button _attackButton;
         private Button _pauseButton;
         // 每个控件独占一份 Image：ButtonDestroy 默认会释放贴图指针，所以销毁前先
-        // ButtonClearImages 解绑，再自行释放；不能复用 AssetLibrary 的共享句柄。
+        // ButtonClearImages 解绑，再自行释放；不能复用 Content 的共享句柄。
         private readonly List<Image> _buttonImages = new List<Image>();
 
         private bool _stickDragging;
@@ -89,7 +89,7 @@ namespace JoyGame.Layers
 
         private float PauseY => PauseTopDesign * Scale;
 
-        public GameplayControlsLayer(GameApp app, GameplayInputState input, Action onPause)
+        public TouchControls(GameApp app, GameplayInputState input, Action onPause)
         {
             _app = app;
             _input = input;
@@ -115,9 +115,9 @@ namespace JoyGame.Layers
         {
             Button btn = Joy.R2d.Button.Create(_app.R2d, cx, cy, wf, hf);
             Painter.ApplyPaperButton(btn);
-            if (_app.Assets.FontBig != null)
+            if (_app.Content.FontBig != null)
             {
-                Joy.R2d.Button.SetTextx(btn, _app.Assets.FontBig, label, 0, 0, 0, 255);
+                Joy.R2d.Button.SetTextx(btn, _app.Content.FontBig, label, 0, 0, 0, 255);
                 Joy.R2d.Button.SetTextOffset(btn, 0f, 3f * Scale);
             }
 

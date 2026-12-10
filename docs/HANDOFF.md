@@ -84,7 +84,7 @@ cd build/Debug
 | 模板 | C# 文件 | 状态 |
 | --- | --- | --- |
 | `splash_scene` | `csharp/scenes/SplashScene.cs` | 完成 |
-| `main_scene` | `csharp/scenes/MainScene.cs` | 完成（含 MenuLayer） |
+| `main_scene` | `csharp/scenes/MainScene.cs` | 完成（含 MenuComponent） |
 | `settings_scene` | `csharp/scenes/SettingsScene.cs` | 完成 |
 | `character_select_scene` | `csharp/scenes/CharacterSelectScene.cs` | 完成，定义 `GameModeKind`（Single=0/Host=1/Client=2/Server=3） |
 | `level_select_scene` | `csharp/scenes/LevelSelectScene.cs` | 完成（保留了模板 `selected >= 6` 的拦截） |
@@ -95,14 +95,14 @@ cd build/Debug
 
 场景基类与调度：`csharp/scenes/Scene.cs`、`SceneManager.cs`（`Push`/`Change`/`RequestTransition`/`SetPending`/`PostUserEvent`/`ProcessPending`）。
 
-UI 层：`csharp/layers/MenuLayer.cs`、`PauseMenuLayer.cs`、`GameplayControlsLayer.cs`、`GameplayInputState.cs`。`PlayScene` 按模板顺序路由：事件 = 暂停层（模态优先）→ 键盘玩法 → 操作层；渲染 = HUD → 操作层 → 暂停层；销毁 = 暂停层 → 操作层。`GameplayControlsLayer` 用 `Painter`/`InputFrame` 自绘命中与布局，贴图复用模板 `assets/sprites/ui/joystick_circle_pad_c.png` / `joystick_circle_nub_b.png` / `button_circle(_highlight).png`（8 向摇杆 + 右下攻击键），与键盘共用 `GameplayInputState.Mask` / `AimStickYawQ`。两层只在 `cfg.LocalPlayer` 时创建。
+UI 组件：`csharp/components/MenuComponent.cs`、`PauseComponent.cs`、`TouchControls.cs`，输入状态 `csharp/input/GameplayInputState.cs`。`PlayScene` 按模板顺序路由：事件 = 暂停（模态优先）→ 键盘玩法 → 触屏控件；渲染 = HUD → 触屏控件 → 暂停；销毁 = 暂停 → 触屏。`TouchControls` 用 `Painter`/`InputFrame` 自绘命中与布局，贴图复用模板 `assets/sprites/ui/joystick_circle_pad_c.png` / `joystick_circle_nub_b.png` / `button_circle(_highlight).png`（8 向摇杆 + 右下攻击键），与键盘共用 `GameplayInputState.Mask` / `AimStickYawQ`。两层只在 `cfg.LocalPlayer` 时创建。
 
 ### 2.2 可直接复用的运行时设施
 
-- `GameApp`（`csharp/scenes/GameApp.cs`，`internal sealed`）：`Window`、`R2d`、`Width`、`Height`、`SmokeFrames`、`Assets`、`Input`、`Settings`、`Scenes`、`SelectedCharId`、`SelectedLevel`、`SelectedNickname`、`Mode`、`SetMode()`、`Frame`、`Fps`。`Tick()` 里每帧 `Input.BeginFrame → Scenes.HandleEvent → ProcessUserEvents → Update → ProcessPending → Render`。
+- `GameApp`（`csharp/scenes/GameApp.cs`，`internal sealed`）：`Window`、`R2d`、`Width`、`Height`、`SmokeFrames`、`Content`、`Input`、`Settings`、`Scenes`、`SelectedCharId`、`SelectedLevel`、`SelectedNickname`、`Mode`、`SetMode()`、`Frame`、`Fps`。`Tick()` 里每帧 `Input.BeginFrame → Scenes.HandleEvent → ProcessUserEvents → Update → ProcessPending → Render`。
 - `InputFrame`：`WindowX/Y`、`MouseX/Y`、`MouseLeft`、`MouseLeftDown`、`AnyKeyDown`、`GetKey(scancode)`、`GetKeyDown(scancode)`、`SetSimulatedKey/ClearSimulatedKeys`（冒烟用）。
 - `Painter`：`Fill`、`Stroke`、`Line`、`Text`、`TextCenter`、`TextWidth`、`Sprite`。
-- `AssetLibrary`：`Load(r2d)`、`PlayerImage`、`EnemyImage`、`FontSmall/FontBig/FontTitle`、`PlayerW/H`、`EnemyW/H`、`HasCjkFont`。
+- `Content`：`Load(r2d)`、`PlayerImage`、`EnemyImage`、`FontSmall/FontBig/FontTitle`、`PlayerW/H`、`EnemyW/H`、`HasCjkFont`。
 - `Fixed`：Q32.32 定点（`One`、`FromFloat`、`ToFloat`、`Mul/Div/Sqrt`）。
 - `Lcg`、`Xorshift32`、`SettingsStore`（`ServerIp` 默认 `192.168.2.28`、`ServerPort` 默认 `30000`）。
 - `LanDiscovery`（`csharp/runtime/LanDiscovery.cs`）：UDP 30001 广播，`StartBeacon/SetBeaconPlayers/StopBeacon/Update`，协议与模板 `lan_discovery.h` 一致。
@@ -138,7 +138,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 
 ### 3.1 PlayScene 骨架、层与最小移动已完成，完整玩法与网络未接
 
-`csharp/scenes/PlayScene.cs` 已实现阶段 A（固定步长、静态地图/相机、HUD）；暂停菜单已从场景内联代码抽到 `csharp/layers/PauseMenuLayer.cs`，并新增 `GameplayControlsLayer`（自绘八向摇杆 + 攻击键）与 `GameplayInputState`。玩家已能按模板 `movement_system` 做定点移动：0.8×0.8 格碰撞盒、速度取角色 `MoveSpeed`、斜向乘 `1/√2`、先 Y 后 X 分轴碰撞并贴齐墙格边。`LoadingScene` 已指向 `PlayScene`，占位类已删除。战斗/AI/刷怪等实体玩法系统与帧同步网络仍未接入（阶段 C/D）。
+`csharp/scenes/PlayScene.cs` 已实现阶段 A（固定步长、静态地图/相机、HUD）；暂停菜单已从场景内联代码抽到 `csharp/components/PauseComponent.cs`，并新增 `TouchControls`（自绘八向摇杆 + 攻击键）与 `GameplayInputState`。玩家已能按模板 `movement_system` 做定点移动：0.8×0.8 格碰撞盒、速度取角色 `MoveSpeed`、斜向乘 `1/√2`、先 Y 后 X 分轴碰撞并贴齐墙格边。`LoadingScene` 已指向 `PlayScene`，占位类已删除。战斗/AI/刷怪等实体玩法系统与帧同步网络仍未接入（阶段 C/D）。
 
 ### 3.2 GameOverScene（通用结算场景）
 
@@ -190,7 +190,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 3. 模式配置：`_cfg = NetModeConfig.ForMode((int)App.Mode)`；本阶段只用于日志与后续分支占位。
 4. 地图与相机：用 `LevelMap.Load(App.SelectedLevel)` 画网格（16px/格），相机跟随玩家出生点（`PlayerSpawn`），先画静态地图。
 5. HUD：右上角「剩余敌人 / 总数」、左上角 FPS/Frame（用 `App.Fps`、`App.Frame`）。
-6. 暂停层：移植模板 `layers/pause_menu_layer`（继续/设置/返回主菜单/退出）；ESC 打开/关闭。模板为纯 button 层，可先在 PlayScene 内用 `Painter` + 命中检测实现，后续再抽 `layers/PauseMenuLayer.cs`。
+6. 暂停层：移植模板 `layers/pause_menu_layer`（继续/设置/返回主菜单/退出）；ESC 打开/关闭。模板为纯 button 层，可先在 PlayScene 内用 `Painter` + 命中检测实现，后续再抽 `components/PauseComponent.cs`。
 7. 改 `LoadingScene`：`new PlayScene(App)` 替换占位，删除 `PlayScenePlaceholder`。
 8. `GameApp.ProcessUserEvents` 增加 `VICTORY_EVENT` 路由（可先留空/日志）。
 
@@ -226,7 +226,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 
 目标：Single / Host / Client / Server 四模式按模板跑通。
 
-1. 联机实现已落在 `csharp/game/BattleNetwork.cs`；旧的 `csharp/systems/NetworkManager.cs` 已删除，不再维护。
+1. 联机实现已落在 `csharp/game/MatchSession.cs`；旧的 `csharp/systems/NetworkManager.cs` 已删除，不再维护。
 2. 接线点（照 `game_scene.cpp`）：
    - 每渲染帧：`NetworkUpdate()`（服务端 `Update+Poll`，客户端 `Update+Poll`）；
    - 每逻辑 tick：`tick()` → 分配帧号、采集本地输入、打包命令、`InputForwarding()`；

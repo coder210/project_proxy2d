@@ -74,14 +74,14 @@ namespace JoyGame.Scenes
                 (160.0f * s) / App.Width, (50.0f * s) / App.Height);
             Painter.ApplyPaperButton(_retryButton);
             Joy.R2d.Button.SetTextOffset(_retryButton, 0, 3.0f * s);
-            Joy.R2d.Button.SetTextx(_retryButton, App.Assets.FontBig, retryLabel, 0, 0, 0, 255);
+            Joy.R2d.Button.SetTextx(_retryButton, App.Content.FontBig, retryLabel, 0, 0, 0, 255);
 
             _menuButton = Joy.R2d.Button.Create(App.R2d,
                 ((330.0f * s) + App.UiOffsetX) / App.Width, (275.0f * s) / App.Height,
                 (160.0f * s) / App.Width, (50.0f * s) / App.Height);
             Painter.ApplyPaperButton(_menuButton);
             Joy.R2d.Button.SetTextOffset(_menuButton, 0, 3.0f * s);
-            Joy.R2d.Button.SetTextx(_menuButton, App.Assets.FontBig, "回主菜单", 0, 0, 0, 255);
+            Joy.R2d.Button.SetTextx(_menuButton, App.Content.FontBig, "回主菜单", 0, 0, 0, 255);
         }
 
         public override void Update(float dt)
@@ -136,18 +136,18 @@ namespace JoyGame.Scenes
 
             TitleFor(_result.Kind, out string title, out int tr, out int tg, out int tb);
             // 模板 victory_scene.cpp：标题 y=70、副标题 y=132、提示 y=168。
-            DrawCentered(App.Assets.FontTitle, title, 70.0f * s, tr, tg, tb);
+            DrawCentered(App.Content.FontTitle, title, 70.0f * s, tr, tg, tb);
 
             int total = _result.EnemyTotal > 0 ? _result.EnemyTotal : _result.Kills + _result.RemainingEnemies;
             string summary = "第 " + _result.LevelId.ToString(CultureInfo.InvariantCulture) +
                              " 关 · 击杀 " + _result.Kills.ToString(CultureInfo.InvariantCulture) +
                              "/" + total.ToString(CultureInfo.InvariantCulture) +
                              " · 用时 " + _result.ElapsedSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " 秒";
-            DrawCentered(App.Assets.FontBig, summary, 132.0f * s,
+            DrawCentered(App.Content.FontBig, summary, 132.0f * s,
                          UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
 
             string tip = string.IsNullOrEmpty(_result.Reason) ? TipFor(_result.Kind) : _result.Reason;
-            DrawCentered(App.Assets.FontBig, tip, 168.0f * s,
+            DrawCentered(App.Content.FontBig, tip, 168.0f * s,
                          UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
 
             Joy.R2d.Button.Draw(_retryButton);

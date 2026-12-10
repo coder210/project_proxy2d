@@ -10,14 +10,14 @@ using Font = Joy.R2d.Font;
 using R2d = Joy.R2d.R2dRenderer;
 using Slider = Joy.R2d.Slider;
 
-namespace JoyGame.Layers
+namespace JoyGame.Components
 {
     /// <summary>
     /// 模板 layers/pause_menu_layer.cpp 的 C# 层移植：
     /// 继续 / 设置 / 返回主菜单 / 退出，设置页含音乐与音效滑块。
     /// 按钮与滑块使用引擎 r2d 控件，面板、标题与标签仍由 Painter 绘制。
     /// </summary>
-    internal sealed class PauseMenuLayer
+    internal sealed class PauseComponent
     {
         private enum Page { None, Menu, Confirm, Settings }
         private enum ConfirmAction { MainMenu, Quit }
@@ -56,7 +56,7 @@ namespace JoyGame.Layers
 
         private float Scale => _app.Height / 320.0f;
 
-        public PauseMenuLayer(GameApp app, GameplayInputState input)
+        public PauseComponent(GameApp app, GameplayInputState input)
         {
             _app = app;
             _input = input;
@@ -241,7 +241,7 @@ namespace JoyGame.Layers
                 rect.W / _app.Width,
                 rect.H / _app.Height);
             Painter.ApplyPaperButton(button);
-            Joy.R2d.Button.SetTextx(button, _app.Assets.FontBig, text,
+            Joy.R2d.Button.SetTextx(button, _app.Content.FontBig, text,
                                     danger ? 170u : 0u,
                                     danger ? 40u : 0u,
                                     danger ? 40u : 0u,
@@ -375,7 +375,7 @@ namespace JoyGame.Layers
             {
                 UiRect panel = PanelRect(230f, 268f);
                 DrawPanel(panel);
-                DrawTextCentered(_app.Assets.FontBig, "暂 停",
+                DrawTextCentered(_app.Content.FontBig, "暂 停",
                                  panel.X + panel.W * 0.5f, panel.Y + 18f * s,
                                  InkR, InkG, InkB);
                 Joy.R2d.Button.Draw(_resumeButton);
@@ -391,10 +391,10 @@ namespace JoyGame.Layers
                 DrawPanel(panel);
                 string title = _confirmAction == ConfirmAction.Quit ? "确定退出游戏？" : "确定返回主菜单？";
                 string sub = _confirmAction == ConfirmAction.Quit ? "对局进度不会保存" : "当前对局将结束";
-                DrawTextCentered(_app.Assets.FontBig, title,
+                DrawTextCentered(_app.Content.FontBig, title,
                                  panel.X + panel.W * 0.5f, panel.Y + 26f * s,
                                  InkR, InkG, InkB);
-                DrawTextCentered(_app.Assets.FontBig, sub,
+                DrawTextCentered(_app.Content.FontBig, sub,
                                  panel.X + panel.W * 0.5f, panel.Y + 56f * s,
                                  90, 90, 98);
                 Joy.R2d.Button.Draw(_confirmCancelButton);
@@ -406,12 +406,12 @@ namespace JoyGame.Layers
             {
                 UiRect panel = PanelRect(300f, 230f);
                 DrawPanel(panel);
-                DrawTextCentered(_app.Assets.FontBig, "设 置",
+                DrawTextCentered(_app.Content.FontBig, "设 置",
                                  panel.X + panel.W * 0.5f, panel.Y + 16f * s,
                                  InkR, InkG, InkB);
-                DrawText(_app.Assets.FontBig, "音乐", panel.X + 22f * s, panel.Y + 64f * s,
+                DrawText(_app.Content.FontBig, "音乐", panel.X + 22f * s, panel.Y + 64f * s,
                          InkR, InkG, InkB);
-                DrawText(_app.Assets.FontBig, "音效", panel.X + 22f * s, panel.Y + 112f * s,
+                DrawText(_app.Content.FontBig, "音效", panel.X + 22f * s, panel.Y + 112f * s,
                          InkR, InkG, InkB);
                 Joy.R2d.Slider.Draw(_bgmSlider);
                 Joy.R2d.Slider.Draw(_sfxSlider);

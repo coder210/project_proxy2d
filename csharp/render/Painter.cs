@@ -53,15 +53,15 @@ namespace JoyGame.Render
         public static void Text(GameApp app, string text, float x, float y,
                                 int r = 232, int g = 236, int b = 245)
         {
-            if (app.Assets.FontSmall == null) return;
-            Joy.R2d.Text.Printx(app.R2d, app.Assets.FontSmall, text,
+            if (app.Content.FontSmall == null) return;
+            Joy.R2d.Text.Printx(app.R2d, app.Content.FontSmall, text,
                                  (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 
         public static void TextCenter(GameApp app, string text, float cx, float cy, bool big = false,
                                       int r = 232, int g = 236, int b = 245, int a = 255)
         {
-            Font font = big ? app.Assets.FontBig : app.Assets.FontSmall;
+            Font font = big ? app.Content.FontBig : app.Content.FontSmall;
             if (font == null) return;
 
             int size = big ? 24 : 14;
@@ -74,7 +74,7 @@ namespace JoyGame.Render
 
         public static int TextWidth(GameApp app, string text)
         {
-            Font font = app.Assets.FontSmall;
+            Font font = app.Content.FontSmall;
             if (font == null || string.IsNullOrEmpty(text)) return 0;
             return Joy.R2d.R2dRenderer.TextMeasureW(app.R2d, font, text);
         }

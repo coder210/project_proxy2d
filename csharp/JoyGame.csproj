@@ -40,8 +40,8 @@
     <!-- OOP 战斗骨架：Actor/Player/Enemy/Bullet/BattleWorld/EnemySpawner/PathFinder -->
     <Compile Include="game\**\*.cs" />
     <Compile Include="scenes\**\*.cs" />
-    <!-- 场景所用的纯 UI 层（当前只有 MenuLayer） -->
-    <Compile Include="layers\**\*.cs" />
+    <!-- 场景所用的纯 UI 组件（菜单 / 暂停 / 触屏控件） -->
+    <Compile Include="components\**\*.cs" />
     <!-- 绑定自检（与场景无关） -->
     <Compile Include="smoke\**\*.cs" />
   </ItemGroup>

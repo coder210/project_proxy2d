@@ -68,7 +68,7 @@ namespace JoyGame.Smoke
                 app.Settings.ShowCollision = false;
 
                 stage = "scene";
-                app.Assets.Load(app.R2d);
+                app.Content.Load(app.R2d);
                 app.Scenes.Push(new SettingsScene(app));
                 SettingsScene scene = (SettingsScene)app.Scenes.Current;
                 ComboboxInput ipCombo = Field<ComboboxInput>(scene, "_ipCombo");

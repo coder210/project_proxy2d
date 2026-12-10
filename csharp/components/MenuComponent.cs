@@ -5,7 +5,7 @@ using JoyGame.Render;
 using JoyGame.Scenes;
 using Button = Joy.R2d.Button;
 
-namespace JoyGame.Layers
+namespace JoyGame.Components
 {
     /// <summary>
     /// 模板 layers/menu_layer.cpp 的移植：
@@ -14,7 +14,7 @@ namespace JoyGame.Layers
     /// 四枚按钮走 Joy.R2d 的 Button 控件（Painter.ApplyPaperButton 纸白配色），
     /// 每帧同步逻辑像素矩形，命中用窗口像素坐标。
     /// </summary>
-    internal sealed class MenuLayer
+    internal sealed class MenuComponent
     {
         public const int MenuEvent = 0x2;
         public const int MenuStart = 1;
@@ -30,7 +30,7 @@ namespace JoyGame.Layers
         private readonly Button[] _buttons = new Button[Labels.Length];
         private bool _prevMouseLeft;
 
-        public MenuLayer(GameApp app)
+        public MenuComponent(GameApp app)
         {
             _app = app;
 
@@ -43,7 +43,7 @@ namespace JoyGame.Layers
                     w / _app.Width, h / _app.Height);
                 Painter.ApplyPaperButton(_buttons[i]);
                 Joy.R2d.Button.SetTextOffset(_buttons[i], 0, 3f * s);
-                Joy.R2d.Button.SetTextx(_buttons[i], _app.Assets.FontBig, Labels[i], 0, 0, 0, 255);
+                Joy.R2d.Button.SetTextx(_buttons[i], _app.Content.FontBig, Labels[i], 0, 0, 0, 255);
             }
         }
 

@@ -107,8 +107,8 @@ namespace JoyGame.Scenes
             float s = Scale;
             float lw = App.Width;
             float lh = App.Height;
-            Font f24 = App.Assets.FontBig;
-            Font f12 = App.Assets.FontSmall;
+            Font f24 = App.Content.FontBig;
+            Font f12 = App.Content.FontSmall;
 
             // 模板：桌面端「创建房间」是深色主按钮，其余三个是纸白按钮。
             _create = MakeBottomButton("创建房间", 0, f24, s, lw, lh, true);
@@ -448,8 +448,8 @@ namespace JoyGame.Scenes
             float s = Scale;
             float w = App.Width;
             float h = App.Height;
-            Font f24 = App.Assets.FontBig;
-            Font f12 = App.Assets.FontSmall;
+            Font f24 = App.Content.FontBig;
+            Font f12 = App.Content.FontSmall;
 
             // 模板 online_scene.cpp：米色纸底 + 顶部墨色标题带（文字 y=6）。
             Painter.Fill(App, 0f, 0f, w, h,

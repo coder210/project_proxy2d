@@ -161,7 +161,7 @@ namespace JoyGame.Scenes
                     (116f * s) / App.Width, (32f * s) / App.Height);
                 ApplyPaperButton(_confirm);
                 Joy.R2d.Button.SetTextOffset(_confirm, 0, 2f);
-                Joy.R2d.Button.SetTextx(_confirm, App.Assets.FontBig, "开始",
+                Joy.R2d.Button.SetTextx(_confirm, App.Content.FontBig, "开始",
                     0, 0, 0, 255);
             }
             {
@@ -171,7 +171,7 @@ namespace JoyGame.Scenes
                     (96f * s) / App.Width, (32f * s) / App.Height);
                 ApplyPaperButton(_back);
                 Joy.R2d.Button.SetTextOffset(_back, 0, 2f);
-                Joy.R2d.Button.SetTextx(_back, App.Assets.FontBig, "返回",
+                Joy.R2d.Button.SetTextx(_back, App.Content.FontBig, "返回",
                     0, 0, 0, 255);
             }
         }
@@ -365,13 +365,13 @@ namespace JoyGame.Scenes
                          UiPalette.PageBeigeR, UiPalette.PageBeigeG, UiPalette.PageBeigeB);
             Painter.Fill(App, 0f, 0f, App.Width, BandH * s,
                          UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
-            DrawText(App.Assets.FontBig, "选择关卡", 16f * s, 6f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
+            DrawText(App.Content.FontBig, "选择关卡", 16f * s, 6f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
 
             string charText = "当前角色：" + CharacterCatalog.Get(App.SelectedCharId).Name;
             if (App.LocalPlayers >= 2)
                 charText += "  P2：" + CharacterCatalog.Get(PlayScene.SecondPlayerCharacterId(App)).Name;
-            int charW = Joy.R2d.R2dRenderer.TextMeasureW(App.R2d, App.Assets.FontSmall, charText);
-            DrawText(App.Assets.FontSmall, charText,
+            int charW = Joy.R2d.R2dRenderer.TextMeasureW(App.R2d, App.Content.FontSmall, charText);
+            DrawText(App.Content.FontSmall, charText,
                 App.Width - charW - 16f * s, 11f * s,
                 200, 200, 208);
 
@@ -411,18 +411,18 @@ namespace JoyGame.Scenes
             if (sel) Painter.Fill(App, x + bt, y + bt, 4f * s, h - 2f * bt,
                                   UiPalette.CinnabarR, UiPalette.CinnabarG, UiPalette.CinnabarB);
 
-            DrawText(App.Assets.FontSmall, (i + 1).ToString("00"),
+            DrawText(App.Content.FontSmall, (i + 1).ToString("00"),
                      x + 12f * s, y + 16f * s,
                      sel ? UiPalette.CinnabarR : 130,
                      sel ? UiPalette.CinnabarG : 130,
                      sel ? UiPalette.CinnabarB : 138);
-            DrawText(App.Assets.FontBig, MetaNames[i], x + 40f * s, y + 8f * s,
+            DrawText(App.Content.FontBig, MetaNames[i], x + 40f * s, y + 8f * s,
                      !ready ? 150 : (sel ? UiPalette.DeepInkR : UiPalette.DeepInk2R),
                      !ready ? 150 : (sel ? UiPalette.DeepInkG : UiPalette.DeepInk2G),
                      !ready ? 156 : (sel ? UiPalette.DeepInkB : UiPalette.DeepInk2B));
 
             if (!ready)
-                DrawText(App.Assets.FontSmall, "制作中", x + w - 46f * s, y + 17f * s,
+                DrawText(App.Content.FontSmall, "制作中", x + w - 46f * s, y + 17f * s,
                          UiPalette.CinnabarR, UiPalette.CinnabarG, UiPalette.CinnabarB);
             else
                 Painter.Fill(App, x + w - 15f * s, y + h * 0.5f - 2.5f * s, 5f * s, 5f * s,
@@ -458,18 +458,18 @@ namespace JoyGame.Scenes
                 Painter.Stroke(App, vx, vy, vw, vh, 190, 188, 182);
                 Painter.Fill(App, vx, vy, vw, vh, 20, 20, 26, 140);
                 string t = "地图制作中";
-                DrawText(App.Assets.FontBig, t,
+                DrawText(App.Content.FontBig, t,
                          vx + (vw - t.Length * 24f * s) * 0.5f, vy + vh * 0.5f - 12f * s,
                          UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
             }
             if (!valid) return;
 
             float tx = (PanelX + 8f) * s + App.UiOffsetX;
-            DrawText(App.Assets.FontBig, MetaNames[index], tx, 200f * s,
+            DrawText(App.Content.FontBig, MetaNames[index], tx, 200f * s,
                      ready ? UiPalette.DeepInkR : 150,
                      ready ? UiPalette.DeepInkG : 150,
                      ready ? UiPalette.DeepInkB : 156);
-            DrawText(App.Assets.FontSmall, MetaDescs[index], tx, 226f * s,
+            DrawText(App.Content.FontSmall, MetaDescs[index], tx, 226f * s,
                      ready ? UiPalette.SubInkR : 168,
                      ready ? UiPalette.SubInkG : 168,
                      ready ? UiPalette.SubInkB : 174);
@@ -478,12 +478,12 @@ namespace JoyGame.Scenes
             if (ready)
             {
                 DrawDifficulty(index, metaX, 246f * s);
-                DrawText(App.Assets.FontSmall, "敌人 " + LevelEnemyTotal(index + 1),
+                DrawText(App.Content.FontSmall, "敌人 " + LevelEnemyTotal(index + 1),
                          metaX + 70f * s, 244f * s,
                          UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
             }
             else
-                DrawText(App.Assets.FontSmall, "地图制作中，暂不可进入",
+                DrawText(App.Content.FontSmall, "地图制作中，暂不可进入",
                          metaX, 245f * s,
                          UiPalette.CinnabarR, UiPalette.CinnabarG, UiPalette.CinnabarB);
         }
@@ -509,7 +509,7 @@ namespace JoyGame.Scenes
             if (!_previewHas[i] || _previewW[i] <= 0 || _previewH[i] <= 0)
             {
                 // 模板 draw_mini_map：无预览时居中问号 + 灰描边。
-                DrawText(App.Assets.FontBig, "?", mx + mw * 0.5f - 12f * Scale,
+                DrawText(App.Content.FontBig, "?", mx + mw * 0.5f - 12f * Scale,
                          my + mh * 0.5f - 12f * Scale, 150, 150, 156);
                 Painter.Stroke(App, mx, my, mw, mh, 190, 188, 182);
                 return;
@@ -557,10 +557,10 @@ namespace JoyGame.Scenes
 
             string title = "此关正在制作中";
             string sub = "请改选其他关卡，或稍后再来";
-            DrawText(App.Assets.FontBig, title,
+            DrawText(App.Content.FontBig, title,
                      bx + (bw - title.Length * 24f * s) * 0.5f, by + 22f * s,
                      UiPalette.CinnabarR, UiPalette.CinnabarG, UiPalette.CinnabarB);
-            DrawText(App.Assets.FontSmall, sub,
+            DrawText(App.Content.FontSmall, sub,
                      bx + (bw - sub.Length * 12f * s) * 0.5f, by + 56f * s,
                      UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
         }

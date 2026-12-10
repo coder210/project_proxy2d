@@ -33,7 +33,7 @@ namespace JoyGame.Scenes
         public float UiOffsetX => (Width - DesignWidth) * 0.5f;
         public int SmokeFrames { get; }
 
-        public AssetLibrary Assets { get; } = new AssetLibrary();
+        public Content Content { get; } = new Content();
         public InputFrame Input { get; } = new InputFrame();
         public SettingsStore Settings { get; } = new SettingsStore();
         /// <summary>音频：游戏内音效/BGM、UI 音效与设置页试听统一入口。</summary>
@@ -143,7 +143,7 @@ namespace JoyGame.Scenes
 
         public void Start()
         {
-            Assets.Load(R2d);
+            Content.Load(R2d);
             // 冒烟/调试夹具：配合 PROXY2D_START_PLAY=1 直达「本地双人」流程。
             if (Environment.GetEnvironmentVariable("PROXY2D_LOCAL_COOP") == "1")
             {
@@ -167,26 +167,26 @@ namespace JoyGame.Scenes
         {
             while (Scenes.TryDequeueEvent(out int type, out int code))
             {
-                if (type == Layers.MenuLayer.MenuEvent)
+                if (type == Components.MenuComponent.MenuEvent)
                 {
                     switch (code)
                     {
-                        case Layers.MenuLayer.MenuStart:
+                        case Components.MenuComponent.MenuStart:
                             LocalPlayers = 1;
                             Scenes.RequestTransition(new CharacterSelectScene(this, GameModeKind.Single));
                             break;
-                        case Layers.MenuLayer.MenuLocalCoop:
+                        case Components.MenuComponent.MenuLocalCoop:
                             LocalPlayers = 2;
                             Scenes.RequestTransition(new CharacterSelectScene(this, GameModeKind.Single));
                             break;
-                        case Layers.MenuLayer.MenuOnline:
+                        case Components.MenuComponent.MenuOnline:
                             LocalPlayers = 1;
                             Scenes.RequestTransition(new OnlineScene(this));
                             break;
-                        case Layers.MenuLayer.MenuSettings:
+                        case Components.MenuComponent.MenuSettings:
                             Scenes.RequestTransition(new SettingsScene(this));
                             break;
-                        case Layers.MenuLayer.MenuExit:
+                        case Components.MenuComponent.MenuExit:
                             Joy.Host.quit();
                             break;
                     }

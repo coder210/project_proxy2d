@@ -25,7 +25,7 @@ namespace JoyGame.Game
     /// 与模板的唯一增量：loading 额外下发 enemy_quota/next_spawn_idx/kills，
     /// 让客户端从快照帧起能与服务端跑同一套"死一个补一个"的刷怪逻辑。
     /// </summary>
-    internal sealed class BattleNetwork : IDisposable
+    internal sealed class MatchSession : IDisposable
     {
         private const int MaxHistory = 300;
         private const int MaxEntities = 512;
@@ -63,8 +63,8 @@ namespace JoyGame.Game
         private NetClient _client;
 
         private readonly List<Connection> _connections = new List<Connection>();
-        /// <summary>每个 conv 最近一次输入（模板输入组件是持久状态，未上报时沿用）。</summary>
-        private readonly Dictionary<int, Protocol.PlayerInput> _inputsByConv =
+        /// <summary>每个槽位最近一次输入（模板输入组件是持久状态，未上报时沿用）。</summary>
+        private readonly Dictionary<int, Protocol.PlayerInput> _inputsBySlot =
             new Dictionary<int, Protocol.PlayerInput>();
         private readonly List<Protocol.PlayerJoin> _pendingJoins = new List<Protocol.PlayerJoin>();
         private readonly List<Protocol.PlayerLeave> _pendingLeaves = new List<Protocol.PlayerLeave>();
@@ -110,7 +110,7 @@ namespace JoyGame.Game
         private bool _clientConnected;
         private bool _disposed;
 
-        public BattleNetwork(GameApp app, MatchState world, NetModeConfig cfg)
+        public MatchSession(GameApp app, MatchState world, NetModeConfig cfg)
         {
             _app = app;
             _world = world;
@@ -244,7 +244,7 @@ namespace JoyGame.Game
 
             if (_cfg.LocalPlayer)
             {
-                _inputsByConv[LocalSlot] = new Protocol.PlayerInput
+                _inputsBySlot[LocalSlot] = new Protocol.PlayerInput
                 {
                     Conv = LocalSlot,
                     Dir = localMask & Protocol.InputDirMask,
@@ -253,7 +253,7 @@ namespace JoyGame.Game
                 };
                 if (LocalPlayerCount >= 2)
                 {
-                    _inputsByConv[SecondSlot] = new Protocol.PlayerInput
+                    _inputsBySlot[SecondSlot] = new Protocol.PlayerInput
                     {
                         Conv = SecondSlot,
                         Dir = secondMask & Protocol.InputDirMask,
@@ -272,7 +272,7 @@ namespace JoyGame.Game
         private void CollectInput(int frameId)
         {
             _packInputs.Clear();
-            foreach (Protocol.PlayerInput input in _inputsByConv.Values) _packInputs.Add(input);
+            foreach (Protocol.PlayerInput input in _inputsBySlot.Values) _packInputs.Add(input);
 
             // 模板：打包命令帧时对模拟前的世界状态取指纹，客户端在 ApplyFrame 前比对。
             string checksum = string.Empty;
@@ -502,7 +502,7 @@ namespace JoyGame.Game
         }
 
         /// <summary>
-        /// 清空输入去重缓存。服务端断开时会移除该 conv 的输入，重连后若玩家保持
+        /// 清空输入去重缓存。服务端断开时会移除该槽位的输入，重连后若玩家保持
         /// 与断线前相同的按键，不重置哨兵就不会重发，角色会一直不动。
         /// </summary>
         private void ResetInputCache()
@@ -566,7 +566,7 @@ namespace JoyGame.Game
             LocalSlot = info.Conv;
             ServerFrameId = info.FrameId;
             _recvCommands.Clear();
-            ResetInputCache();   // 服务端此刻没有本 conv 的输入，必须重发一次
+            ResetInputCache();   // 服务端此刻没有本槽位的输入，必须重发一次
 
             _world.ResetForLoading();
             _world.NextEntityId = info.NextEntityId;
@@ -659,7 +659,7 @@ namespace JoyGame.Game
                             Joy.Host.log("[net] recv join conv=" + ev.Conv + " char=" + charId);
                             break;
                         case Protocol.CmdPlayerInput:
-                            _inputsByConv[ev.Conv] = new Protocol.PlayerInput
+                            _inputsBySlot[ev.Conv] = new Protocol.PlayerInput
                             {
                                 Conv = ev.Conv,
                                 Dir = inputDir,
@@ -693,7 +693,7 @@ namespace JoyGame.Game
                 _connections.Remove(conn);
                 if (conn.Loaded) _pendingLeaves.Add(new Protocol.PlayerLeave { Conv = conv });
             }
-            _inputsByConv.Remove(conv);
+            _inputsBySlot.Remove(conv);
             Joy.Host.log("[net] client disconnected conv=" + conv);
         }
 
@@ -716,7 +716,7 @@ namespace JoyGame.Game
             _client = null;
             _server = null;
             _connections.Clear();
-            _inputsByConv.Clear();
+            _inputsBySlot.Clear();
             _pendingJoins.Clear();
             _pendingLeaves.Clear();
             _commands.Clear();

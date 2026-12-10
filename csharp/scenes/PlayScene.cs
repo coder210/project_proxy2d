@@ -1,7 +1,7 @@
 using System;
 using JoyGame.Config;
 using JoyGame.Game;
-using JoyGame.Layers;
+using JoyGame.Components;
 using JoyGame.Net;
 using JoyGame.World;
 using JoyGame.Input;
@@ -15,7 +15,7 @@ namespace JoyGame.Scenes
     /// - 静态地图 + 相机跟随玩家
     /// - 玩家定点移动（键盘/摇杆共用输入位）+ 分轴墙体碰撞
     /// - 敌人计数 HUD + FPS/Frame
-    /// - PauseMenuLayer / GameplayControlsLayer 按模板顺序挂载（仅本地玩家）
+    /// - PauseComponent / TouchControls 按模板顺序挂载（仅本地玩家）
     /// 后续阶段 C/D 会在此挂完整实体玩法与帧同步网络。
     /// </summary>
     internal sealed class PlayScene : Scene
@@ -46,7 +46,7 @@ namespace JoyGame.Scenes
         private float _logicFpsTimer;
 
         // 联机：权威端每逻辑帧采集命令并广播，客户端按命令帧锁步模拟。
-        private BattleNetwork _net;
+        private MatchSession _net;
 
         // 纯渲染：战场、玩家/敌人/箭、HUD、相机与 20Hz→渲染帧插值。
         private BattleRenderer _renderer;
@@ -61,8 +61,8 @@ namespace JoyGame.Scenes
 
         private GameplayInputState _inputState;
         private GameplayInputState _secondInput;
-        private PauseMenuLayer _pauseLayer;
-        private GameplayControlsLayer _gcl;
+        private PauseComponent _pauseLayer;
+        private TouchControls _gcl;
 
         public PlayScene(GameApp app) : base(app, "game")
         {
@@ -92,7 +92,7 @@ namespace JoyGame.Scenes
             _localPlayers = App.Mode == GameModeKind.Single
                 ? Math.Max(1, Math.Min(2, App.LocalPlayers)) : 1;
 
-            _net = new BattleNetwork(App, _battle, _cfg);
+            _net = new MatchSession(App, _battle, _cfg);
             _net.LocalPlayerCount = _localPlayers;
             if (_cfg.Authoritative)
             {
@@ -107,10 +107,10 @@ namespace JoyGame.Scenes
                         {
                             SecondPlayerSpawn(_map, out long p2x, out long p2y);
                             _secondPlayer = _battle.AddLocalPlayer(CharacterCatalog.Get(SecondPlayerCharacterId(App)));
-                            _secondPlayer.Slot = BattleNetwork.SecondSlot;
+                            _secondPlayer.Slot = MatchSession.SecondSlot;
                             _secondPlayer.RestorePosition(p2x, p2y);
                             Joy.Host.log("[play scene] local co-op P2 char=" + SecondPlayerCharacterId(App) +
-                                         " conv=" + BattleNetwork.SecondSlot);
+                                         " slot=" + MatchSession.SecondSlot);
                         }
                     }
                     else
@@ -145,8 +145,8 @@ namespace JoyGame.Scenes
             if (_cfg.LocalPlayer)
             {
                 _inputState = new GameplayInputState();
-                _pauseLayer = new PauseMenuLayer(App, _inputState);
-                _gcl = new GameplayControlsLayer(App, _inputState, () => _pauseLayer.Open());
+                _pauseLayer = new PauseComponent(App, _inputState);
+                _gcl = new TouchControls(App, _inputState, () => _pauseLayer.Open());
                 if (_localPlayers >= 2) _secondInput = new GameplayInputState();
             }
             // 首帧直接对齐到当前逻辑帧，避免从上一帧位置滑入。
@@ -300,7 +300,7 @@ namespace JoyGame.Scenes
             // 客户端/房主的本地玩家要在 join 帧消费后才拿得到引用。
             _player = _battle.FindPlayer(_net.LocalSlot);
             if (_localPlayers >= 2)
-                _secondPlayer = _battle.FindPlayer(BattleNetwork.SecondSlot);
+                _secondPlayer = _battle.FindPlayer(MatchSession.SecondSlot);
 
             // 模板 player_shoot_system：确实生成箭的那个逻辑帧才播弓弦声。
             if ((_player != null && _player.FiredThisTick) ||

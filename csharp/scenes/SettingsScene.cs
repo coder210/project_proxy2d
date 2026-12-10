@@ -75,7 +75,7 @@ namespace JoyGame.Scenes
         {
             Joy.Host.log("[settings scene] start...");
 
-            Font font24 = App.Assets.FontBig;    // 模板 GetSimheiFont24() = 24px
+            Font font24 = App.Content.FontBig;    // 模板 GetSimheiFont24() = 24px
             Cell(0, 1, out _ipX, out _ipY, out _ipW, out _ipH);
 
             _ipCombo = Joy.R2d.ComboboxInput.Create(App.R2d,
@@ -502,16 +502,16 @@ namespace JoyGame.Scenes
             Painter.Fill(App, 0f, 0f, w, h, 255, 255, 255, 255);
 
             // 标题：模板 font28 (28px)，水平居中
-            float titleW = Joy.R2d.R2dRenderer.TextMeasureW(App.R2d, App.Assets.FontTitle, "设置");
-            DrawText(App.Assets.FontTitle, "设置", (w - titleW) * 0.5f, 12.0f * s,
+            float titleW = Joy.R2d.R2dRenderer.TextMeasureW(App.R2d, App.Content.FontTitle, "设置");
+            DrawText(App.Content.FontTitle, "设置", (w - titleW) * 0.5f, 12.0f * s,
                      30, 30, 40);
 
             string[] labels = { "服务器IP", "端口", "音乐", "音效" };
             for (int row = 0; row < 4; row++)
             {
                 Cell(row, 0, out float lx, out float ly, out float lw, out float lh);
-                DrawText(App.Assets.FontBig, labels[row], lx,
-                         ly + (lh - Joy.R2d.R2dRenderer.TextMeasureH(App.R2d, App.Assets.FontBig,
+                DrawText(App.Content.FontBig, labels[row], lx,
+                         ly + (lh - Joy.R2d.R2dRenderer.TextMeasureH(App.R2d, App.Content.FontBig,
                              labels[row])) * 0.5f,
                          50, 50, 60);
             }
@@ -521,12 +521,12 @@ namespace JoyGame.Scenes
             Joy.R2d.Slider.Draw(_bgmSlider);
             Joy.R2d.Slider.Draw(_sfxSlider);
             // 百分比后画，避免 thumb 盖住文字。
-            DrawPercent(App.Assets.FontBig, App.Settings.BgmVolume,
+            DrawPercent(App.Content.FontBig, App.Settings.BgmVolume,
                         CellRight(2, out float bgmRx, out float bgmCy) + bgmRx, bgmCy);
-            DrawPercent(App.Assets.FontBig, App.Settings.SfxVolume,
+            DrawPercent(App.Content.FontBig, App.Settings.SfxVolume,
                         CellRight(3, out float sfxRx, out float sfxCy) + sfxRx, sfxCy);
-            Joy.R2d.R2dRenderer.CheckboxDrawFont(_fullscreenCb, App.R2d, App.Assets.FontBig);
-            Joy.R2d.R2dRenderer.CheckboxDrawFont(_collisionCb, App.R2d, App.Assets.FontBig);
+            Joy.R2d.R2dRenderer.CheckboxDrawFont(_fullscreenCb, App.R2d, App.Content.FontBig);
+            Joy.R2d.R2dRenderer.CheckboxDrawFont(_collisionCb, App.R2d, App.Content.FontBig);
             Joy.R2d.Button.Draw(_backButton);
 
             Joy.R2d.ComboboxInput.DrawDropdown(_ipCombo);

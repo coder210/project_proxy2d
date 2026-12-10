@@ -80,7 +80,7 @@ namespace JoyGame.Scenes
         public override void Load()
         {
             Joy.Host.log("[character select scene] start...");
-            Font font24 = App.Assets.FontBig;
+            Font font24 = App.Content.FontBig;
             int n = Math.Min(CharacterCatalog.All.Count, MaxCharacters);
             float s = Scale;
             float lw = App.Width;
@@ -347,8 +347,8 @@ namespace JoyGame.Scenes
                          UiPalette.PageBeigeR, UiPalette.PageBeigeG, UiPalette.PageBeigeB);
             Painter.Fill(App, 0f, 0f, w, BandH * s,
                          UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
-            DrawText(App.Assets.FontBig, "选择角色", 16f * s, 6f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
-            DrawText(App.Assets.FontBig, "昵称", 278f * s, 8f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
+            DrawText(App.Content.FontBig, "选择角色", 16f * s, 6f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
+            DrawText(App.Content.FontBig, "昵称", 278f * s, 8f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
 
             if (_nickname != null) Joy.R2d.Inputbox.Draw(_nickname);
 
@@ -392,7 +392,7 @@ namespace JoyGame.Scenes
             Painter.Stroke(App, tx, ty, th, th, 150, 146, 138);
             DrawAvatar(cd, tx + th * 0.5f, ty + th * 0.5f, 30f);
 
-            DrawText(App.Assets.FontBig, cd.Name, x + 54f * s, y + (h - 24f * s) * 0.5f,
+            DrawText(App.Content.FontBig, cd.Name, x + 54f * s, y + (h - 24f * s) * 0.5f,
                      sel ? UiPalette.DeepInkR : UiPalette.DeepInk2R,
                      sel ? UiPalette.DeepInkG : UiPalette.DeepInk2G,
                      sel ? UiPalette.DeepInkB : UiPalette.DeepInk2B);
@@ -436,21 +436,21 @@ namespace JoyGame.Scenes
             DrawAvatar(cd, vx + vw * 0.5f, vy + vh * 0.5f, 88f);
 
             float tx = (PanelX + 8f) * s + App.UiOffsetX;
-            DrawText(App.Assets.FontBig, cd.Name, tx, 190f * s,
+            DrawText(App.Content.FontBig, cd.Name, tx, 190f * s,
                      UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB);
-            DrawText(App.Assets.FontSmall, "血量 " + cd.MaxHp.ToString(CultureInfo.InvariantCulture),
+            DrawText(App.Content.FontSmall, "血量 " + cd.MaxHp.ToString(CultureInfo.InvariantCulture),
                      tx, 222f * s,
                      UiPalette.SubInkR, UiPalette.SubInkG, UiPalette.SubInkB);
-            DrawText(App.Assets.FontSmall,
+            DrawText(App.Content.FontSmall,
                      "移速 " + cd.MoveSpeed.ToString("0.0", CultureInfo.InvariantCulture) + " m/s",
                      (PanelX + 126f) * s + App.UiOffsetX, 222f * s,
                      UiPalette.SubInkR, UiPalette.SubInkG, UiPalette.SubInkB);
 
             WeaponDef wd = string.IsNullOrEmpty(cd.Weapon) ? null : WeaponCatalog.FindByName(cd.Weapon);
-            DrawText(App.Assets.FontSmall, "武器 " + (wd != null ? wd.Name : "空手"),
+            DrawText(App.Content.FontSmall, "武器 " + (wd != null ? wd.Name : "空手"),
                      tx, 240f * s,
                      UiPalette.SubInkR, UiPalette.SubInkG, UiPalette.SubInkB);
-            DrawText(App.Assets.FontSmall, "定位 " + RoleText(cd, wd),
+            DrawText(App.Content.FontSmall, "定位 " + RoleText(cd, wd),
                      tx, 254f * s,
                      UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
         }

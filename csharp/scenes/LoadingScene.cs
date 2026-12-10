@@ -72,7 +72,7 @@ namespace JoyGame.Scenes
             else if (_dotCount == 2) text += "..";
             else if (_dotCount == 3) text += "...";
 
-            Font font = App.Assets.FontBig;
+            Font font = App.Content.FontBig;
             int tw = Joy.R2d.R2dRenderer.TextMeasureW(App.R2d, font, text);
             int th = Joy.R2d.R2dRenderer.TextMeasureH(App.R2d, font, text);
             Joy.R2d.Text.Printx(App.R2d, font, text,

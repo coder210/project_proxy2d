@@ -210,7 +210,7 @@ namespace JoyGame.Scenes
 
         private PlayerVisual EnsureVisual(Player p)
         {
-            // 键必须用 Slot：RemoveStaleVisuals 走 MatchState.FindPlayer(conv)，
+            // 键必须用 Slot：RemoveStaleVisuals 走 MatchState.FindPlayer(slot)，
             // 而 Player.Id 是 entity id（单机里是 11），按 Id 存会每帧被误判为离场并重建。
             if (_visuals.TryGetValue(p.Slot, out PlayerVisual visual)) return visual;
 
@@ -291,7 +291,7 @@ namespace JoyGame.Scenes
                 else
                 {
                     // 序列帧素材缺失时才退回旧的静态色块/整图绘制
-                    Painter.Sprite(_app, _app.Assets.PlayerImage, playerPx, playerPy,
+                    Painter.Sprite(_app, _app.Content.PlayerImage, playerPx, playerPy,
                                    cell * PlayerDrawCells,
                                    UiPalette.PlayerR, UiPalette.PlayerG, UiPalette.PlayerB);
                 }
@@ -313,7 +313,7 @@ namespace JoyGame.Scenes
                 // 敌人同样使用插值后的位置，消除 20Hz 逻辑步进的顿挫。
                 float ex = RenderCenterX(enemy, renderAlpha) * cell - _camX;
                 float ey = RenderCenterY(enemy, renderAlpha) * cell - _camY;
-                Painter.Sprite(_app, _app.Assets.EnemyImage, ex, ey,
+                Painter.Sprite(_app, _app.Content.EnemyImage, ex, ey,
                                cell * EnemyDrawCells, 40, 40, 45);
 
                 // 模板 draw_enemy_pass：与玩家同款胶囊血条，水平悬浮在精灵正上方。
@@ -440,7 +440,7 @@ namespace JoyGame.Scenes
             if (remaining < 0) remaining = 0;
             if (remaining > total) remaining = total;
             string counter = "剩余 " + remaining + " / " + total;
-            Font font = _app.Assets.FontSmall;
+            Font font = _app.Content.FontSmall;
             if (font != null)
             {
                 int tw = TextWidth(font, counter);
@@ -520,7 +520,7 @@ namespace JoyGame.Scenes
         /// <summary>模板 jtext_printf_scaled 的 1px 白色描边（暗/亮背景都可读）。</summary>
         private void DrawTextShadowed(string text, float x, float y)
         {
-            Font font = _app.Assets.FontSmall;
+            Font font = _app.Content.FontSmall;
             if (font == null || string.IsNullOrEmpty(text)) return;
             Joy.R2d.Text.Printx(_app.R2d, font, text, 255u, 255u, 255u, 170u, x + 1f, y + 1f);
             Joy.R2d.Text.Printx(_app.R2d, font, text, 60u, 60u, 70u, 235u, x, y);
