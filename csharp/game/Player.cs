@@ -24,13 +24,13 @@ namespace JoyGame.Game
         // 与当前 PlayScene / input_consume_join_system 一致：0.8 格碰撞盒。
         private const float SizeCells = 0.8f;
 
-        public readonly long SpawnX;
-        public readonly long SpawnY;
+        public readonly Fp SpawnX;
+        public readonly Fp SpawnY;
         public readonly string Weapon;
         public readonly WeaponDef WeaponInfo;
         public readonly int WeaponKind;   // 0=远程 1=近战 -1=无武器
-        public readonly long MoveStep;
-        public readonly long DiagonalStep;
+        public readonly Fp MoveStep;
+        public readonly Fp DiagonalStep;
 
         /// <summary>本地玩家槽位（单机/房主为 1），命令帧按此槽位绑定输入。</summary>
         public int Slot;
@@ -50,16 +50,16 @@ namespace JoyGame.Game
         /// <summary>本逻辑帧是否真正发射了远程武器（纯表现，供场景播弓箭音效）。</summary>
         public bool FiredThisTick;
 
-        public Player(int id, CharacterDef def, long spawnCenterX, long spawnCenterY)
+        public Player(int id, CharacterDef def, Fp spawnCenterX, Fp spawnCenterY)
         {
             Id = id;
             CharId = def.Id;
-            Width = Joy.JMath.Fp.FromFloat(SizeCells);
+            Width = Joy.JMath.Fixed.FromFloat(SizeCells);
             Height = Width;
             SpawnX = spawnCenterX;
             SpawnY = spawnCenterY;
-            X = Joy.JMath.Fp.Sub(spawnCenterX, Joy.JMath.Fp.Mul(Width, Half));
-            Y = Joy.JMath.Fp.Sub(spawnCenterY, Joy.JMath.Fp.Mul(Height, Half));
+            X = Joy.JMath.Fixed.Sub(spawnCenterX, Joy.JMath.Fixed.Mul(Width, Half));
+            Y = Joy.JMath.Fixed.Sub(spawnCenterY, Joy.JMath.Fixed.Mul(Height, Half));
             PrevX = X;
             PrevY = Y;
 
@@ -67,8 +67,8 @@ namespace JoyGame.Game
             Hp = MaxHp;
 
             float speed = def.MoveSpeed > 0f ? def.MoveSpeed : GameConfig.MoveSpeedFallback;
-            MoveStep = Joy.JMath.Fp.Mul(Joy.JMath.Fp.FromFloat(speed), Joy.JMath.Fp.FromFloat(GameConfig.FixedTimestep));
-            DiagonalStep = Joy.JMath.Fp.Mul(MoveStep, Joy.JMath.Fp.FromFloat(GameConfig.DiagonalFactor));
+            MoveStep = Joy.JMath.Fixed.Mul(Joy.JMath.Fixed.FromFloat(speed), Joy.JMath.Fixed.FromFloat(GameConfig.FixedTimestep));
+            DiagonalStep = Joy.JMath.Fixed.Mul(MoveStep, Joy.JMath.Fixed.FromFloat(GameConfig.DiagonalFactor));
 
             Weapon = def.Weapon ?? "";
             WeaponInfo = WeaponCatalog.FindByName(Weapon);
@@ -77,7 +77,7 @@ namespace JoyGame.Game
         }
 
         /// <summary>快照/加入帧恢复：直接落到指定左上角，重生点仍沿用地图出生点。</summary>
-        public void RestorePosition(long x, long y)
+        public void RestorePosition(Fp x, Fp y)
         {
             X = x;
             Y = y;
@@ -118,14 +118,14 @@ namespace JoyGame.Game
                 bool left = (bits & 4) != 0;
                 bool right = (bits & 8) != 0;
                 bool diagonal = (up || down) && (left || right);
-                long step = diagonal ? DiagonalStep : MoveStep;
+                Fp step = diagonal ? DiagonalStep : MoveStep;
 
-                long dx = 0;
-                long dy = 0;
-                if (up) dy = Joy.JMath.Fp.Sub(dy, step);
-                if (down) dy = Joy.JMath.Fp.Add(dy, step);
-                if (left) dx = Joy.JMath.Fp.Sub(dx, step);
-                if (right) dx = Joy.JMath.Fp.Add(dx, step);
+                Fp dx = 0;
+                Fp dy = 0;
+                if (up) dy = Joy.JMath.Fixed.Sub(dy, step);
+                if (down) dy = Joy.JMath.Fixed.Add(dy, step);
+                if (left) dx = Joy.JMath.Fixed.Sub(dx, step);
+                if (right) dx = Joy.JMath.Fixed.Add(dx, step);
 
                 Move(world.Map, dx, dy);
 
@@ -158,8 +158,8 @@ namespace JoyGame.Game
             if (WeaponKind != 0) return;
             if (BulletCooldown > 0) return;
 
-            long dirX;
-            long dirY;
+            Fp dirX;
+            Fp dirY;
             if (AimYaw >= 0 && AimYaw <= 254)
             {
                 AimTable.Direction(AimYaw, out dirX, out dirY);
@@ -187,16 +187,16 @@ namespace JoyGame.Game
             return 0;
         }
 
-        private static void FaceVector(int faceDir, out long dx, out long dy)
+        private static void FaceVector(int faceDir, out Fp dx, out Fp dy)
         {
             dx = 0;
             dy = 0;
             switch (faceDir)
             {
-                case 0: dy = Joy.JMath.Fp.One(); break;                    // 下
-                case 1: dx = Joy.JMath.Fp.Sub(0, Joy.JMath.Fp.One()); break;      // 左
-                case 2: dx = Joy.JMath.Fp.One(); break;                    // 右
-                default: dy = Joy.JMath.Fp.Sub(0, Joy.JMath.Fp.One()); break;     // 上
+                case 0: dy = Joy.JMath.Fixed.One(); break;                    // 下
+                case 1: dx = Joy.JMath.Fixed.Sub(0, Joy.JMath.Fixed.One()); break;      // 左
+                case 2: dx = Joy.JMath.Fixed.One(); break;                    // 右
+                default: dy = Joy.JMath.Fixed.Sub(0, Joy.JMath.Fixed.One()); break;     // 上
             }
         }
 
@@ -210,8 +210,8 @@ namespace JoyGame.Game
         public void Revive()
         {
             Hp = MaxHp;
-            X = Joy.JMath.Fp.Sub(SpawnX, Joy.JMath.Fp.Mul(Width, Half));
-            Y = Joy.JMath.Fp.Sub(SpawnY, Joy.JMath.Fp.Mul(Height, Half));
+            X = Joy.JMath.Fixed.Sub(SpawnX, Joy.JMath.Fixed.Mul(Width, Half));
+            Y = Joy.JMath.Fixed.Sub(SpawnY, Joy.JMath.Fixed.Mul(Height, Half));
             PrevX = X;
             PrevY = Y;
             InvulnTicks = GameConfig.SpawnInvulnTicks;

@@ -181,11 +181,11 @@ namespace JoyGame.World
         /// <summary>SpawnDef：每关敌人出生点（格心 fp），巡逻/侦测/攻击半径同模板。</summary>
         public struct SpawnDef
         {
-            public long X;
-            public long Y;
-            public long PatrolRadius;
-            public long DetectRadius;
-            public long AttackRadius;
+            public Fp X;
+            public Fp Y;
+            public Fp PatrolRadius;
+            public Fp DetectRadius;
+            public Fp AttackRadius;
         }
 
         public SpawnDef[] EnemyDefs()
@@ -199,26 +199,26 @@ namespace JoyGame.World
                 int cy = cell / Width;
                 defs[i] = new SpawnDef
                 {
-                    X = Joy.JMath.Fp.FromFloat(cx + 0.5f),
-                    Y = Joy.JMath.Fp.FromFloat(cy + 0.5f),
-                    PatrolRadius = Joy.JMath.Fp.FromFloat(3.0f),
-                    DetectRadius = Joy.JMath.Fp.FromFloat(6.0f),
-                    AttackRadius = Joy.JMath.Fp.FromFloat(1.5f),
+                    X = Joy.JMath.Fixed.FromFloat(cx + 0.5f),
+                    Y = Joy.JMath.Fixed.FromFloat(cy + 0.5f),
+                    PatrolRadius = Joy.JMath.Fixed.FromFloat(3.0f),
+                    DetectRadius = Joy.JMath.Fixed.FromFloat(6.0f),
+                    AttackRadius = Joy.JMath.Fixed.FromFloat(1.5f),
                 };
             }
             return defs;
         }
 
-        public void PlayerSpawn(out long x, out long y)
+        public void PlayerSpawn(out Fp x, out Fp y)
         {
             if (PlayerCell < 0)
             {
-                x = Joy.JMath.Fp.FromFloat(0.5f);
-                y = Joy.JMath.Fp.FromFloat(0.5f);
+                x = Joy.JMath.Fixed.FromFloat(0.5f);
+                y = Joy.JMath.Fixed.FromFloat(0.5f);
                 return;
             }
-            x = Joy.JMath.Fp.FromFloat((PlayerCell % Width) + 0.5f);
-            y = Joy.JMath.Fp.FromFloat((PlayerCell / Width) + 0.5f);
+            x = Joy.JMath.Fixed.FromFloat((PlayerCell % Width) + 0.5f);
+            y = Joy.JMath.Fixed.FromFloat((PlayerCell / Width) + 0.5f);
         }
     }
 }

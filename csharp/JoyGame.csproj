@@ -21,6 +21,10 @@
     <JoyCSharpDir Condition="'$(JoyCSharpDir)' == ''">$(MSBuildProjectDirectory)/../third_party/joy/modules/cs</JoyCSharpDir>
   </PropertyGroup>
   <ItemGroup>
+    <!-- 定点数别名：与 joy 生成物保持一致，游戏层统一用 Fp 表达 Q32.32 定点，避免与普通 long 混淆。 -->
+    <Using Include="System.Int64" Alias="Fp" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- 所有 Joy.* 声明由 joy 子项目的 Joy.csproj 提供（程序集引用） -->
     <ProjectReference Include="$(JoyCSharpDir)/Joy.csproj" />
   </ItemGroup>

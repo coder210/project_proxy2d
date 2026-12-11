@@ -105,7 +105,7 @@ namespace JoyGame.Scenes
                         _player.Slot = _net.LocalSlot;
                         if (_localPlayers >= 2)
                         {
-                            SecondPlayerSpawn(_map, out long p2x, out long p2y);
+                            SecondPlayerSpawn(_map, out Fp p2x, out Fp p2y);
                             _secondPlayer = _battle.AddLocalPlayer(CharacterCatalog.Get(SecondPlayerCharacterId(App)));
                             _secondPlayer.Slot = MatchSession.SecondSlot;
                             _secondPlayer.RestorePosition(p2x, p2y);
@@ -115,7 +115,7 @@ namespace JoyGame.Scenes
                     }
                     else
                     {
-                        _battle.Map.PlayerSpawn(out long joinX, out long joinY);
+                        _battle.Map.PlayerSpawn(out Fp joinX, out Fp joinY);
                         _net.InjectLocalJoin(joinX, joinY, App.SelectedCharId);
                     }
                 }
@@ -355,9 +355,9 @@ namespace JoyGame.Scenes
         /// 四周都堵死时退回出生格并沿 x 轻推 0.1 格（仍在格内，不会卡进墙）。
         /// Player 坐标是左上角，碰撞盒 0.8 格，所以格内边距取 0.1。
         /// </summary>
-        internal static void SecondPlayerSpawn(LevelMap map, out long x, out long y)
+        internal static void SecondPlayerSpawn(LevelMap map, out Fp x, out Fp y)
         {
-            map.PlayerSpawn(out long sx, out long sy);
+            map.PlayerSpawn(out Fp sx, out Fp sy);
             int cell = map.PlayerCell;
             if (cell >= 0)
             {
@@ -371,14 +371,14 @@ namespace JoyGame.Scenes
                     int ny = cy + dys[i];
                     if (nx < 0 || ny < 0 || nx >= map.Width || ny >= map.Height) continue;
                     if (map.Collidable(nx, ny)) continue;
-                    x = Joy.JMath.Fp.FromFloat(nx + 0.1f);
-                    y = Joy.JMath.Fp.FromFloat(ny + 0.1f);
+                    x = Joy.JMath.Fixed.FromFloat(nx + 0.1f);
+                    y = Joy.JMath.Fixed.FromFloat(ny + 0.1f);
                     return;
                 }
             }
-            long half = Joy.JMath.Fp.FromFloat(0.4f);
-            x = Joy.JMath.Fp.Add(Joy.JMath.Fp.Sub(sx, half), Joy.JMath.Fp.FromFloat(0.1f));
-            y = Joy.JMath.Fp.Sub(sy, half);
+            Fp half = Joy.JMath.Fixed.FromFloat(0.4f);
+            x = Joy.JMath.Fixed.Add(Joy.JMath.Fixed.Sub(sx, half), Joy.JMath.Fixed.FromFloat(0.1f));
+            y = Joy.JMath.Fixed.Sub(sy, half);
         }
 
         /// <summary>本地双人的 P2 角色：未显式选择时取 P1 的相邻角色，避免两人同模。</summary>

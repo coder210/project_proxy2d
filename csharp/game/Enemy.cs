@@ -15,19 +15,19 @@ namespace JoyGame.Game
         private const float HitOffY = -0.078125f;
 
         public readonly int SpawnIdx;
-        public readonly long SpawnCenterX;
-        public readonly long SpawnCenterY;
-        public readonly long PatrolRadius;
-        public readonly long DetectRadius;
-        public readonly long AttackRadius;
-        public readonly long MoveStep;
+        public readonly Fp SpawnCenterX;
+        public readonly Fp SpawnCenterY;
+        public readonly Fp PatrolRadius;
+        public readonly Fp DetectRadius;
+        public readonly Fp AttackRadius;
+        public readonly Fp MoveStep;
 
         // 0=巡逻 1=追击 2=攻击
         public int AiState;
         public int AiTimer;
         public int AttackTimer;
-        public long TargetX;
-        public long TargetY;
+        public Fp TargetX;
+        public Fp TargetY;
         public int TargetGx;
         public int TargetGy;
 
@@ -40,13 +40,13 @@ namespace JoyGame.Game
         {
             Id = id;
             SpawnIdx = spawnIdx;
-            Width = Joy.JMath.Fp.FromFloat(HitW);
-            Height = Joy.JMath.Fp.FromFloat(HitH);
+            Width = Joy.JMath.Fixed.FromFloat(HitW);
+            Height = Joy.JMath.Fixed.FromFloat(HitH);
             SpawnCenterX = def.X;
             SpawnCenterY = def.Y;
 
-            X = Joy.JMath.Fp.Sub(def.X, Joy.JMath.Fp.Mul(Width, Half));
-            Y = Joy.JMath.Fp.Sub(Joy.JMath.Fp.Add(def.Y, Joy.JMath.Fp.FromFloat(HitOffY)), Joy.JMath.Fp.Mul(Height, Half));
+            X = Joy.JMath.Fixed.Sub(def.X, Joy.JMath.Fixed.Mul(Width, Half));
+            Y = Joy.JMath.Fixed.Sub(Joy.JMath.Fixed.Add(def.Y, Joy.JMath.Fixed.FromFloat(HitOffY)), Joy.JMath.Fixed.Mul(Height, Half));
             PrevX = X;
             PrevY = Y;
 
@@ -58,16 +58,16 @@ namespace JoyGame.Game
             TargetX = def.X;
             TargetY = def.Y;
             AiTimer = GameConfig.AiPatrolTimer;
-            MoveStep = Joy.JMath.Fp.Mul(Joy.JMath.Fp.FromFloat(GameConfig.PfStep),
-                                Joy.JMath.Fp.FromFloat(GameConfig.FixedTimestep));
+            MoveStep = Joy.JMath.Fixed.Mul(Joy.JMath.Fixed.FromFloat(GameConfig.PfStep),
+                                Joy.JMath.Fixed.FromFloat(GameConfig.FixedTimestep));
         }
 
         /// <summary>
         /// 快照恢复：位置/血量/AI 状态与寻路状态都按服务端下发。
         /// 路径必须一并恢复，否则客户端会在 loading 后按不同时刻重新寻路，造成永久位置偏移。
         /// </summary>
-        public void RestoreState(long x, long y, int hp, int aiState, int aiTimer,
-                                 long targetX, long targetY, int attackTimer,
+        public void RestoreState(Fp x, Fp y, int hp, int aiState, int aiTimer,
+                                 Fp targetX, Fp targetY, int attackTimer,
                                  int targetGx, int targetGy, int pathIndex,
                                  bool pathDirty, int repathCooldown, int[] path)
         {
@@ -98,9 +98,9 @@ namespace JoyGame.Game
 
             Player target = NearestAlivePlayer(world);
             bool found = target != null &&
-                         DistanceSqTopLeftTo(target) < Joy.JMath.Fp.Mul(DetectRadius, DetectRadius);
+                         DistanceSqTopLeftTo(target) < Joy.JMath.Fixed.Mul(DetectRadius, DetectRadius);
             bool inAttack = found &&
-                            DistanceSqTopLeftTo(target) < Joy.JMath.Fp.Mul(AttackRadius, AttackRadius);
+                            DistanceSqTopLeftTo(target) < Joy.JMath.Fixed.Mul(AttackRadius, AttackRadius);
 
             if (inAttack)
             {
@@ -122,7 +122,7 @@ namespace JoyGame.Game
                 AiState = 1;
                 AiTimer = 0;
                 FaceTowards(target);
-                MarkPath(Joy.JMath.Fp.FloorToInt(target.X), Joy.JMath.Fp.FloorToInt(target.Y));
+                MarkPath(Joy.JMath.Fixed.FloorToInt(target.X), Joy.JMath.Fixed.FloorToInt(target.Y));
             }
             else
             {
@@ -136,14 +136,14 @@ namespace JoyGame.Game
         private Player NearestAlivePlayer(MatchState world)
         {
             Player best = null;
-            long bestDist = 0;
+            Fp bestDist = 0;
 
             for (int i = 0; i < world.Players.Count; i++)
             {
                 Player p = world.Players[i];
                 if (p.Dead) continue;
 
-                long dist = DistanceSqTopLeftTo(p);
+                Fp dist = DistanceSqTopLeftTo(p);
                 if (best == null || dist < bestDist)
                 {
                     best = p;
@@ -160,19 +160,19 @@ namespace JoyGame.Game
             {
                 uint r1 = world.Rng.Next();
                 uint r2 = world.Rng.Next();
-                long fx = Joy.JMath.Fp.Sub(Joy.JMath.Fp.Mul(Joy.JMath.Fp.FromFraction(r1), Joy.JMath.Fp.FromFloat(2.0f)), Joy.JMath.Fp.One());
-                long fy = Joy.JMath.Fp.Sub(Joy.JMath.Fp.Mul(Joy.JMath.Fp.FromFraction(r2), Joy.JMath.Fp.FromFloat(2.0f)), Joy.JMath.Fp.One());
-                TargetX = Joy.JMath.Fp.Add(SpawnCenterX, Joy.JMath.Fp.Mul(PatrolRadius, fx));
-                TargetY = Joy.JMath.Fp.Add(SpawnCenterY, Joy.JMath.Fp.Mul(PatrolRadius, fy));
+                Fp fx = Joy.JMath.Fixed.Sub(Joy.JMath.Fixed.Mul(Joy.JMath.Fixed.FromFraction(r1), Joy.JMath.Fixed.FromFloat(2.0f)), Joy.JMath.Fixed.One());
+                Fp fy = Joy.JMath.Fixed.Sub(Joy.JMath.Fixed.Mul(Joy.JMath.Fixed.FromFraction(r2), Joy.JMath.Fixed.FromFloat(2.0f)), Joy.JMath.Fixed.One());
+                TargetX = Joy.JMath.Fixed.Add(SpawnCenterX, Joy.JMath.Fixed.Mul(PatrolRadius, fx));
+                TargetY = Joy.JMath.Fixed.Add(SpawnCenterY, Joy.JMath.Fixed.Mul(PatrolRadius, fy));
                 AiTimer = GameConfig.AiPatrolTimer;
             }
 
-            long dx = Joy.JMath.Fp.Sub(TargetX, X);
-            long dy = Joy.JMath.Fp.Sub(TargetY, Y);
-            long threshold = Joy.JMath.Fp.FromFloat(GameConfig.AiArriveThreshold);
+            Fp dx = Joy.JMath.Fixed.Sub(TargetX, X);
+            Fp dy = Joy.JMath.Fixed.Sub(TargetY, Y);
+            Fp threshold = Joy.JMath.Fixed.FromFloat(GameConfig.AiArriveThreshold);
 
-            if (Joy.JMath.Fp.Abs(dx) > threshold || Joy.JMath.Fp.Abs(dy) > threshold)
-                MarkPath(Joy.JMath.Fp.FloorToInt(TargetX), Joy.JMath.Fp.FloorToInt(TargetY));
+            if (Joy.JMath.Fixed.Abs(dx) > threshold || Joy.JMath.Fixed.Abs(dy) > threshold)
+                MarkPath(Joy.JMath.Fixed.FloorToInt(TargetX), Joy.JMath.Fixed.FloorToInt(TargetY));
             else
                 Path.Clear();
 
@@ -196,7 +196,7 @@ namespace JoyGame.Game
                     RepathCooldown = GameConfig.PfRecomputeInterval;
                     Path.Clear();
                     Path.AddRange(PathFinder.Find(map,
-                        Joy.JMath.Fp.FloorToInt(X), Joy.JMath.Fp.FloorToInt(Y), TargetGx, TargetGy));
+                        Joy.JMath.Fixed.FloorToInt(X), Joy.JMath.Fixed.FloorToInt(Y), TargetGx, TargetGy));
                     PathIndex = 0;
                 }
                 else
@@ -210,35 +210,35 @@ namespace JoyGame.Game
             int node = Path[PathIndex];
             int gx = node % map.Width;
             int gy = node / map.Width;
-            long tx = Joy.JMath.Fp.FromInt(gx);
-            long ty = Joy.JMath.Fp.FromInt(gy);
-            long dx = Joy.JMath.Fp.Sub(tx, X);
-            long dy = Joy.JMath.Fp.Sub(ty, Y);
+            Fp tx = Joy.JMath.Fixed.FromInt(gx);
+            Fp ty = Joy.JMath.Fixed.FromInt(gy);
+            Fp dx = Joy.JMath.Fixed.Sub(tx, X);
+            Fp dy = Joy.JMath.Fixed.Sub(ty, Y);
 
-            if (Joy.JMath.Fp.Abs(dx) <= MoveStep && Joy.JMath.Fp.Abs(dy) <= MoveStep)
+            if (Joy.JMath.Fixed.Abs(dx) <= MoveStep && Joy.JMath.Fixed.Abs(dy) <= MoveStep)
             {
                 X = tx;
                 Y = ty;
                 PathIndex++;
             }
-            else if (Joy.JMath.Fp.Abs(dx) > Joy.JMath.Fp.Abs(dy))
+            else if (Joy.JMath.Fixed.Abs(dx) > Joy.JMath.Fixed.Abs(dy))
             {
-                X = dx > 0 ? Joy.JMath.Fp.Add(X, MoveStep) : Joy.JMath.Fp.Sub(X, MoveStep);
+                X = dx > 0 ? Joy.JMath.Fixed.Add(X, MoveStep) : Joy.JMath.Fixed.Sub(X, MoveStep);
             }
             else
             {
-                Y = dy > 0 ? Joy.JMath.Fp.Add(Y, MoveStep) : Joy.JMath.Fp.Sub(Y, MoveStep);
+                Y = dy > 0 ? Joy.JMath.Fixed.Add(Y, MoveStep) : Joy.JMath.Fixed.Sub(Y, MoveStep);
             }
         }
 
         private void FaceTowards(Actor target)
         {
-            FaceDirection(Joy.JMath.Fp.Sub(target.X, X), Joy.JMath.Fp.Sub(target.Y, Y));
+            FaceDirection(Joy.JMath.Fixed.Sub(target.X, X), Joy.JMath.Fixed.Sub(target.Y, Y));
         }
 
-        private void FaceDirection(long dx, long dy)
+        private void FaceDirection(Fp dx, Fp dy)
         {
-            FaceDir = Joy.JMath.Fp.Abs(dx) > Joy.JMath.Fp.Abs(dy)
+            FaceDir = Joy.JMath.Fixed.Abs(dx) > Joy.JMath.Fixed.Abs(dy)
                 ? (dx > 0 ? 2 : 1)
                 : (dy > 0 ? 0 : 3);
         }

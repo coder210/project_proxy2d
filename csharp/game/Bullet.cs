@@ -8,27 +8,27 @@ namespace JoyGame.Game
     /// </summary>
     internal sealed class Bullet
     {
-        private static readonly long Two = Joy.JMath.Fp.FromInt(2);
+        private static readonly Fp Two = Joy.JMath.Fixed.FromInt(2);
 
         public int Id;
         public int OwnerId;
-        public long X;
-        public long Y;
-        public long PrevX;
-        public long PrevY;
-        public long Vx;
-        public long Vy;
-        public long Width;
-        public long Height;
+        public Fp X;
+        public Fp Y;
+        public Fp PrevX;
+        public Fp PrevY;
+        public Fp Vx;
+        public Fp Vy;
+        public Fp Width;
+        public Fp Height;
         public int Damage;
         public int LifeTicks;
         public bool RemoveAfterTick;
         public bool Removed;
 
-        public long CenterX => Joy.JMath.Fp.Add(X, Joy.JMath.Fp.Mul(Width, Joy.JMath.Fp.FromFloat(0.5f)));
-        public long CenterY => Joy.JMath.Fp.Add(Y, Joy.JMath.Fp.Mul(Height, Joy.JMath.Fp.FromFloat(0.5f)));
+        public Fp CenterX => Joy.JMath.Fixed.Add(X, Joy.JMath.Fixed.Mul(Width, Joy.JMath.Fixed.FromFloat(0.5f)));
+        public Fp CenterY => Joy.JMath.Fixed.Add(Y, Joy.JMath.Fixed.Mul(Height, Joy.JMath.Fixed.FromFloat(0.5f)));
 
-        public Bullet(int id, int ownerId, long x, long y, long vx, long vy)
+        public Bullet(int id, int ownerId, Fp x, Fp y, Fp vx, Fp vy)
         {
             Id = id;
             OwnerId = ownerId;
@@ -38,8 +38,8 @@ namespace JoyGame.Game
             PrevY = y;
             Vx = vx;
             Vy = vy;
-            Width = Joy.JMath.Fp.FromFloat(GameConfig.BulletHitWid);
-            Height = Joy.JMath.Fp.FromFloat(GameConfig.BulletHitLen);
+            Width = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitWid);
+            Height = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitLen);
             Damage = GameConfig.BulletDamage;
             LifeTicks = GameConfig.BulletLifeTicks;
         }
@@ -67,34 +67,34 @@ namespace JoyGame.Game
                 return;
             }
 
-            long startCx = CenterX;
-            long startCy = CenterY;
-            long dt = Joy.JMath.Fp.FromFloat(GameConfig.FixedTimestep);
-            X = Joy.JMath.Fp.Add(X, Joy.JMath.Fp.Mul(Vx, dt));
-            Y = Joy.JMath.Fp.Add(Y, Joy.JMath.Fp.Mul(Vy, dt));
-            long endCx = CenterX;
-            long endCy = CenterY;
+            Fp startCx = CenterX;
+            Fp startCy = CenterY;
+            Fp dt = Joy.JMath.Fixed.FromFloat(GameConfig.FixedTimestep);
+            X = Joy.JMath.Fixed.Add(X, Joy.JMath.Fixed.Mul(Vx, dt));
+            Y = Joy.JMath.Fixed.Add(Y, Joy.JMath.Fixed.Mul(Vy, dt));
+            Fp endCx = CenterX;
+            Fp endCy = CenterY;
 
-            long lenSq = Joy.JMath.Fp.Add(Joy.JMath.Fp.Mul(Vx, Vx), Joy.JMath.Fp.Mul(Vy, Vy));
+            Fp lenSq = Joy.JMath.Fixed.Add(Joy.JMath.Fixed.Mul(Vx, Vx), Joy.JMath.Fixed.Mul(Vy, Vy));
             if (lenSq <= 0)
             {
                 RemoveAfterTick = true;
                 return;
             }
 
-            long len = Joy.JMath.Fp.Sqrt(lenSq);
-            long ux = Joy.JMath.Fp.Div(Vx, len);
-            long uy = Joy.JMath.Fp.Div(Vy, len);
+            Fp len = Joy.JMath.Fixed.Sqrt(lenSq);
+            Fp ux = Joy.JMath.Fixed.Div(Vx, len);
+            Fp uy = Joy.JMath.Fixed.Div(Vy, len);
 
             if (TipBlocked(world, endCx, endCy, ux, uy))
             {
                 // 二分逼近墙面，停在贴墙位置。
-                long loX = startCx, loY = startCy;
-                long hiX = endCx, hiY = endCy;
+                Fp loX = startCx, loY = startCy;
+                Fp hiX = endCx, hiY = endCy;
                 for (int i = 0; i < 10; i++)
                 {
-                    long midX = Joy.JMath.Fp.Div(Joy.JMath.Fp.Add(loX, hiX), Two);
-                    long midY = Joy.JMath.Fp.Div(Joy.JMath.Fp.Add(loY, hiY), Two);
+                    Fp midX = Joy.JMath.Fixed.Div(Joy.JMath.Fixed.Add(loX, hiX), Two);
+                    Fp midY = Joy.JMath.Fixed.Div(Joy.JMath.Fixed.Add(loY, hiY), Two);
                     if (TipBlocked(world, midX, midY, ux, uy))
                     {
                         hiX = midX;
@@ -106,62 +106,62 @@ namespace JoyGame.Game
                         loY = midY;
                     }
                 }
-                X = Joy.JMath.Fp.Sub(loX, Joy.JMath.Fp.Mul(Width, Joy.JMath.Fp.FromFloat(0.5f)));
-                Y = Joy.JMath.Fp.Sub(loY, Joy.JMath.Fp.Mul(Height, Joy.JMath.Fp.FromFloat(0.5f)));
+                X = Joy.JMath.Fixed.Sub(loX, Joy.JMath.Fixed.Mul(Width, Joy.JMath.Fixed.FromFloat(0.5f)));
+                Y = Joy.JMath.Fixed.Sub(loY, Joy.JMath.Fixed.Mul(Height, Joy.JMath.Fixed.FromFloat(0.5f)));
                 RemoveAfterTick = true;
                 return;
             }
 
-            long pad = Joy.JMath.Fp.Mul(Width, Joy.JMath.Fp.FromFloat(0.5f));
+            Fp pad = Joy.JMath.Fixed.Mul(Width, Joy.JMath.Fixed.FromFloat(0.5f));
             for (int i = 0; i < world.Enemies.Count; i++)
             {
                 Enemy enemy = world.Enemies[i];
                 if (enemy.Dead) continue;
 
-                long rx = Joy.JMath.Fp.Sub(enemy.X, pad);
-                long ry = Joy.JMath.Fp.Sub(enemy.Y, pad);
-                long rw = Joy.JMath.Fp.Add(enemy.Width, Joy.JMath.Fp.Mul(pad, Two));
-                long rh = Joy.JMath.Fp.Add(enemy.Height, Joy.JMath.Fp.Mul(pad, Two));
+                Fp rx = Joy.JMath.Fixed.Sub(enemy.X, pad);
+                Fp ry = Joy.JMath.Fixed.Sub(enemy.Y, pad);
+                Fp rw = Joy.JMath.Fixed.Add(enemy.Width, Joy.JMath.Fixed.Mul(pad, Two));
+                Fp rh = Joy.JMath.Fixed.Add(enemy.Height, Joy.JMath.Fixed.Mul(pad, Two));
 
                 if (!SegmentHitsRect(startCx, startCy, endCx, endCy, rx, ry, rw, rh)) continue;
 
                 enemy.TakeDamage(Damage);
                 enemy.ApplyKnockback(ux, uy,
-                    Joy.JMath.Fp.FromFloat(GameConfig.KnockbackSpeed), GameConfig.KnockbackTicks);
+                    Joy.JMath.Fixed.FromFloat(GameConfig.KnockbackSpeed), GameConfig.KnockbackTicks);
                 RemoveAfterTick = true;
                 break;
             }
         }
 
-        private static bool TipBlocked(MatchState world, long cx, long cy, long ux, long uy)
+        private static bool TipBlocked(MatchState world, Fp cx, Fp cy, Fp ux, Fp uy)
         {
-            long halfLen = Joy.JMath.Fp.Mul(Joy.JMath.Fp.FromFloat(GameConfig.BulletHitLen), Joy.JMath.Fp.FromFloat(0.5f));
-            long wx = Joy.JMath.Fp.Add(cx, Joy.JMath.Fp.Mul(ux, halfLen));
-            long wy = Joy.JMath.Fp.Add(cy, Joy.JMath.Fp.Mul(uy, halfLen));
-            return world.Map.Collidable(Joy.JMath.Fp.FloorToInt(wx), Joy.JMath.Fp.FloorToInt(wy));
+            Fp halfLen = Joy.JMath.Fixed.Mul(Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitLen), Joy.JMath.Fixed.FromFloat(0.5f));
+            Fp wx = Joy.JMath.Fixed.Add(cx, Joy.JMath.Fixed.Mul(ux, halfLen));
+            Fp wy = Joy.JMath.Fixed.Add(cy, Joy.JMath.Fixed.Mul(uy, halfLen));
+            return world.Map.Collidable(Joy.JMath.Fixed.FloorToInt(wx), Joy.JMath.Fixed.FloorToInt(wy));
         }
 
         /// <summary>Liang-Barsky 线段-AABB；全部定点，避免浮点误差。</summary>
-        private static bool SegmentHitsRect(long ax, long ay, long bx, long by,
-                                            long rx, long ry, long rw, long rh)
+        private static bool SegmentHitsRect(Fp ax, Fp ay, Fp bx, Fp by,
+                                            Fp rx, Fp ry, Fp rw, Fp rh)
         {
-            long t0 = 0;
-            long t1 = Joy.JMath.Fp.One();
-            long dx = Joy.JMath.Fp.Sub(bx, ax);
-            long dy = Joy.JMath.Fp.Sub(by, ay);
+            Fp t0 = 0;
+            Fp t1 = Joy.JMath.Fixed.One();
+            Fp dx = Joy.JMath.Fixed.Sub(bx, ax);
+            Fp dy = Joy.JMath.Fixed.Sub(by, ay);
 
-            if (!Clip(Joy.JMath.Fp.Sub(0, dx), Joy.JMath.Fp.Sub(ax, rx), ref t0, ref t1)) return false;
-            if (!Clip(dx, Joy.JMath.Fp.Sub(Joy.JMath.Fp.Add(rx, rw), ax), ref t0, ref t1)) return false;
-            if (!Clip(Joy.JMath.Fp.Sub(0, dy), Joy.JMath.Fp.Sub(ay, ry), ref t0, ref t1)) return false;
-            if (!Clip(dy, Joy.JMath.Fp.Sub(Joy.JMath.Fp.Add(ry, rh), ay), ref t0, ref t1)) return false;
+            if (!Clip(Joy.JMath.Fixed.Sub(0, dx), Joy.JMath.Fixed.Sub(ax, rx), ref t0, ref t1)) return false;
+            if (!Clip(dx, Joy.JMath.Fixed.Sub(Joy.JMath.Fixed.Add(rx, rw), ax), ref t0, ref t1)) return false;
+            if (!Clip(Joy.JMath.Fixed.Sub(0, dy), Joy.JMath.Fixed.Sub(ay, ry), ref t0, ref t1)) return false;
+            if (!Clip(dy, Joy.JMath.Fixed.Sub(Joy.JMath.Fixed.Add(ry, rh), ay), ref t0, ref t1)) return false;
             return true;
         }
 
-        private static bool Clip(long p, long q, ref long t0, ref long t1)
+        private static bool Clip(Fp p, Fp q, ref Fp t0, ref Fp t1)
         {
             if (p == 0) return q >= 0;
 
-            long r = Joy.JMath.Fp.Div(q, p);
+            Fp r = Joy.JMath.Fixed.Div(q, p);
             if (p < 0)
             {
                 if (r > t1) return false;

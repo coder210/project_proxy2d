@@ -8,22 +8,22 @@ namespace JoyGame.Game
     internal static class AimTable
     {
         private const int MaxYaw = 254;
-        private const long TwoPi = 0x6487ED511L;
+        private const Fp TwoPi = 0x6487ED511L;
 
-        private static readonly long[] CosTable = new long[MaxYaw + 1];
-        private static readonly long[] SinTable = new long[MaxYaw + 1];
+        private static readonly Fp[] CosTable = new Fp[MaxYaw + 1];
+        private static readonly Fp[] SinTable = new Fp[MaxYaw + 1];
 
         static AimTable()
         {
             for (int i = 0; i <= MaxYaw; i++)
             {
-                long rad = Joy.JMath.Fp.Div(Joy.JMath.Fp.Mul(Joy.JMath.Fp.FromInt(i), TwoPi), Joy.JMath.Fp.FromInt(MaxYaw + 1));
-                CosTable[i] = Joy.JMath.Fp.Cos(rad);
-                SinTable[i] = Joy.JMath.Fp.Sin(rad);
+                Fp rad = Joy.JMath.Fixed.Div(Joy.JMath.Fixed.Mul(Joy.JMath.Fixed.FromInt(i), TwoPi), Joy.JMath.Fixed.FromInt(MaxYaw + 1));
+                CosTable[i] = Joy.JMath.Fixed.Cos(rad);
+                SinTable[i] = Joy.JMath.Fixed.Sin(rad);
             }
         }
 
-        public static void Direction(int yawQ, out long dx, out long dy)
+        public static void Direction(int yawQ, out Fp dx, out Fp dy)
         {
             if (yawQ < 0 || yawQ > MaxYaw) yawQ = 0;
             dx = CosTable[yawQ];

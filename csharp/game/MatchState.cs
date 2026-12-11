@@ -55,16 +55,16 @@ namespace JoyGame.Game
 
         public Player AddLocalPlayer(CharacterDef def)
         {
-            Map.PlayerSpawn(out long x, out long y);
+            Map.PlayerSpawn(out Fp x, out Fp y);
             var player = new Player(NextEntityId++, def, x, y);
             Players.Add(player);
             return player;
         }
 
         /// <summary>模板 input_consume_join_system：按加入帧创建玩家并分配实体 id。</summary>
-        public Player AddPlayerFromJoin(int slot, int charId, long x, long y)
+        public Player AddPlayerFromJoin(int slot, int charId, Fp x, Fp y)
         {
-            Map.PlayerSpawn(out long spawnX, out long spawnY);
+            Map.PlayerSpawn(out Fp spawnX, out Fp spawnY);
             var player = new Player(NextEntityId++, CharacterCatalog.Get(charId), spawnX, spawnY)
             {
                 Slot = slot,
@@ -207,53 +207,53 @@ namespace JoyGame.Game
         }
 
         /// <summary>按单位方向生成一支箭；速度按秒存，Tick 内乘固定步长。</summary>
-        public void SpawnBullet(Player owner, long dirX, long dirY)
+        public void SpawnBullet(Player owner, Fp dirX, Fp dirY)
         {
-            long halfW = Joy.JMath.Fp.FromFloat(GameConfig.BulletHitWid * 0.5f);
-            long halfH = Joy.JMath.Fp.FromFloat(GameConfig.BulletHitLen * 0.5f);
-            long offset = Joy.JMath.Fp.FromFloat(GameConfig.BulletSpawnOffset);
+            Fp halfW = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitWid * 0.5f);
+            Fp halfH = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitLen * 0.5f);
+            Fp offset = Joy.JMath.Fixed.FromFloat(GameConfig.BulletSpawnOffset);
 
-            long cx = Joy.JMath.Fp.Add(owner.CenterX, Joy.JMath.Fp.Mul(dirX, offset));
-            long cy = Joy.JMath.Fp.Add(owner.CenterY, Joy.JMath.Fp.Mul(dirY, offset));
-            long speed = Joy.JMath.Fp.FromFloat(GameConfig.BulletSpeed);
+            Fp cx = Joy.JMath.Fixed.Add(owner.CenterX, Joy.JMath.Fixed.Mul(dirX, offset));
+            Fp cy = Joy.JMath.Fixed.Add(owner.CenterY, Joy.JMath.Fixed.Mul(dirY, offset));
+            Fp speed = Joy.JMath.Fixed.FromFloat(GameConfig.BulletSpeed);
 
             Bullets.Add(new Bullet(NextEntityId++, owner.Id,
-                Joy.JMath.Fp.Sub(cx, halfW), Joy.JMath.Fp.Sub(cy, halfH),
-                Joy.JMath.Fp.Mul(dirX, speed), Joy.JMath.Fp.Mul(dirY, speed)));
+                Joy.JMath.Fixed.Sub(cx, halfW), Joy.JMath.Fixed.Sub(cy, halfH),
+                Joy.JMath.Fixed.Mul(dirX, speed), Joy.JMath.Fixed.Mul(dirY, speed)));
         }
 
         /// <summary>玩家近战：朝指定方向取一个攻击盒，命中第一个敌人。</summary>
         public void PlayerMeleeAttack(Player player, int attackDir)
         {
-            long range = Joy.JMath.Fp.FromFloat(GameConfig.PlayerMeleeRange);
-            long left = player.X;
-            long top = player.Y;
-            long width = player.Width;
-            long height = player.Height;
+            Fp range = Joy.JMath.Fixed.FromFloat(GameConfig.PlayerMeleeRange);
+            Fp left = player.X;
+            Fp top = player.Y;
+            Fp width = player.Width;
+            Fp height = player.Height;
 
-            long unitX = 0;
-            long unitY = 0;
+            Fp unitX = 0;
+            Fp unitY = 0;
             switch (attackDir)
             {
                 case 0: // 下
-                    top = Joy.JMath.Fp.Add(player.Y, player.Height);
+                    top = Joy.JMath.Fixed.Add(player.Y, player.Height);
                     height = range;
-                    unitY = Joy.JMath.Fp.One();
+                    unitY = Joy.JMath.Fixed.One();
                     break;
                 case 1: // 左
-                    left = Joy.JMath.Fp.Sub(player.X, range);
+                    left = Joy.JMath.Fixed.Sub(player.X, range);
                     width = range;
-                    unitX = Joy.JMath.Fp.Sub(0, Joy.JMath.Fp.One());
+                    unitX = Joy.JMath.Fixed.Sub(0, Joy.JMath.Fixed.One());
                     break;
                 case 2: // 右
-                    left = Joy.JMath.Fp.Add(player.X, player.Width);
+                    left = Joy.JMath.Fixed.Add(player.X, player.Width);
                     width = range;
-                    unitX = Joy.JMath.Fp.One();
+                    unitX = Joy.JMath.Fixed.One();
                     break;
                 default: // 上
-                    top = Joy.JMath.Fp.Sub(player.Y, range);
+                    top = Joy.JMath.Fixed.Sub(player.Y, range);
                     height = range;
-                    unitY = Joy.JMath.Fp.Sub(0, Joy.JMath.Fp.One());
+                    unitY = Joy.JMath.Fixed.Sub(0, Joy.JMath.Fixed.One());
                     break;
             }
 
@@ -262,15 +262,15 @@ namespace JoyGame.Game
                 Enemy enemy = Enemies[i];
                 if (enemy.Dead) continue;
 
-                bool hit = left < Joy.JMath.Fp.Add(enemy.X, enemy.Width) &&
-                           Joy.JMath.Fp.Add(left, width) > enemy.X &&
-                           top < Joy.JMath.Fp.Add(enemy.Y, enemy.Height) &&
-                           Joy.JMath.Fp.Add(top, height) > enemy.Y;
+                bool hit = left < Joy.JMath.Fixed.Add(enemy.X, enemy.Width) &&
+                           Joy.JMath.Fixed.Add(left, width) > enemy.X &&
+                           top < Joy.JMath.Fixed.Add(enemy.Y, enemy.Height) &&
+                           Joy.JMath.Fixed.Add(top, height) > enemy.Y;
                 if (!hit) continue;
 
                 enemy.TakeDamage(GameConfig.PlayerMeleeDamage);
                 enemy.ApplyKnockback(unitX, unitY,
-                    Joy.JMath.Fp.FromFloat(GameConfig.KnockbackSpeed), GameConfig.KnockbackTicks);
+                    Joy.JMath.Fixed.FromFloat(GameConfig.KnockbackSpeed), GameConfig.KnockbackTicks);
                 break;
             }
         }
@@ -323,7 +323,7 @@ namespace JoyGame.Game
                 if (!Enemies[i].Dead) _aliveEnemies.Add(Enemies[i]);
             }
 
-            long two = Joy.JMath.Fp.FromInt(2);
+            Fp two = Joy.JMath.Fixed.FromInt(2);
             for (int i = 0; i < _aliveEnemies.Count; i++)
             {
                 for (int j = i + 1; j < _aliveEnemies.Count; j++)
@@ -331,44 +331,44 @@ namespace JoyGame.Game
                     Enemy a = _aliveEnemies[i];
                     Enemy b = _aliveEnemies[j];
 
-                    long ox = Joy.JMath.Fp.Sub(
-                        Joy.JMath.Fp.Min(Joy.JMath.Fp.Add(a.X, a.Width), Joy.JMath.Fp.Add(b.X, b.Width)),
-                        Joy.JMath.Fp.Max(a.X, b.X));
-                    long oy = Joy.JMath.Fp.Sub(
-                        Joy.JMath.Fp.Min(Joy.JMath.Fp.Add(a.Y, a.Height), Joy.JMath.Fp.Add(b.Y, b.Height)),
-                        Joy.JMath.Fp.Max(a.Y, b.Y));
+                    Fp ox = Joy.JMath.Fixed.Sub(
+                        Joy.JMath.Fixed.Min(Joy.JMath.Fixed.Add(a.X, a.Width), Joy.JMath.Fixed.Add(b.X, b.Width)),
+                        Joy.JMath.Fixed.Max(a.X, b.X));
+                    Fp oy = Joy.JMath.Fixed.Sub(
+                        Joy.JMath.Fixed.Min(Joy.JMath.Fixed.Add(a.Y, a.Height), Joy.JMath.Fixed.Add(b.Y, b.Height)),
+                        Joy.JMath.Fixed.Max(a.Y, b.Y));
                     if (ox <= 0 || oy <= 0) continue;
 
                     if (ox < oy)
                     {
-                        long half = Joy.JMath.Fp.Div(ox, two);
-                        long acx = Joy.JMath.Fp.Add(a.X, Joy.JMath.Fp.Div(a.Width, two));
-                        long bcx = Joy.JMath.Fp.Add(b.X, Joy.JMath.Fp.Div(b.Width, two));
+                        Fp half = Joy.JMath.Fixed.Div(ox, two);
+                        Fp acx = Joy.JMath.Fixed.Add(a.X, Joy.JMath.Fixed.Div(a.Width, two));
+                        Fp bcx = Joy.JMath.Fixed.Add(b.X, Joy.JMath.Fixed.Div(b.Width, two));
                         if (bcx >= acx)
                         {
-                            a.X = Joy.JMath.Fp.Sub(a.X, half);
-                            b.X = Joy.JMath.Fp.Add(b.X, half);
+                            a.X = Joy.JMath.Fixed.Sub(a.X, half);
+                            b.X = Joy.JMath.Fixed.Add(b.X, half);
                         }
                         else
                         {
-                            a.X = Joy.JMath.Fp.Add(a.X, half);
-                            b.X = Joy.JMath.Fp.Sub(b.X, half);
+                            a.X = Joy.JMath.Fixed.Add(a.X, half);
+                            b.X = Joy.JMath.Fixed.Sub(b.X, half);
                         }
                     }
                     else
                     {
-                        long half = Joy.JMath.Fp.Div(oy, two);
-                        long acy = Joy.JMath.Fp.Add(a.Y, Joy.JMath.Fp.Div(a.Height, two));
-                        long bcy = Joy.JMath.Fp.Add(b.Y, Joy.JMath.Fp.Div(b.Height, two));
+                        Fp half = Joy.JMath.Fixed.Div(oy, two);
+                        Fp acy = Joy.JMath.Fixed.Add(a.Y, Joy.JMath.Fixed.Div(a.Height, two));
+                        Fp bcy = Joy.JMath.Fixed.Add(b.Y, Joy.JMath.Fixed.Div(b.Height, two));
                         if (bcy >= acy)
                         {
-                            a.Y = Joy.JMath.Fp.Sub(a.Y, half);
-                            b.Y = Joy.JMath.Fp.Add(b.Y, half);
+                            a.Y = Joy.JMath.Fixed.Sub(a.Y, half);
+                            b.Y = Joy.JMath.Fixed.Add(b.Y, half);
                         }
                         else
                         {
-                            a.Y = Joy.JMath.Fp.Add(a.Y, half);
-                            b.Y = Joy.JMath.Fp.Sub(b.Y, half);
+                            a.Y = Joy.JMath.Fixed.Add(a.Y, half);
+                            b.Y = Joy.JMath.Fixed.Sub(b.Y, half);
                         }
                     }
                 }

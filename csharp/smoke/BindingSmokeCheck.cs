@@ -112,9 +112,9 @@ namespace JoyGame.Smoke
                              (gamepadConnected || (gamepadAxis == 0f && !gamepadButton));
             _gamepadDetail = "count=" + gamepadCount + " connected=" + gamepadConnected;
 
-            // 定点向下取整现在走 C 层 Fp.FloorToInt；必须同时覆盖正数与负数。
-            int floorNeg = Joy.JMath.Fp.FloorToInt(Joy.JMath.Fp.FromFloat(-1.25f));
-            int floorPos = Joy.JMath.Fp.FloorToInt(Joy.JMath.Fp.FromFloat(2.75f));
+            // 定点向下取整现在走 C 层 Fixed.FloorToInt；必须同时覆盖正数与负数。
+            int floorNeg = Joy.JMath.Fixed.FloorToInt(Joy.JMath.Fixed.FromFloat(-1.25f));
+            int floorPos = Joy.JMath.Fixed.FloorToInt(Joy.JMath.Fixed.FromFloat(2.75f));
             bool floorOk = floorNeg == -2 && floorPos == 2;
             _floorDetail = floorNeg + "," + floorPos;
 
@@ -192,7 +192,7 @@ namespace JoyGame.Smoke
             PlayScene.SecondPlayerSpawn(map, out long x, out long y);
             PlayScene.SecondPlayerSpawn(map, out long x2, out long y2);
             map.PlayerSpawn(out long cx, out long cy);
-            long half = Joy.JMath.Fp.FromFloat(0.4f);
+            long half = Joy.JMath.Fixed.FromFloat(0.4f);
             bool apart = x != cx - half || y != cy - half;
             bool deterministic = x == x2 && y == y2;
             bool free = true;

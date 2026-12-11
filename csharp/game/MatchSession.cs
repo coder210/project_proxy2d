@@ -155,7 +155,7 @@ namespace JoyGame.Game
         }
 
         /// <summary>房主本地玩家加入；与客户端 CMD_PLAYER_JOIN 走同一条 joins 管道。</summary>
-        public void InjectLocalJoin(long x, long y, int charId)
+        public void InjectLocalJoin(Fp x, Fp y, int charId)
         {
             _pendingJoins.Add(new Protocol.PlayerJoin
             {
@@ -579,7 +579,7 @@ namespace JoyGame.Game
             _world.Kills = info.Kills;
             _world.FrameId = info.FrameId;
 
-            _world.Map.PlayerSpawn(out long spawnX, out long spawnY);
+            _world.Map.PlayerSpawn(out Fp spawnX, out Fp spawnY);
             LevelMap.SpawnDef[] enemyDefs = _world.Map.EnemyDefs();
 
             for (int i = 0; i < entities.Count; i++)
@@ -638,7 +638,7 @@ namespace JoyGame.Game
                 }
                 else if (ev.Type == NetEventType.Message && ev.Data != null)
                 {
-                    if (!Protocol.UnpackC2S(ev.Data, out int cmd, out long joinX, out long joinY,
+                    if (!Protocol.UnpackC2S(ev.Data, out int cmd, out Fp joinX, out Fp joinY,
                                             out int inputDir, out int inputAttack,
                                             out int charId, out int inputYaw))
                         continue;
