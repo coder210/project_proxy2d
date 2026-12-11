@@ -7,10 +7,10 @@ namespace JoyGame.Net
     public readonly struct ChecksumEntry
     {
         public readonly int Id;
-        public readonly long X;
-        public readonly long Y;
+        public readonly Fp X;
+        public readonly Fp Y;
 
-        public ChecksumEntry(int id, long x, long y)
+        public ChecksumEntry(int id, Fp x, Fp y)
         {
             Id = id;
             X = x;

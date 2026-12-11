@@ -45,8 +45,8 @@ namespace JoyGame.Net
         public sealed class PlayerJoin
         {
             public int Conv;
-            public long PositionX;
-            public long PositionY;
+            public Fp PositionX;
+            public Fp PositionY;
             public int CharId;
         }
 
@@ -68,18 +68,18 @@ namespace JoyGame.Net
         {
             public int Id;
             public int Type;
-            public long PositionX;
-            public long PositionY;
-            public long Width;
-            public long Height;
-            public long Hp;
+            public Fp PositionX;
+            public Fp PositionY;
+            public Fp Width;
+            public Fp Height;
+            public long Hp;               // 整数血量，非定点
             public int PlayerConv;
             public int PlayerCharId;
-            public long AiType;
+            public long AiType;           // 枚举值，非定点
             public int AiTimer;
             public int AiState;
-            public long AiTargetX;
-            public long AiTargetY;
+            public Fp AiTargetX;
+            public Fp AiTargetY;
             public int AiShootCooldown;
             // 寻路内部状态：只在 loading 快照里下发，保证客户端从同一帧继续模拟。
             public int AiAttackTimer;
@@ -172,7 +172,7 @@ namespace JoyGame.Net
         }
 
         /// <summary>C2S 打包: [cmd, payload]。</summary>
-        public static byte[] PackC2S(int cmd, long joinX, long joinY, int inputDir, int inputAttack,
+        public static byte[] PackC2S(int cmd, Fp joinX, Fp joinY, int inputDir, int inputAttack,
                                      int charId = 0, int inputYaw = AimYawInvalid)
         {
             using var pk = new MsgPackWriter();
@@ -473,7 +473,7 @@ namespace JoyGame.Net
 
         /// <summary>解包 C2S 消息: [cmd, payload]，返回是否成功。</summary>
         public static bool UnpackC2S(byte[] data,
-                                     out int cmd, out long joinX, out long joinY,
+                                     out int cmd, out Fp joinX, out Fp joinY,
                                      out int inputDir, out int inputAttack,
                                      out int charId, out int inputYaw)
         {
