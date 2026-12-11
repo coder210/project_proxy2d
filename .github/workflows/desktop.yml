@@ -6,7 +6,8 @@
 # 模板仓按平台拆文件；这里用 matrix 收敛成 1 个文件、3 个 job。
 #
 # 与 joy 原版的差异（本项目特有，非偷懒）：
-#   - 去掉 3 个 gate 脚本（gen_bindings.js / audit_domain_*）——本项目不涉及绑定生成/领域审计；
+#   - 保留 gen_bindings.js --check 作为生成物漂移闸门（IDL/生成器与入库生成物必须一致）；
+#     去掉 audit_domain_* 审计脚本——本项目不做领域审计；
 #   - target 从 example_cpp/lua/js/csharp 四目标收敛为 project_proxy2d 单目标；
 #   - 保留 macOS 的 Ad-Hoc Codesign + DMG（本项目要发 .app 包）。
 on:
@@ -53,6 +54,13 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+
+      # 生成物（thunks/vtable/C#/jmath wrappers）是入库文件：改了 IDL 或生成器
+      # 必须重新 --emit，否则这里会报 diff 并失败。
+      - name: Verify generated bindings
+        shell: bash
+        working-directory: third_party/joy
+        run: node api/tools/gen_bindings.js --check
 
       # 引擎自带 SDL 在 Linux 从源码编译，依赖清单来自 joy 的模板。
       - name: Install Linux dependencies
