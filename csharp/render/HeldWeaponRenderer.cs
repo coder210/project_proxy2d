@@ -65,10 +65,16 @@ namespace JoyGame.Render
             Image img = GetImage(atlas);
             if (img == null) return;
 
-            float scale = roleScale * wd.HoldScale;
+            // 与选人立绘一致：近战武器统一放大到约 0.9 的有效占格，
+            // 否则长剑/匕首在战斗格（16px）里只有几像素，相对角色显得过小。
+            float scaleMul = wd.Kind == 0 ? 1f : Math.Clamp(0.90f / wd.HoldScale, 1f, 2f);
+            float scale = roleScale * wd.HoldScale * scaleMul;
 
             bool hasAim = player.AimYaw >= 0 && player.AimYaw <= Protocol.AimYawMax;
-            float aim = hasAim ? Protocol.AimYawDegrees(player.AimYaw) : 270f;
+            // 无瞄准数据时：弓保持竖举（270°）；近战按朝向横持，
+            // 避免原先竖举在肩后时小尺寸剑尖压在头顶、看起来像插在角色身上。
+            float aim = hasAim ? Protocol.AimYawDegrees(player.AimYaw)
+                               : (wd.Kind == 0 ? 270f : (flipH ? 180f : 0f));
             float reach = 1f;
             bool useArrow = player.ArrowGoneTicks == 0;
             bool attacking = player.AttackTimer > 0;
@@ -115,15 +121,9 @@ namespace JoyGame.Render
 
             float px;
             float py;
-            if (!attacking && wd.Kind == 1 && !hasAim)
+            if (!attacking)
             {
-                // 无瞄准数据（键盘从未按过方向）：近战竖举在肩后。
-                px = cx + (flipH ? -ry : ry) * 1.8f;
-                py = cy - rr * 0.9f * HoldDistScale;
-            }
-            else if (!attacking)
-            {
-                // 待机：沿瞄准方向正前方持握（弓始终可见）。
+                // 待机：沿朝向/瞄准方向正前方持握（弓始终可见）。
                 px = cx + cos * rr * 1.15f * HoldDistScale;
                 py = cy + sin * rr * 1.15f * HoldDistScale;
             }
