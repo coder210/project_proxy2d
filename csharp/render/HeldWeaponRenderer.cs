@@ -33,10 +33,20 @@ namespace JoyGame.Render
         public HeldWeaponRenderer(GameApp app, CharacterDef def)
         {
             _app = app;
+            _handPath = HandPathOf(def);
+        }
 
-            string dir = def.SpriteDir ?? "";
+        /// <summary>选人界面等无 Player 场景使用：只借用图像缓存，握点路径由 DrawPreview 传入。</summary>
+        public HeldWeaponRenderer(GameApp app)
+        {
+            _app = app;
+        }
+
+        private static string HandPathOf(CharacterDef def)
+        {
+            string dir = def?.SpriteDir ?? "";
             if (dir.Length > 0 && dir[dir.Length - 1] != '/') dir += "/";
-            _handPath = dir + "hand.png";
+            return dir + "hand.png";
         }
 
         /// <summary>
@@ -97,25 +107,6 @@ namespace JoyGame.Render
                 }
             }
 
-            // 取武器格子：近战用 weapons.png；远程(弓)优先用 tilesheet 的有箭/无箭两帧。
-            float srcX = wd.Col * WeaponCatalog.CellPx;
-            float srcY = wd.Row * WeaponCatalog.CellPx;
-            float srcW = WeaponCatalog.CellPx;
-            float srcH = WeaponCatalog.CellPx;
-            Image wimg = img;
-            if (wd.Kind == 0)
-            {
-                Image tsimg = GetImage("tilesheet.png");
-                if (tsimg != null)
-                {
-                    wimg = tsimg;
-                    srcX = useArrow ? BowWithArrowX : BowNoArrowX;
-                    srcY = BowCellY;
-                    srcW = BowCellPx;
-                    srcH = BowCellPx;
-                }
-            }
-
             float rad = aim * Pi / 180f;
             float cos = (float)Math.Cos(rad);
             float sin = (float)Math.Sin(rad);
@@ -145,13 +136,69 @@ namespace JoyGame.Render
             }
 
             float angle = (aim - wd.HoldAngle) * Pi / 180f;
+
+            DrawAt(wd, _handPath, img, px, py, angle, scale, roleScale, useArrow);
+        }
+
+        /// <summary>
+        /// 选人界面：不依赖 Player 的固定待机姿态。aimDeg 为朝向角（0=右、180=左），
+        /// reachScale 在列表小图里收拢握距，scaleMul 用来放大偏小的近战武器。
+        /// </summary>
+        public void DrawPreview(CharacterDef def, WeaponDef wd, float cx, float cy,
+                                float roleScale, float pixelsPerMeter, float aimDeg,
+                                float reachScale, float scaleMul, bool drawHand)
+        {
+            if (wd == null) return;
+            string atlas = WeaponCatalog.AtlasPath;
+            if (string.IsNullOrEmpty(atlas)) return;
+            Image img = GetImage(atlas);
+            if (img == null) return;
+
+            float scale = roleScale * wd.HoldScale * scaleMul;
+            float rad = aimDeg * Pi / 180f;
+            float rr = wd.HoldDx * pixelsPerMeter * reachScale;
+            // 与战斗中的待机持握同一公式：沿朝向前方推离角色。
+            float px = cx + (float)Math.Cos(rad) * rr * 1.15f * HoldDistScale;
+            float py = cy + (float)Math.Sin(rad) * rr * 1.15f * HoldDistScale;
+            float angle = (aimDeg - wd.HoldAngle) * Pi / 180f;
+
+            DrawAt(wd, drawHand ? HandPathOf(def) : null, img,
+                   px, py, angle, scale, roleScale, true);
+        }
+
+        /// <summary>画武器格与握持的手；handPath 为 null 时只画武器。</summary>
+        private void DrawAt(WeaponDef wd, string handPath, Image atlas,
+                            float px, float py, float angle, float scale,
+                            float roleScale, bool useArrow)
+        {
+            // 取武器格子：近战用 weapons.png；远程(弓)优先用 tilesheet 的有箭/无箭两帧。
+            float srcX = wd.Col * WeaponCatalog.CellPx;
+            float srcY = wd.Row * WeaponCatalog.CellPx;
+            float srcW = WeaponCatalog.CellPx;
+            float srcH = WeaponCatalog.CellPx;
+            Image wimg = atlas;
+            if (wd.Kind == 0)
+            {
+                Image tsimg = GetImage("tilesheet.png");
+                if (tsimg != null)
+                {
+                    wimg = tsimg;
+                    srcX = useArrow ? BowWithArrowX : BowNoArrowX;
+                    srcY = BowCellY;
+                    srcW = BowCellPx;
+                    srcH = BowCellPx;
+                }
+            }
+
             float originX = wd.GripX >= 0f ? wd.GripX : srcW * 0.5f;
             float originY = wd.GripY >= 0f ? wd.GripY : srcH * 0.5f;
             Joy.R2d.R2dRenderer.ImageDrawExScalar(wimg, srcX, srcY, srcW, srcH,
                 px, py, angle, scale, scale, originX, originY);
 
+            if (handPath == null) return;
+
             // 手：角色目录下的 hand.png 画在握点上，盖住武器。
-            Image hand = GetImage(_handPath);
+            Image hand = GetImage(handPath);
             if (hand == null) return;
             float hw = Joy.R2d.R2dRenderer.GetImageSizeW(hand);
             float hh = Joy.R2d.R2dRenderer.GetImageSizeH(hand);
@@ -212,6 +259,18 @@ namespace JoyGame.Render
             catch (InvalidOperationException) { img = null; }
             _images[path] = img;
             return img;
+        }
+
+        /// <summary>释放本渲染器创建的 Image 句柄（谁创建谁销毁）。</summary>
+        public void Destroy()
+        {
+            foreach (Image img in _images.Values)
+            {
+                if (img == null) continue;
+                GC.SuppressFinalize(img);
+                Joy.R2d.Image.Destroy(img);
+            }
+            _images.Clear();
         }
     }
 }

@@ -54,6 +54,7 @@ namespace JoyGame.Scenes
         private readonly float[] _cardX = new float[MaxCharacters];
         private readonly float[] _cardY = new float[MaxCharacters];
         private readonly Dictionary<string, Image> _images = new Dictionary<string, Image>();
+        private HeldWeaponRenderer _weaponRenderer;
 
         private Button _confirm;
         private Button _back;
@@ -81,6 +82,7 @@ namespace JoyGame.Scenes
         {
             Joy.Host.log("[character select scene] start...");
             Font font24 = App.Content.FontBig;
+            _weaponRenderer = new HeldWeaponRenderer(App);
             int n = Math.Min(CharacterCatalog.All.Count, MaxCharacters);
             float s = Scale;
             float lw = App.Width;
@@ -434,6 +436,8 @@ namespace JoyGame.Scenes
             int cb = (int)(cd.Color & 0xFF);
             Painter.Fill(App, vx, vy, 4f * s, vh, cr, cg, cb);
             DrawAvatar(cd, vx + vw * 0.5f, vy + vh * 0.5f, 88f);
+            // 大立绘按战斗待机姿势把武器握在身前（角色朝左）。
+            DrawWeapon(cd, vx + vw * 0.5f, vy + vh * 0.5f, 88f);
 
             float tx = (PanelX + 8f) * s + App.UiOffsetX;
             DrawText(App.Content.FontBig, cd.Name, tx, 190f * s,
@@ -466,13 +470,7 @@ namespace JoyGame.Scenes
         {
             string path = cd.AnimPath("idle");
             if (string.IsNullOrEmpty(path)) return;
-            Image img;
-            if (!_images.TryGetValue(path, out img))
-            {
-                try { img = Joy.R2d.Image.Create(App.R2d, path); }
-                catch (InvalidOperationException) { img = null; }
-                _images[path] = img;
-            }
+            Image img = GetImage(path);
             if (img == null) return;
             float ih = Joy.R2d.R2dRenderer.GetImageSizeH(img);
             if (ih <= 0f) return;
@@ -480,6 +478,46 @@ namespace JoyGame.Scenes
             float scale = designH * baseScale / ih;
             Joy.R2d.R2dRenderer.ImageDrawExScalar(img, 0f, 0f, ih, ih,
                 cx, cy, 0f, scale, scale, ih * 0.5f, ih * 0.5f);
+        }
+
+        /// <summary>
+        /// 在角色立绘上叠画其固定武器：缩放/握距与角色帧同基准（帧高 = 1 米），
+        /// 姿态取战斗待机；角色素材朝左，所以朝向角取 180°。
+        /// </summary>
+        private void DrawWeapon(CharacterDef cd, float cx, float cy, float designH)
+        {
+            if (_weaponRenderer == null) return;
+            WeaponDef wd = string.IsNullOrEmpty(cd.Weapon) ? null : WeaponCatalog.FindByName(cd.Weapon);
+            if (wd == null) return;
+
+            string path = cd.AnimPath("idle");
+            if (string.IsNullOrEmpty(path)) return;
+            Image avatar = GetImage(path);
+            if (avatar == null) return;
+            float ih = Joy.R2d.R2dRenderer.GetImageSizeH(avatar);
+            if (ih <= 0f) return;
+
+            float scale = designH * Scale / ih;   // 与 DrawAvatar 同一换算
+            float pixelsPerMeter = scale * ih;    // 帧高视为 1 米
+            // 近战武器的握点本身推得较远，立绘里收回来贴住身体；弓保持原握距。
+            float kindReach = wd.Kind == 0 ? 1f : 0.62f;
+            // 近战武器统一放大到约 0.9 的有效占格，避免长剑/匕首相对角色显得过小。
+            float scaleMul = wd.Kind == 0 ? 1f : Math.Clamp(0.90f / wd.HoldScale, 1f, 2f);
+            _weaponRenderer.DrawPreview(cd, wd, cx, cy, scale, pixelsPerMeter, 180f,
+                                        kindReach, scaleMul, true);
+        }
+
+        private Image GetImage(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            Image img;
+            if (!_images.TryGetValue(path, out img))
+            {
+                try { img = Joy.R2d.Image.Create(App.R2d, path); }
+                catch (InvalidOperationException) { img = null; }
+                _images[path] = img;
+            }
+            return img;
         }
 
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
@@ -492,6 +530,11 @@ namespace JoyGame.Scenes
         public override void Destroy()
         {
             App.Input.HideSoftKeyboard();
+            if (_weaponRenderer != null)
+            {
+                _weaponRenderer.Destroy();
+                _weaponRenderer = null;
+            }
             Free(_cardView, Joy.R2d.Scrollview.Destroy);
             Free(_nickname, Joy.R2d.Inputbox.Destroy);
             Free(_confirm, Joy.R2d.Button.Destroy);
