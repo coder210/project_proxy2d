@@ -368,8 +368,6 @@ namespace JoyGame.Scenes
             DrawText(App.Content.FontBig, "选择关卡", 16f * s, 6f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
 
             string charText = "当前角色：" + CharacterCatalog.Get(App.SelectedCharId).Name;
-            if (App.LocalPlayers >= 2)
-                charText += "  P2：" + CharacterCatalog.Get(PlayScene.SecondPlayerCharacterId(App)).Name;
             int charW = Joy.R2d.R2dRenderer.TextMeasureW(App.R2d, App.Content.FontSmall, charText);
             DrawText(App.Content.FontSmall, charText,
                 App.Width - charW - 16f * s, 11f * s,

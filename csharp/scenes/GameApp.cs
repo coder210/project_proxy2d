@@ -42,10 +42,6 @@ namespace JoyGame.Scenes
 
         /// <summary>模板 Context::selected_char_id / selected_nickname。</summary>
         public int SelectedCharId { get; set; }
-        /// <summary>本地双人的 P2 角色；进 PlayScene 时若未显式选择则自动取相邻角色。</summary>
-        public int SecondCharacterId { get; set; } = -1;
-        /// <summary>本地玩家数：1 保持原流程，2 只在 Single 模式由菜单开启。</summary>
-        public int LocalPlayers { get; set; } = 1;
         public int SelectedLevel { get; set; } = 1;
         public string SelectedNickname { get; set; } = "玩家";
         /// <summary>模板 Context::mode（Loading 在 0.5s 时设置）。</summary>
@@ -144,12 +140,6 @@ namespace JoyGame.Scenes
         public void Start()
         {
             Content.Load(R2d);
-            // 冒烟/调试夹具：配合 PROXY2D_START_PLAY=1 直达「本地双人」流程。
-            if (Environment.GetEnvironmentVariable("PROXY2D_LOCAL_COOP") == "1")
-            {
-                Mode = GameModeKind.Single;
-                LocalPlayers = 2;
-            }
             // 模板 main.cpp：专用服不进菜单；冒烟夹具也可直达 PlayScene。
             // 直接把当前 Mode 带进去，配合 --mode host/client 做双进程联调。
             if (Mode == GameModeKind.Server ||
@@ -172,11 +162,9 @@ namespace JoyGame.Scenes
                     switch (code)
                     {
                         case Components.MenuComponent.MenuStart:
-                            LocalPlayers = 1;
                             Scenes.RequestTransition(new CharacterSelectScene(this, GameModeKind.Single));
                             break;
                         case Components.MenuComponent.MenuOnline:
-                            LocalPlayers = 1;
                             Scenes.RequestTransition(new OnlineScene(this));
                             break;
                         case Components.MenuComponent.MenuSettings:

@@ -77,7 +77,7 @@ namespace JoyGame.Scenes
         /// <summary>每次进关卡重置纯渲染状态；不动逻辑世界。</summary>
         public void Reset()
         {
-            _visuals.Clear();
+            DisposeVisuals();
             _tileRender = null;
             _tileRenderFailed = false;
             _arrowImage = null;
@@ -136,8 +136,7 @@ namespace JoyGame.Scenes
         }
 
         /// <summary>相机跟随"插值后"的玩家；客户端在 loading/join 完成前先把地图摆到中间。</summary>
-        public void UpdateCamera(LevelMap map, MatchState battle, Player localPlayer, float renderAlpha,
-                                 Player partner = null)
+        public void UpdateCamera(LevelMap map, MatchState battle, Player localPlayer, float renderAlpha)
         {
             if (map == null) return;
             float cell = GameConfig.PixelsPerCell * Scale;
@@ -155,14 +154,8 @@ namespace JoyGame.Scenes
             }
 
             // 相机跟随"插值后"的玩家位置，避免整张地图以 20Hz 一起跳。
-            // 本地双人没有分屏，取两人中点，尽量把两个角色都留在画面里。
             float px = RenderCenterX(focus, renderAlpha) * cell;
             float py = RenderCenterY(focus, renderAlpha) * cell;
-            if (partner != null)
-            {
-                px = (px + RenderCenterX(partner, renderAlpha) * cell) * 0.5f;
-                py = (py + RenderCenterY(partner, renderAlpha) * cell) * 0.5f;
-            }
 
             _camX = mapW > _app.Width ? Clamp(px - _app.Width * 0.5f, 0f, mapW - _app.Width)
                                      : (mapW - _app.Width) * 0.5f;
@@ -177,9 +170,19 @@ namespace JoyGame.Scenes
             DrawHud(battle, localPlayer, logicTicks, logicFps);
         }
 
-        /// <summary>释放纯渲染缓存（不动原生 tilemap/贴图句柄，生命周期与原实现一致）。</summary>
+        /// <summary>释放纯渲染缓存（动画/武器贴图句柄随 visual 一起释放）。</summary>
         public void Destroy()
         {
+            DisposeVisuals();
+        }
+
+        /// <summary>释放每个玩家 visual 持有的武器贴图句柄，避免重开对局累积 Image 句柄。</summary>
+        private void DisposeVisuals()
+        {
+            foreach (KeyValuePair<int, PlayerVisual> kv in _visuals)
+            {
+                kv.Value.Weapon?.Destroy();
+            }
             _visuals.Clear();
         }
 
@@ -233,7 +236,14 @@ namespace JoyGame.Scenes
             {
                 if (battle.FindPlayer(kv.Key) == null) _staleIds.Add(kv.Key);
             }
-            for (int i = 0; i < _staleIds.Count; i++) _visuals.Remove(_staleIds[i]);
+            for (int i = 0; i < _staleIds.Count; i++)
+            {
+                if (_visuals.TryGetValue(_staleIds[i], out PlayerVisual stale))
+                {
+                    stale.Weapon?.Destroy();
+                    _visuals.Remove(_staleIds[i]);
+                }
+            }
         }
 
         private void DrawMap(LevelMap map, MatchState battle, float renderAlpha)
