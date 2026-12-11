@@ -175,10 +175,6 @@ namespace JoyGame.Scenes
                             LocalPlayers = 1;
                             Scenes.RequestTransition(new CharacterSelectScene(this, GameModeKind.Single));
                             break;
-                        case Components.MenuComponent.MenuLocalCoop:
-                            LocalPlayers = 2;
-                            Scenes.RequestTransition(new CharacterSelectScene(this, GameModeKind.Single));
-                            break;
                         case Components.MenuComponent.MenuOnline:
                             LocalPlayers = 1;
                             Scenes.RequestTransition(new OnlineScene(this));

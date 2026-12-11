@@ -21,10 +21,9 @@ namespace JoyGame.Components
         public const int MenuOnline = 2;
         public const int MenuSettings = 3;
         public const int MenuExit = 4;
-        public const int MenuLocalCoop = 5;
 
-        private static readonly string[] Labels = { "单人游戏", "本地双人", "联机游戏", "设置", "退出" };
-        private static readonly int[] Codes = { MenuStart, MenuLocalCoop, MenuOnline, MenuSettings, MenuExit };
+        private static readonly string[] Labels = { "单人游戏", "联机游戏", "设置", "退出" };
+        private static readonly int[] Codes = { MenuStart, MenuOnline, MenuSettings, MenuExit };
 
         private readonly GameApp _app;
         private readonly Button[] _buttons = new Button[Labels.Length];
