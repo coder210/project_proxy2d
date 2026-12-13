@@ -78,7 +78,7 @@ namespace JoyGame.Game
         private readonly List<Protocol.PlayerLeave> _frameLeaves = new List<Protocol.PlayerLeave>();
         private readonly List<Protocol.PlayerInput> _frameInputs = new List<Protocol.PlayerInput>();
 
-        // 20Hz 热路径复用缓冲，避免每帧分配 List。
+        // 30Hz 热路径复用缓冲，避免每帧分配 List。
         private readonly List<Protocol.PlayerInput> _packInputs =
             new List<Protocol.PlayerInput>(MaxInputs);
         private readonly List<ChecksumEntry> _checksumEntries =
@@ -236,7 +236,7 @@ namespace JoyGame.Game
                 {
                     Conv = LocalSlot,
                     Dir = localMask & Protocol.InputDirMask,
-                    Attack = (localMask & Protocol.InputAttack) != 0 ? 1 : 0,
+                    Attack = ActionOf(localMask),
                     YawQ = localYaw,
                 };
             }
@@ -470,13 +470,23 @@ namespace JoyGame.Game
             if (_client == null) return;
 
             int dir = mask & Protocol.InputDirMask;
-            int attack = (mask & Protocol.InputAttack) != 0 ? 1 : 0;
+            int attack = ActionOf(mask);
             if (dir == _lastSentDir && attack == _lastSentAttack && yaw == _lastSentYaw) return;
 
             _lastSentDir = dir;
             _lastSentAttack = attack;
             _lastSentYaw = yaw;
             _client.Send(Protocol.PackC2S(Protocol.CmdPlayerInput, 0, 0, dir, attack, 0, yaw));
+        }
+
+        /// <summary>
+        /// 输入掩码 → C2S 的动作值：0=无 1=普攻 2=技能。
+        /// 复用协议里 inputAttack 这个 int 字段，包布局与模板保持逐字节一致。
+        /// </summary>
+        private static int ActionOf(int mask)
+        {
+            if ((mask & Protocol.InputAttack) != 0) return 1;
+            return (mask & Protocol.InputSkill) != 0 ? 2 : 0;
         }
 
         /// <summary>

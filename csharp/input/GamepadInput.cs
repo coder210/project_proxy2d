@@ -10,6 +10,7 @@ namespace JoyGame.Input
         public float LeftY;
         public float RightTrigger;
         public bool South;
+        public bool West;
         public bool DpadUp;
         public bool DpadDown;
         public bool DpadLeft;
@@ -30,6 +31,8 @@ namespace JoyGame.Input
         public const int AxisRightTrigger = 5;
 
         public const int ButtonSouth = 0;
+        /// <summary>X/方块键：副技能。</summary>
+        public const int ButtonWest = 2;
         public const int ButtonDpadUp = 11;
         public const int ButtonDpadDown = 12;
         public const int ButtonDpadLeft = 13;
@@ -48,6 +51,7 @@ namespace JoyGame.Input
                 LeftY = Joy.Core.Gamepad.GetAxis(index, AxisLeftY),
                 RightTrigger = Joy.Core.Gamepad.GetAxis(index, AxisRightTrigger),
                 South = Joy.Core.Gamepad.GetButton(index, ButtonSouth),
+                West = Joy.Core.Gamepad.GetButton(index, ButtonWest),
                 DpadUp = Joy.Core.Gamepad.GetButton(index, ButtonDpadUp),
                 DpadDown = Joy.Core.Gamepad.GetButton(index, ButtonDpadDown),
                 DpadLeft = Joy.Core.Gamepad.GetButton(index, ButtonDpadLeft),
@@ -109,6 +113,7 @@ namespace JoyGame.Input
             state.SetGamepadStick(dx, dy, len);
             state.SetGamepadAttack(gp.Connected &&
                 (gp.South || gp.RightTrigger >= TriggerAttackThreshold));
+            state.SetGamepadSkill(gp.Connected && gp.West);
         }
     }
 }

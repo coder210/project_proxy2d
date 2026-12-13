@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using JoyGame.Config;
 using JoyGame.Game;
-using JoyGame.Net;
 using JoyGame.Scenes;
 using Image = Joy.R2d.Image;
 
@@ -25,7 +24,6 @@ namespace JoyGame.Render
         private const float PlayerThickM = 0.24f;
         private const float EnemyLenM = 0.56f;
         private const float EnemyThickM = 0.16f;
-        private const float Pi = 3.14159265f;
 
         // 纹理胶囊按"1 格 = 16 像素"的基准生成，绘制时整体映射到血条实际尺寸。
         private const int PlayerTexW = 12;
@@ -56,29 +54,18 @@ namespace JoyGame.Render
         }
 
         /// <summary>
-        /// 玩家血条：长轴沿瞄准方向，挂在右手法线侧，始终与武器平行；
+        /// 玩家血条：与敌人一致，水平悬浮在精灵正上方，避免贴住武器/身体；
         /// 填充色取角色主色（characters.json 的 color），不随血量变色。
         /// </summary>
-        public void DrawPlayer(Player player, float sx, float sy, float cell, float bodyHalfPx)
+        public void DrawPlayer(Player player, float sx, float sy, float cell, float spriteHeightPx)
         {
             if (player == null || player.Dead) return;
             float ratio = player.MaxHp > 0 ? (float)player.Hp / player.MaxHp : 0f;
 
-            // 瞄准角优先；无输入时回退到"上"（与持武器渲染的回退一致）。
-            bool hasAim = player.AimYaw >= 0 && player.AimYaw <= Protocol.AimYawMax;
-            float aimDeg = hasAim ? Protocol.AimYawDegrees(player.AimYaw) : 270f;
-            float rad = aimDeg * Pi / 180f;
-            float dx = (float)Math.Cos(rad);
-            float dy = (float)Math.Sin(rad);
-            float nx = -dy;   // 右手法线侧
-            float ny = dx;
-
             float len = cell * PlayerLenM;
             float thick = cell * PlayerThickM;
             float pad = cell * 0.02f;
-            float off = bodyHalfPx + cell * 0.06f + thick * 0.5f + pad;
-            float cx = sx + nx * off;
-            float cy = sy + ny * off;
+            float cy = sy - spriteHeightPx * 0.5f - cell * 0.06f - (thick * 0.5f + pad);
 
             uint c = CharacterCatalog.Get(player.CharId).Color;
             byte r = (byte)((c >> 16) & 0xFF);
@@ -86,7 +73,7 @@ namespace JoyGame.Render
             byte b = (byte)(c & 0xFF);
 
             DrawBar(_track, GetFill(r, g, b, false), PlayerTexW, PlayerTexH,
-                    cx, cy, dx, dy, rad, ratio, len, thick);
+                    sx, cy, 1f, 0f, 0f, ratio, len, thick);
         }
 
         /// <summary>敌人血条：水平悬浮在精灵正上方，固定朱砂红。</summary>

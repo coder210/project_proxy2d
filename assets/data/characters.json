@@ -5,6 +5,23 @@
     "color": "0x37D98C",
     "weapon": "sword",
     "stats": { "hp": 1400, "speed": 2.4 },
+    "primary": {
+      "type": "melee",
+      "damage": 34,
+      "range": 1.4,
+      "cooldown": 36,
+      "knockback": 8.0,
+      "knockback_ticks": 15
+    },
+    "secondary": {
+      "type": "bash",
+      "damage": 16,
+      "range": 1.0,
+      "cooldown": 60,
+      "knockback": 10.0,
+      "knockback_ticks": 18,
+      "dash": 1.0
+    },
     "anims": { "idle": "idle" }
   },
   "rogue": {
@@ -12,7 +29,23 @@
     "sprite_dir": "sprites/characters/purple/",
     "color": "0x9179FF",
     "weapon": "dagger",
-    "stats": { "hp": 1100, "speed": 3.0 },
+    "stats": { "hp": 800, "speed": 3.2 },
+    "primary": {
+      "type": "melee",
+      "damage": 13,
+      "range": 1.0,
+      "cooldown": 12,
+      "knockback": 4.0,
+      "knockback_ticks": 8
+    },
+    "secondary": {
+      "type": "execute",
+      "damage": 0,
+      "range": 0.9,
+      "cooldown": 45,
+      "knockback": 0.0,
+      "knockback_ticks": 0
+    },
     "anims": { "idle": "idle" }
   },
   "ranger": {
@@ -21,6 +54,25 @@
     "color": "0xFC5C65",
     "weapon": "bow",
     "stats": { "hp": 1000, "speed": 2.8 },
+    "primary": {
+      "type": "ranged",
+      "damage": 16,
+      "cooldown": 15,
+      "knockback": 5.0,
+      "knockback_ticks": 9,
+      "bullet_speed": 7.0,
+      "bullet": "arrow"
+    },
+    "secondary": {
+      "type": "ranged",
+      "damage": 20,
+      "cooldown": 90,
+      "knockback": 4.0,
+      "knockback_ticks": 9,
+      "bullet_speed": 8.0,
+      "bullet": "arrow",
+      "pierce": true
+    },
     "anims": { "idle": "idle" }
   },
   "mage": {
@@ -29,6 +81,22 @@
     "color": "0xFFB600",
     "weapon": "staff",
     "stats": { "hp": 900, "speed": 2.6 },
+    "primary": {
+      "type": "heal",
+      "cooldown": 27,
+      "heal": 30,
+      "heal_radius": 3.0
+    },
+    "secondary": {
+      "type": "ranged",
+      "damage": 24,
+      "cooldown": 33,
+      "knockback": 3.0,
+      "knockback_ticks": 8,
+      "bullet_speed": 6.0,
+      "bullet": "bolt",
+      "pierce": true
+    },
     "anims": { "idle": "idle" }
   }
 }

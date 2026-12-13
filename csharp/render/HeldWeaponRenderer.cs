@@ -84,8 +84,33 @@ namespace JoyGame.Render
                 // 远程或已有瞄准数据时沿瞄准方向；否则近战沿用攻击锁定的 4 向。
                 float baseAim = (wd.Kind == 0 || hasAim) ? aim : DirToAngleDeg(player.AttackDir);
                 float p = 1f - (float)player.AttackTimer / GameConfig.AttackDuration;
+                CombatProfile combat = player.AttackSkill == 1 ? player.Secondary : player.Primary;
 
-                if (wd.Kind == 1)
+                if (combat.Mode == CombatMode.Execute)
+                {
+                    // 刺客处决：不挥扫，沿朝向直刺——中段快速送出、随后收回。
+                    aim = baseAim;
+                    reach = 1f + 0.55f * (float)Math.Sin(p * Pi);
+                }
+                else if (combat.Mode == CombatMode.Bash)
+                {
+                    // 战士盾撞：水平前推，冲势比普攻更远。
+                    aim = baseAim;
+                    reach = 1f + 0.70f * (float)Math.Sin(p * Pi);
+                }
+                else if (combat.Mode == CombatMode.Heal)
+                {
+                    // 法师治疗：法杖小幅前举再落回，不做挥砍。
+                    aim = baseAim;
+                    reach = 1f + 0.25f * (float)Math.Sin(p * Pi);
+                }
+                else if (combat.Mode == CombatMode.Ranged && wd.Kind != 0)
+                {
+                    // 法杖魔弹：法杖前刺施法，不走弓的拉弦姿态。
+                    aim = baseAim;
+                    reach = 1f + 0.40f * (float)Math.Sin(p * Pi);
+                }
+                else if (wd.Kind == 1)
                 {
                     // 近战：沿基角 ±75° 挥扫，ease-out（起手快、收势慢），并带握点前刺脉冲。
                     float e = 1f - (1f - p) * (1f - p);

@@ -64,6 +64,18 @@ namespace JoyGame.Input
             else GamepadMask &= ~Protocol.InputAttack;
         }
 
+        public void SetTouchSkill(bool down)
+        {
+            if (down) TouchAttackMask |= Protocol.InputSkill;
+            else TouchAttackMask &= ~Protocol.InputSkill;
+        }
+
+        public void SetGamepadSkill(bool down)
+        {
+            if (down) GamepadMask |= Protocol.InputSkill;
+            else GamepadMask &= ~Protocol.InputSkill;
+        }
+
         /// <summary>暂停/销毁时清移动与攻击位；瞄准角保持锁存。</summary>
         public void ClearAll()
         {

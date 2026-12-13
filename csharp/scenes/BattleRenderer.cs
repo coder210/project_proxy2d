@@ -16,7 +16,7 @@ namespace JoyGame.Scenes
     /// <summary>
     /// PlayScene 的战场绘制与相机（模板 draw_map_pass / draw_player_pass / draw_enemy_pass /
     /// draw_bullet_pass / frame_display_pass 的移植）：
-    /// 瓦片地图、玩家/敌人/箭、HUD、调试文字，以及 20Hz 逻辑帧之间的位置插值。
+    /// 瓦片地图、玩家/敌人/箭、HUD、调试文字，以及 30Hz 逻辑帧之间的位置插值。
     /// 只读 MatchState / LevelMap，不修改任何逻辑状态。
     /// </summary>
     internal sealed class BattleRenderer
@@ -187,7 +187,7 @@ namespace JoyGame.Scenes
         }
 
         /// <summary>
-        /// 逻辑 20Hz、渲染 60Hz：用 joy 的 JMathFtLerp 在上一逻辑帧与当前逻辑帧之间插值，
+        /// 逻辑 30Hz、渲染 60Hz：用 joy 的 JMathFtLerp 在上一逻辑帧与当前逻辑帧之间插值，
         /// 把离散步进补成连续移动。只影响绘制，逻辑/帧同步仍使用定点真值。
         /// 箭/子弹不参与（匀速弹道插值会产生滞后），仍按逻辑坐标直接绘制。
         /// </summary>
@@ -310,8 +310,8 @@ namespace JoyGame.Scenes
                     visual.Weapon.Draw(player, playerPx, playerPy, roleScale, cell,
                                        visual.Anim.FlipH);
 
-                // 模板 draw_player_pass：血条画在角色/武器之后，长轴沿瞄准方向。
-                _hpBars.DrawPlayer(player, playerPx, playerPy, cell, cell * 0.5f);
+                // 玩家血条与敌人一致：水平悬浮在精灵正上方（约 1 格高处）。
+                _hpBars.DrawPlayer(player, playerPx, playerPy, cell, cell);
             }
 
             // 敌人实体：模板 draw_enemy_pass 的占位表现（贴图缺失时退回墨色方块）。
@@ -320,7 +320,7 @@ namespace JoyGame.Scenes
                 Enemy enemy = battle.Enemies[i];
                 if (enemy.Dead) continue;
 
-                // 敌人同样使用插值后的位置，消除 20Hz 逻辑步进的顿挫。
+                // 敌人同样使用插值后的位置，消除 30Hz 逻辑步进的顿挫。
                 float ex = RenderCenterX(enemy, renderAlpha) * cell - _camX;
                 float ey = RenderCenterY(enemy, renderAlpha) * cell - _camY;
                 Painter.Sprite(_app, _app.Content.EnemyImage, ex, ey,
@@ -339,8 +339,18 @@ namespace JoyGame.Scenes
                 float x1 = Joy.JMath.Fixed.ToFloat(bullet.CenterX) * cell - _camX;
                 float y1 = Joy.JMath.Fixed.ToFloat(bullet.CenterY) * cell - _camY;
 
-                if (arrow != null)
+                if (arrow != null || bullet.Kind == 1)
                 {
+                    if (bullet.Kind == 1)
+                    {
+                        // 魔法弹：亮紫方块 + 白色内芯（不套箭贴图）。
+                        float side = cell * 0.45f;
+                        Painter.Fill(_app, x1 - side * 0.5f, y1 - side * 0.5f, side, side, 196, 138, 255, 235);
+                        float core = side * 0.45f;
+                        Painter.Fill(_app, x1 - core * 0.5f, y1 - core * 0.5f, core, core, 255, 244, 255, 255);
+                        continue;
+                    }
+
                     float vx = Joy.JMath.Fixed.ToFloat(bullet.Vx);
                     float vy = Joy.JMath.Fixed.ToFloat(bullet.Vy);
                     float ang = (vx == 0f && vy == 0f)
@@ -358,6 +368,20 @@ namespace JoyGame.Scenes
                     Painter.Line(_app, x0, y0, x1, y1,
                                  UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB, 255);
                 }
+            }
+
+            // 治疗波：以施法者为中心的绿色方框，随剩余期数向外扩散并淡出。
+            for (int i = 0; i < battle.HealBursts.Count; i++)
+            {
+                HealBurst burst = battle.HealBursts[i];
+                float bx = Joy.JMath.Fixed.ToFloat(burst.X) * cell - _camX;
+                float by = Joy.JMath.Fixed.ToFloat(burst.Y) * cell - _camY;
+                float p = 1f - (float)burst.Ticks / (burst.Life > 0 ? burst.Life : 1);   // 0 → 1
+                float half = burst.Radius * cell * (0.25f + 0.75f * p);
+                int alpha = (int)(220f * (1f - p));
+                if (alpha <= 0) continue;
+                Painter.Stroke(_app, bx - half, by - half, half * 2f, half * 2f,
+                               90, 230, 140, alpha);
             }
         }
 
@@ -474,6 +498,16 @@ namespace JoyGame.Scenes
                 Painter.Text(_app, counter, x + padX * s, y + padY * s, tr, tg, tb);
             }
 
+            // 技能冷却：普攻(Space/A) 与技能(J/X) 各自独立计时，就绪时显示 READY。
+            if (localPlayer != null)
+            {
+                string primary = localPlayer.PrimaryCooldown > 0
+                    ? Fmt1(localPlayer.PrimaryCooldown * GameConfig.FixedTimestep) + "s" : "READY";
+                string skill = localPlayer.SkillCooldown > 0
+                    ? Fmt1(localPlayer.SkillCooldown * GameConfig.FixedTimestep) + "s" : "READY";
+                DrawTextShadowed("普攻:" + primary + "  技能:" + skill, 8f * s, 52f * s);
+            }
+
             if (!ShowDebugHud) return;
 
             // 模板 draw_fps_pass：顶行 FPS @ (8,4)；0.5s 均值刷新在 GameApp::Tick 里。
@@ -493,7 +527,7 @@ namespace JoyGame.Scenes
                 string pos = "POS:(" + Fmt1(posX) + ", " + Fmt1(posY) + ")";
                 if (localPlayer.Dead)
                 {
-                    // 模板：respawn_timer / 20.0f 秒
+                    // 模板：respawn_timer / 逻辑帧率 → 秒
                     status = "HP: 0/" + localPlayer.MaxHp + "  " + pos + "  ST:DEAD 重生" +
                              Fmt1(localPlayer.DeathTimer * GameConfig.FixedTimestep) + "s";
                 }

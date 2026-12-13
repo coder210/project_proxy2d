@@ -11,7 +11,7 @@ namespace JoyGame.Scenes
 {
     /// <summary>
     /// 模板 scenes/game_scene.cpp 的 C# 骨架移植（阶段 A + 层结构 + 最小移动）：
-    /// - 固定步长 20Hz 逻辑循环
+    /// - 固定步长 30Hz 逻辑循环
     /// - 静态地图 + 相机跟随玩家
     /// - 玩家定点移动（键盘/摇杆共用输入位）+ 分轴墙体碰撞
     /// - 敌人计数 HUD + FPS/Frame
@@ -30,6 +30,9 @@ namespace JoyGame.Scenes
         public const int VictoryTriggered = GameResultTriggered;
 
         private readonly NetModeConfig _cfg;
+        // 模式差异只在三个地方体现：世界怎么起、本地玩家怎么进、暂停是否冻结模拟。
+        private readonly bool _hasLocalInput;
+        private readonly bool _pauseSimOnOpen;
         private LevelMap _map;
         private MatchState _battle;
         private Player _player;
@@ -45,7 +48,7 @@ namespace JoyGame.Scenes
         // 联机：权威端每逻辑帧采集命令并广播，客户端按命令帧锁步模拟。
         private MatchSession _net;
 
-        // 纯渲染：战场、玩家/敌人/箭、HUD、相机与 20Hz→渲染帧插值。
+        // 纯渲染：战场、玩家/敌人/箭、HUD、相机与 30Hz→渲染帧插值。
         private BattleRenderer _renderer;
         // 结算：观察胜负条件、延迟上报；只读运行时状态。
         private GameResultTracker _results;
@@ -62,6 +65,9 @@ namespace JoyGame.Scenes
         public PlayScene(GameApp app) : base(app, "game")
         {
             _cfg = NetModeConfig.ForMode((int)App.Mode);
+            _hasLocalInput = _cfg.LocalPlayer;
+            // 联机暂停不能冻结模拟，否则双端帧号发散；只有单机停表。
+            _pauseSimOnOpen = _cfg.Transport == NetTransport.None;
         }
 
         public override void Load()
@@ -78,29 +84,12 @@ namespace JoyGame.Scenes
             _renderAlpha = 1f;
             _renderer = new BattleRenderer(App);
             _renderer.Reset();
-            _results = new GameResultTracker(App, _cfg);
+            _results = new GameResultTracker(App, _hasLocalInput, _cfg.EndOnLocalDeath);
 
             // 模板 OnStart/initAuthoritative 的顺序：
             // 权威端先铺初始敌人；本地玩家通过 join 命令在第一个逻辑帧创建；
             // 客户端不 spawn，等 loading 快照重建世界后再回 join。
-            _net = new MatchSession(App, _battle, _cfg);
-            if (_cfg.Authoritative)
-            {
-                _battle.Start();
-                if (_cfg.LocalPlayer)
-                {
-                    if (_cfg.Transport == NetTransport.None)
-                    {
-                        _player = _battle.AddLocalPlayer(CharacterCatalog.Get(App.SelectedCharId));
-                        _player.Slot = _net.LocalSlot;
-                    }
-                    else
-                    {
-                        _battle.Map.PlayerSpawn(out Fp joinX, out Fp joinY);
-                        _net.InjectLocalJoin(joinX, joinY, App.SelectedCharId);
-                    }
-                }
-            }
+            BeginMatch();
             _net.Start();
 
             // 模板 initControlsAndAudio：进关卡创建循环 BGM（离开时在 Destroy 停止）
@@ -108,27 +97,13 @@ namespace JoyGame.Scenes
 
             // 模板 GameScene::init：房主/专用服启动局域网广播，让大厅能发现本房间。
             // 模板在进入游戏场景时才广播，因此房间要等房主选完角色/关卡后才会出现在列表里。
-            if (_cfg.Transport == NetTransport.Server)
-            {
-                string roomName = (App.SelectedNickname ?? "玩家") + "的房间";
-                bool ok = LanDiscovery.Get().StartBeacon(
-                    roomName, App.Settings.ServerPort, App.SelectedLevel, LanDiscovery.RoomMaxPlayers);
-                _lanBeaconTimer = 0f;
-                Joy.Host.log("[lobby] beacon " + (ok ? "start" : "FAILED") +
-                             " name=" + roomName + " port=" + App.Settings.ServerPort +
-                             " map=" + App.SelectedLevel);
-            }
+            StartLanBeacon();
 
             // 纯渲染状态由 BattleRenderer 自己持有，这里只重置交互相关的锁存。
             _aimYawLatch = Protocol.AimYawInvalid;
 
             // 模板 init()：只有 cfg.localPlayer 才建暂停层与操作层。
-            if (_cfg.LocalPlayer)
-            {
-                _inputState = new GameplayInputState();
-                _pauseLayer = new PauseComponent(App, _inputState);
-                _gcl = new TouchControls(App, _inputState, () => _pauseLayer.Open());
-            }
+            CreateLocalUi();
             // 首帧直接对齐到当前逻辑帧，避免从上一帧位置滑入。
             _renderer.UpdateCamera(_map, _battle, _player, _renderAlpha);
 
@@ -140,6 +115,55 @@ namespace JoyGame.Scenes
                     _battle.Kills = LevelMap.EnemyTotal(App.SelectedLevel);
                 _results.PostImmediate(forced, _battle, 0);
             }
+        }
+
+        /// <summary>
+        /// 模式差异①：谁建世界、本地玩家怎么进入。
+        /// 单机/房主/专用服是权威端，先铺初始敌人；客户端不 spawn，
+        /// 等 loading 快照重建世界后再回 join。
+        /// </summary>
+        private void BeginMatch()
+        {
+            _net = new MatchSession(App, _battle, _cfg);
+            if (!_cfg.Authoritative) return;
+
+            _battle.Start();
+            if (!_hasLocalInput) return;
+
+            if (_cfg.Transport == NetTransport.None)
+            {
+                _player = _battle.AddLocalPlayer(CharacterCatalog.Get(App.SelectedCharId));
+                _player.Slot = _net.LocalSlot;
+            }
+            else
+            {
+                _battle.Map.PlayerSpawn(out Fp joinX, out Fp joinY);
+                _net.InjectLocalJoin(joinX, joinY, App.SelectedCharId);
+            }
+        }
+
+        /// <summary>模式差异②：只有房主/专用服起局域网广播。</summary>
+        private void StartLanBeacon()
+        {
+            if (_cfg.Transport != NetTransport.Server) return;
+
+            string roomName = (App.SelectedNickname ?? "玩家") + "的房间";
+            bool ok = LanDiscovery.Get().StartBeacon(
+                roomName, App.Settings.ServerPort, App.SelectedLevel, LanDiscovery.RoomMaxPlayers);
+            _lanBeaconTimer = 0f;
+            Joy.Host.log("[lobby] beacon " + (ok ? "start" : "FAILED") +
+                         " name=" + roomName + " port=" + App.Settings.ServerPort +
+                         " map=" + App.SelectedLevel);
+        }
+
+        /// <summary>模式差异③：只有本地玩家才建输入、暂停与触屏操作层。</summary>
+        private void CreateLocalUi()
+        {
+            if (!_hasLocalInput) return;
+
+            _inputState = new GameplayInputState();
+            _pauseLayer = new PauseComponent(App, _inputState, _pauseSimOnOpen, _renderer);
+            _gcl = new TouchControls(App, _inputState, () => _pauseLayer.Open());
         }
 
         // ---------------- 输入 ----------------
@@ -179,6 +203,7 @@ namespace JoyGame.Scenes
                 _inputState.SetKeyboard(0);
                 _inputState.SetGamepadStick(0f, 0f, 0f);
                 _inputState.SetGamepadAttack(false);
+                _inputState.SetGamepadSkill(false);
                 return;
             }
 
@@ -188,6 +213,7 @@ namespace JoyGame.Scenes
             if (input.GetKey(Scancodes.A) || input.GetKey(Scancodes.Left)) mask |= Protocol.InputLeft;
             if (input.GetKey(Scancodes.D) || input.GetKey(Scancodes.Right)) mask |= Protocol.InputRight;
             if (input.GetKey(Scancodes.Space)) mask |= Protocol.InputAttack;
+            if (input.GetKey(Scancodes.J)) mask |= Protocol.InputSkill;
             _inputState.SetKeyboard(mask);
         }
 
@@ -209,8 +235,10 @@ namespace JoyGame.Scenes
             else _accumulator += dt;
 
             if (!simPaused)
+            {
                 _renderer.UpdateAnimation(dt, _battle, _player,
                                           _inputState != null ? _inputState.Mask : 0);
+            }
 
             int guard = 0;
             while (_accumulator >= GameConfig.FixedTimestep && guard++ < 8)
@@ -236,7 +264,7 @@ namespace JoyGame.Scenes
         }
 
         /// <summary>
-        /// 单个逻辑步（20Hz）。五步顺序是帧同步的硬约束，不可调换：
+        /// 单个逻辑步（30Hz）。五步顺序是帧同步的硬约束，不可调换：
         /// 1. Tick             权威端采集输入并打包/广播命令帧；客户端上报输入
         /// 2. ConsumeCommandFrame  取下一帧命令（权威端同步推进本地队列）
         /// 3. ApplyFrame       joins/leaves/inputs 落到世界
@@ -252,14 +280,7 @@ namespace JoyGame.Scenes
             // 模板 tick()：权威端采集并广播命令帧；客户端上报输入。
             _net.Tick(mask, yaw);
 
-            // 客户端只有收到命令帧才模拟；权威端每帧都模拟。
-            bool simulated = _cfg.Authoritative;
-            if (_net.ConsumeCommandFrame())
-            {
-                _net.ApplyFrame();
-                simulated = true;
-            }
-            if (!simulated) return;
+            if (!AdvanceLogicFrame()) return;
 
             _logicTicks++;
             _logicFpsSteps++;
@@ -270,9 +291,23 @@ namespace JoyGame.Scenes
             _player = _battle.FindPlayer(_net.LocalSlot);
 
             // 模板 player_shoot_system：确实生成箭的那个逻辑帧才播弓弦声。
-            if (_player != null && _player.FiredThisTick) App.Audio.PlayBow();
+            // 只有箭矢才播弓弦声；法杖魔弹没有对应音效，静默发射。
+            if (_player != null && _player.FiredKind == 0) App.Audio.PlayBow();
 
             _results.Update(GameConfig.FixedTimestep, _battle, _player, _logicTicks);
+        }
+
+        /// <summary>
+        /// 模式差异④：权威端每帧都模拟；客户端只有收到命令帧才模拟。
+        /// 返回 true 表示本帧要跑 Step。
+        /// </summary>
+        private bool AdvanceLogicFrame()
+        {
+            bool simulated = _cfg.Authoritative;
+            if (!_net.ConsumeCommandFrame()) return simulated;
+
+            _net.ApplyFrame();
+            return true;
         }
 
         /// <summary>

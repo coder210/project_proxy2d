@@ -19,11 +19,15 @@ namespace JoyGame.Game
     /// </summary>
     internal sealed class MatchState
     {
+        private static readonly Fp Two = Joy.JMath.Fixed.FromInt(2);
+
         public readonly LevelMap Map;
         public readonly int Level;
         public readonly List<Player> Players = new List<Player>();
         public readonly List<Enemy> Enemies = new List<Enemy>();
         public readonly List<Bullet> Bullets = new List<Bullet>();
+        /// <summary>治疗波特效（纯表现，不参与校验和）：随逻辑帧衰减。</summary>
+        public readonly List<HealBurst> HealBursts = new List<HealBurst>();
         public Lcg Rng;
 
         public int RandomSeed;
@@ -35,7 +39,7 @@ namespace JoyGame.Game
         public BattleResult Result = BattleResult.None;
         public bool Started { get; private set; }
 
-        // 20Hz 逻辑内的复用缓冲，避免每帧分配临时 List。
+        // 30Hz 逻辑内的复用缓冲，避免每帧分配临时 List。
         private readonly List<Enemy> _aliveEnemies = new List<Enemy>();
 
         public MatchState(int level, int seed)
@@ -109,7 +113,8 @@ namespace JoyGame.Game
                     player.Id,
                     (uint)(input.Dir & Protocol.InputDirMask),
                     input.YawQ,
-                    input.Attack != 0));
+                    input.Attack == 1,
+                    input.Attack == 2));
             }
         }
 
@@ -187,6 +192,7 @@ namespace JoyGame.Game
             Players.Clear();
             Enemies.Clear();
             Bullets.Clear();
+            HealBursts.Clear();
             Kills = 0;
             FrameId = 0;
             Result = BattleResult.None;
@@ -206,8 +212,8 @@ namespace JoyGame.Game
             EnemySpawner.SpawnInitial(this);
         }
 
-        /// <summary>按单位方向生成一支箭；速度按秒存，Tick 内乘固定步长。</summary>
-        public void SpawnBullet(Player owner, Fp dirX, Fp dirY)
+        /// <summary>按单位方向生成一枚投射物；速度/伤害/弹种取自本次施放的技能档案。</summary>
+        public void SpawnBullet(Player owner, Fp dirX, Fp dirY, CombatProfile combat)
         {
             Fp halfW = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitWid * 0.5f);
             Fp halfH = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitLen * 0.5f);
@@ -215,24 +221,116 @@ namespace JoyGame.Game
 
             Fp cx = Joy.JMath.Fixed.Add(owner.CenterX, Joy.JMath.Fixed.Mul(dirX, offset));
             Fp cy = Joy.JMath.Fixed.Add(owner.CenterY, Joy.JMath.Fixed.Mul(dirY, offset));
-            Fp speed = Joy.JMath.Fixed.FromFloat(GameConfig.BulletSpeed);
+            Fp speed = Joy.JMath.Fixed.FromFloat(combat.BulletSpeed);
 
             Bullets.Add(new Bullet(NextEntityId++, owner.Id,
                 Joy.JMath.Fixed.Sub(cx, halfW), Joy.JMath.Fixed.Sub(cy, halfH),
-                Joy.JMath.Fixed.Mul(dirX, speed), Joy.JMath.Fixed.Mul(dirY, speed)));
+                Joy.JMath.Fixed.Mul(dirX, speed), Joy.JMath.Fixed.Mul(dirY, speed), combat));
         }
 
         /// <summary>玩家近战：朝指定方向取一个攻击盒，命中第一个敌人。</summary>
-        public void PlayerMeleeAttack(Player player, int attackDir)
+        public void PlayerMeleeAttack(Player player, int attackDir, CombatProfile combat)
         {
-            Fp range = Joy.JMath.Fixed.FromFloat(GameConfig.PlayerMeleeRange);
-            Fp left = player.X;
-            Fp top = player.Y;
-            Fp width = player.Width;
-            Fp height = player.Height;
+            Enemy enemy = FirstEnemyInBox(player, attackDir,
+                Joy.JMath.Fixed.FromFloat(combat.Range), out Fp unitX, out Fp unitY);
+            if (enemy == null) return;
 
-            Fp unitX = 0;
-            Fp unitY = 0;
+            enemy.TakeDamage(combat.Damage);
+            if (combat.Knockback > 0f && combat.KnockbackTicks > 0)
+            {
+                enemy.ApplyKnockback(unitX, unitY,
+                    Joy.JMath.Fixed.FromFloat(combat.Knockback), combat.KnockbackTicks);
+            }
+        }
+
+        /// <summary>盾撞：前冲结束后朝同一方向横扫攻击盒内的所有敌人。</summary>
+        public void PlayerBash(Player player, int attackDir, CombatProfile combat)
+        {
+            AttackBox(player, attackDir, Joy.JMath.Fixed.FromFloat(combat.Range),
+                      out Fp left, out Fp top, out Fp width, out Fp height,
+                      out Fp unitX, out Fp unitY);
+
+            for (int i = 0; i < Enemies.Count; i++)
+            {
+                Enemy enemy = Enemies[i];
+                if (enemy.Dead || !OverlapsBox(enemy, left, top, width, height)) continue;
+
+                enemy.TakeDamage(combat.Damage);
+                if (combat.Knockback > 0f && combat.KnockbackTicks > 0)
+                {
+                    enemy.ApplyKnockback(unitX, unitY,
+                        Joy.JMath.Fixed.FromFloat(combat.Knockback), combat.KnockbackTicks);
+                }
+            }
+        }
+
+        /// <summary>处决：命中攻击盒内第一个敌人并直接击杀。</summary>
+        public void PlayerExecute(Player player, int attackDir, CombatProfile combat)
+        {
+            Enemy enemy = FirstEnemyInBox(player, attackDir,
+                Joy.JMath.Fixed.FromFloat(combat.Range), out _, out _);
+            if (enemy == null) return;
+            enemy.TakeDamage(enemy.MaxHp + 1);
+        }
+
+        /// <summary>治疗波：给自己和半径内的队友回血，并留下一圈绿色扩散特效。</summary>
+        public void PlayerHeal(Player caster, CombatProfile combat)
+        {
+            Fp radius = Joy.JMath.Fixed.FromFloat(combat.HealRadius);
+            Fp radiusSq = Joy.JMath.Fixed.Mul(radius, radius);
+
+            for (int i = 0; i < Players.Count; i++)
+            {
+                Player p = Players[i];
+                if (p.Dead) continue;
+
+                Fp dx = Joy.JMath.Fixed.Sub(p.CenterX, caster.CenterX);
+                Fp dy = Joy.JMath.Fixed.Sub(p.CenterY, caster.CenterY);
+                Fp dSq = Joy.JMath.Fixed.Add(Joy.JMath.Fixed.Mul(dx, dx), Joy.JMath.Fixed.Mul(dy, dy));
+                if (dSq > radiusSq) continue;
+
+                p.Hp = System.Math.Min(p.MaxHp, p.Hp + combat.HealAmount);
+            }
+
+            HealBursts.Add(new HealBurst
+            {
+                X = caster.CenterX,
+                Y = caster.CenterY,
+                Radius = combat.HealRadius,
+                Ticks = HealBurstLifeTicks,
+                Life = HealBurstLifeTicks,
+            });
+        }
+
+        private const int HealBurstLifeTicks = 15;
+
+        /// <summary>朝 attackDir 取一个攻击盒，返回第一个进入盒内的存活敌人。</summary>
+        private Enemy FirstEnemyInBox(Player player, int attackDir, Fp range,
+                                      out Fp unitX, out Fp unitY)
+        {
+            AttackBox(player, attackDir, range, out Fp left, out Fp top,
+                      out Fp width, out Fp height, out unitX, out unitY);
+
+            for (int i = 0; i < Enemies.Count; i++)
+            {
+                Enemy enemy = Enemies[i];
+                if (!enemy.Dead && OverlapsBox(enemy, left, top, width, height)) return enemy;
+            }
+            return null;
+        }
+
+        /// <summary>攻击盒几何：起点贴住玩家碰撞盒，长度沿 attackDir。</summary>
+        private static void AttackBox(Player player, int attackDir, Fp range,
+                                      out Fp left, out Fp top, out Fp width, out Fp height,
+                                      out Fp unitX, out Fp unitY)
+        {
+            left = player.X;
+            top = player.Y;
+            width = player.Width;
+            height = player.Height;
+
+            unitX = 0;
+            unitY = 0;
             switch (attackDir)
             {
                 case 0: // 下
@@ -256,23 +354,14 @@ namespace JoyGame.Game
                     unitY = Joy.JMath.Fixed.Sub(0, Joy.JMath.Fixed.One());
                     break;
             }
+        }
 
-            for (int i = 0; i < Enemies.Count; i++)
-            {
-                Enemy enemy = Enemies[i];
-                if (enemy.Dead) continue;
-
-                bool hit = left < Joy.JMath.Fixed.Add(enemy.X, enemy.Width) &&
-                           Joy.JMath.Fixed.Add(left, width) > enemy.X &&
-                           top < Joy.JMath.Fixed.Add(enemy.Y, enemy.Height) &&
-                           Joy.JMath.Fixed.Add(top, height) > enemy.Y;
-                if (!hit) continue;
-
-                enemy.TakeDamage(GameConfig.PlayerMeleeDamage);
-                enemy.ApplyKnockback(unitX, unitY,
-                    Joy.JMath.Fixed.FromFloat(GameConfig.KnockbackSpeed), GameConfig.KnockbackTicks);
-                break;
-            }
+        private static bool OverlapsBox(Enemy enemy, Fp left, Fp top, Fp width, Fp height)
+        {
+            return left < Joy.JMath.Fixed.Add(enemy.X, enemy.Width) &&
+                   Joy.JMath.Fixed.Add(left, width) > enemy.X &&
+                   top < Joy.JMath.Fixed.Add(enemy.Y, enemy.Height) &&
+                   Joy.JMath.Fixed.Add(top, height) > enemy.Y;
         }
 
         public void ApplyCommand(PlayerCommand command)
@@ -287,7 +376,7 @@ namespace JoyGame.Game
             }
         }
 
-        /// <summary>固定 20Hz 逻辑帧；顺序与模板一致。</summary>
+        /// <summary>固定 30Hz 逻辑帧；顺序与模板一致。</summary>
         public void Step()
         {
             FrameId++;
@@ -304,6 +393,7 @@ namespace JoyGame.Game
             for (int i = 0; i < Enemies.Count; i++) Enemies[i].TickKnockback(Map);
 
             SeparateEnemies();
+
             Cleanup();
 
             // P1 只跑玩家；敌人生成/AI 在 P2 通过 Start() 打开。
@@ -323,27 +413,27 @@ namespace JoyGame.Game
                 if (!Enemies[i].Dead) _aliveEnemies.Add(Enemies[i]);
             }
 
-            Fp two = Joy.JMath.Fixed.FromInt(2);
             for (int i = 0; i < _aliveEnemies.Count; i++)
             {
+                Enemy a = _aliveEnemies[i];
+                Fp ax0 = a.X, ay0 = a.Y;
+                Fp ax1 = Joy.JMath.Fixed.Add(a.X, a.Width);
+                Fp ay1 = Joy.JMath.Fixed.Add(a.Y, a.Height);
+
                 for (int j = i + 1; j < _aliveEnemies.Count; j++)
                 {
-                    Enemy a = _aliveEnemies[i];
                     Enemy b = _aliveEnemies[j];
 
-                    Fp ox = Joy.JMath.Fixed.Sub(
-                        Joy.JMath.Fixed.Min(Joy.JMath.Fixed.Add(a.X, a.Width), Joy.JMath.Fixed.Add(b.X, b.Width)),
-                        Joy.JMath.Fixed.Max(a.X, b.X));
-                    Fp oy = Joy.JMath.Fixed.Sub(
-                        Joy.JMath.Fixed.Min(Joy.JMath.Fixed.Add(a.Y, a.Height), Joy.JMath.Fixed.Add(b.Y, b.Height)),
-                        Joy.JMath.Fixed.Max(a.Y, b.Y));
-                    if (ox <= 0 || oy <= 0) continue;
+                    Fp ox = Joy.JMath.Fixed.Sub(Joy.JMath.Fixed.Min(ax1, Joy.JMath.Fixed.Add(b.X, b.Width)), Joy.JMath.Fixed.Max(ax0, b.X));
+                    if (ox <= 0) continue;
+                    Fp oy = Joy.JMath.Fixed.Sub(Joy.JMath.Fixed.Min(ay1, Joy.JMath.Fixed.Add(b.Y, b.Height)), Joy.JMath.Fixed.Max(ay0, b.Y));
+                    if (oy <= 0) continue;
 
                     if (ox < oy)
                     {
-                        Fp half = Joy.JMath.Fixed.Div(ox, two);
-                        Fp acx = Joy.JMath.Fixed.Add(a.X, Joy.JMath.Fixed.Div(a.Width, two));
-                        Fp bcx = Joy.JMath.Fixed.Add(b.X, Joy.JMath.Fixed.Div(b.Width, two));
+                        Fp half = Joy.JMath.Fixed.Div(ox, Two);
+                        Fp acx = Joy.JMath.Fixed.Add(ax0, Joy.JMath.Fixed.Div(a.Width, Two));
+                        Fp bcx = Joy.JMath.Fixed.Add(b.X, Joy.JMath.Fixed.Div(b.Width, Two));
                         if (bcx >= acx)
                         {
                             a.X = Joy.JMath.Fixed.Sub(a.X, half);
@@ -354,12 +444,14 @@ namespace JoyGame.Game
                             a.X = Joy.JMath.Fixed.Add(a.X, half);
                             b.X = Joy.JMath.Fixed.Sub(b.X, half);
                         }
+                        ax0 = a.X;
+                        ax1 = Joy.JMath.Fixed.Add(a.X, a.Width);
                     }
                     else
                     {
-                        Fp half = Joy.JMath.Fixed.Div(oy, two);
-                        Fp acy = Joy.JMath.Fixed.Add(a.Y, Joy.JMath.Fixed.Div(a.Height, two));
-                        Fp bcy = Joy.JMath.Fixed.Add(b.Y, Joy.JMath.Fixed.Div(b.Height, two));
+                        Fp half = Joy.JMath.Fixed.Div(oy, Two);
+                        Fp acy = Joy.JMath.Fixed.Add(ay0, Joy.JMath.Fixed.Div(a.Height, Two));
+                        Fp bcy = Joy.JMath.Fixed.Add(b.Y, Joy.JMath.Fixed.Div(b.Height, Two));
                         if (bcy >= acy)
                         {
                             a.Y = Joy.JMath.Fixed.Sub(a.Y, half);
@@ -370,6 +462,8 @@ namespace JoyGame.Game
                             a.Y = Joy.JMath.Fixed.Add(a.Y, half);
                             b.Y = Joy.JMath.Fixed.Sub(b.Y, half);
                         }
+                        ay0 = a.Y;
+                        ay1 = Joy.JMath.Fixed.Add(a.Y, a.Height);
                     }
                 }
             }
@@ -390,6 +484,11 @@ namespace JoyGame.Game
             {
                 if (Bullets[i].Removed) Bullets.RemoveAt(i);
             }
+
+            for (int i = HealBursts.Count - 1; i >= 0; i--)
+            {
+                if (--HealBursts[i].Ticks <= 0) HealBursts.RemoveAt(i);
+            }
         }
 
         private void EvaluateResult()
@@ -400,5 +499,15 @@ namespace JoyGame.Game
             if (EnemyQuotaRemaining == 0 && Enemies.Count == 0)
                 Result = BattleResult.Victory;
         }
+    }
+
+    /// <summary>治疗波的扩散特效：只用于渲染，逻辑上按期数衰减。</summary>
+    internal sealed class HealBurst
+    {
+        public Fp X;
+        public Fp Y;
+        public float Radius;
+        public int Ticks;
+        public int Life;
     }
 }

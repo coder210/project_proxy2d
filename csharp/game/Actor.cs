@@ -7,11 +7,15 @@ namespace JoyGame.Game
     /// <summary>
     /// 取代模板的 LogicPosition + LogicRect + Health 三件套。
     /// 坐标约定与模板一致：X/Y 是碰撞盒左上角，全部用定点数。
+    /// 定点运算统一用 Joy.JMath.Fixed：数学实现只在 C 层（jmath.h）有一份，
+    /// 该域绑定为直连调用（见 api/tools/emit_cs.js 的 isDirectMath），不再按名查表。
     /// </summary>
     internal abstract class Actor
     {
         protected static readonly Fp Half = Joy.JMath.Fixed.FromFloat(0.5f);
         private static readonly Fp Eps = Joy.JMath.Fixed.FromFloat(0.001f);
+        private static readonly Fp KnockbackDt = Joy.JMath.Fixed.FromFloat(GameConfig.FixedTimestep);
+        private static readonly Fp KnockbackDecay = Joy.JMath.Fixed.FromFloat(GameConfig.KnockbackDecay);
 
         public int Id;
         public Fp X;
@@ -48,7 +52,7 @@ namespace JoyGame.Game
                 if (!Blocked(world, X, cand))
                     Y = cand;
                 else
-                    Y = SnapAxis(Y, Height, cand, dy > 0 ? 1 : -1);
+                    Y = SnapAxis(Height, cand, dy > 0 ? 1 : -1);
             }
 
             if (dx != 0)
@@ -57,7 +61,7 @@ namespace JoyGame.Game
                 if (!Blocked(world, cand, Y))
                     X = cand;
                 else
-                    X = SnapAxis(X, Width, cand, dx > 0 ? 1 : -1);
+                    X = SnapAxis(Width, cand, dx > 0 ? 1 : -1);
             }
         }
 
@@ -84,7 +88,7 @@ namespace JoyGame.Game
             return false;
         }
 
-        private static Fp SnapAxis(Fp pos, Fp size, Fp cand, int dir)
+        private static Fp SnapAxis(Fp size, Fp cand, int dir)
         {
             if (dir < 0)
             {
@@ -133,12 +137,11 @@ namespace JoyGame.Game
         {
             if (KnockbackTicks <= 0) return;
 
-            Fp dt = Joy.JMath.Fixed.FromFloat(GameConfig.FixedTimestep);
-            Move(world, Joy.JMath.Fixed.Mul(KnockbackVx, dt), Joy.JMath.Fixed.Mul(KnockbackVy, dt));
+            Move(world, Joy.JMath.Fixed.Mul(KnockbackVx, KnockbackDt),
+                      Joy.JMath.Fixed.Mul(KnockbackVy, KnockbackDt));
 
-            Fp decay = Joy.JMath.Fixed.FromFloat(GameConfig.KnockbackDecay);
-            KnockbackVx = Joy.JMath.Fixed.Mul(KnockbackVx, decay);
-            KnockbackVy = Joy.JMath.Fixed.Mul(KnockbackVy, decay);
+            KnockbackVx = Joy.JMath.Fixed.Mul(KnockbackVx, KnockbackDecay);
+            KnockbackVy = Joy.JMath.Fixed.Mul(KnockbackVy, KnockbackDecay);
             KnockbackTicks--;
         }
     }

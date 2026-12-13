@@ -30,6 +30,8 @@ namespace JoyGame.Components
         private const float AttackSizeDesign = 56f;
         private const float AttackRightDesign = 4f;
         private const float AttackBottomDesign = 6f;
+        /// <summary>副技能键与普攻键之间的间距。</summary>
+        private const float SkillGapDesign = 10f;
         // 暂停按钮与模板 PauseComponent::syncLayout 一致：右上角 36x36、四周留边 8。
         private const float PauseSizeDesign = 36f;
         private const float PauseRightDesign = 8f;
@@ -53,6 +55,7 @@ namespace JoyGame.Components
 
         private Joystick _stick;
         private Button _attackButton;
+        private Button _skillButton;
         private Button _pauseButton;
         // 每个控件独占一份 Image：ButtonDestroy 默认会释放贴图指针，所以销毁前先
         // ButtonClearImages 解绑，再自行释放；不能复用 Content 的共享句柄。
@@ -60,6 +63,7 @@ namespace JoyGame.Components
 
         private bool _stickDragging;
         private bool _attackHeld;
+        private bool _skillHeld;
         private bool _prevMouseLeft;
         private bool _showPauseButton = true;
 
@@ -83,6 +87,10 @@ namespace JoyGame.Components
 
         private float AttackY => _app.Height - AttackSize - AttackBottomDesign * Scale;
 
+        private float SkillX => AttackX - AttackSize - SkillGapDesign * Scale;
+
+        private float SkillY => AttackY;
+
         private float PauseSize => PauseSizeDesign * Scale;
 
         private float PauseX => _app.Width - PauseSize - PauseRightDesign * Scale;
@@ -105,6 +113,9 @@ namespace JoyGame.Components
             _attackButton = CreateButton((AttackX + AttackSize * 0.5f) / w,
                                          (AttackY + AttackSize * 0.5f) / h,
                                          AttackSize / w, AttackSize / h, "攻");
+            _skillButton = CreateButton((SkillX + AttackSize * 0.5f) / w,
+                                        (SkillY + AttackSize * 0.5f) / h,
+                                        AttackSize / w, AttackSize / h, "技");
             _pauseButton = CreateButton((PauseX + PauseSize * 0.5f) / w,
                                         (PauseY + PauseSize * 0.5f) / h,
                                         PauseSize / w, PauseSize / h, "||");
@@ -150,6 +161,8 @@ namespace JoyGame.Components
             Joy.R2d.Joystick.SetRadius(_stick, StickRadius);
             Joy.R2d.Button.SetPosition(_attackButton, AttackX, AttackY);
             Joy.R2d.Button.SetSize(_attackButton, AttackSize, AttackSize);
+            Joy.R2d.Button.SetPosition(_skillButton, SkillX, SkillY);
+            Joy.R2d.Button.SetSize(_skillButton, AttackSize, AttackSize);
             Joy.R2d.Button.SetPosition(_pauseButton, PauseX, PauseY);
             Joy.R2d.Button.SetSize(_pauseButton, PauseSize, PauseSize);
         }
@@ -182,7 +195,13 @@ namespace JoyGame.Components
 
             if (justPressed)
             {
-                if (Joy.R2d.Button.IsPressed(_attackButton, wx, wy))
+                if (Joy.R2d.Button.IsPressed(_skillButton, wx, wy))
+                {
+                    _skillHeld = true;
+                    _input.SetTouchSkill(true);
+                    Joy.R2d.Button.SetPressed(_skillButton, true);
+                }
+                else if (Joy.R2d.Button.IsPressed(_attackButton, wx, wy))
                 {
                     _attackHeld = true;
                     _input.SetTouchAttack(true);
@@ -210,7 +229,13 @@ namespace JoyGame.Components
                     _attackHeld = false;
                     _input.SetTouchAttack(false);
                 }
+                if (_skillHeld)
+                {
+                    _skillHeld = false;
+                    _input.SetTouchSkill(false);
+                }
                 Joy.R2d.Button.SetPressed(_attackButton, false);
+                Joy.R2d.Button.SetPressed(_skillButton, false);
                 Joy.R2d.Button.SetPressed(_pauseButton, false);
                 if (_stickDragging)
                 {
@@ -222,6 +247,7 @@ namespace JoyGame.Components
             }
 
             Joy.R2d.Button.IsHovered(_attackButton, wx, wy);
+            Joy.R2d.Button.IsHovered(_skillButton, wx, wy);
             if (_showPauseButton) Joy.R2d.Button.IsHovered(_pauseButton, wx, wy);
             _prevMouseLeft = pressed;
         }
@@ -256,8 +282,11 @@ namespace JoyGame.Components
         private void ClearTouchState()
         {
             if (_attackHeld) _input.SetTouchAttack(false);
+            if (_skillHeld) _input.SetTouchSkill(false);
             _attackHeld = false;
+            _skillHeld = false;
             Joy.R2d.Button.SetPressed(_attackButton, false);
+            Joy.R2d.Button.SetPressed(_skillButton, false);
             if (_stickDragging)
             {
                 Joy.R2d.Joystick.TouchUp(_stick);
@@ -305,9 +334,12 @@ namespace JoyGame.Components
             Joy.R2d.Joystick.Draw(_stick);
 
             bool kbAttack = (_input.KeyboardMask & Protocol.InputAttack) != 0;
+            bool kbSkill = (_input.KeyboardMask & Protocol.InputSkill) != 0;
             // 鼠标/触摸按住时以轮询状态为准，避免键盘视觉同步破坏 ButtonIsPressed。
             if (!_attackHeld) Joy.R2d.Button.SetPressed(_attackButton, kbAttack);
             Joy.R2d.Button.Draw(_attackButton);
+            if (!_skillHeld) Joy.R2d.Button.SetPressed(_skillButton, kbSkill);
+            Joy.R2d.Button.Draw(_skillButton);
 
             if (!showPauseButton) return;
             Joy.R2d.Button.Draw(_pauseButton);
@@ -316,22 +348,27 @@ namespace JoyGame.Components
         public void Destroy()
         {
             if (_attackHeld) _input.SetTouchAttack(false);
+            if (_skillHeld) _input.SetTouchSkill(false);
             _input.ClearStickDirections();
             _stickDragging = false;
             _attackHeld = false;
+            _skillHeld = false;
             _prevMouseLeft = false;
 
             // 先解绑，避免 ButtonDestroy 顺带释放我们持有的 Image；随后自行释放。
             if (_attackButton != null) Joy.R2d.Button.ClearImages(_attackButton);
+            if (_skillButton != null) Joy.R2d.Button.ClearImages(_skillButton);
             if (_pauseButton != null) Joy.R2d.Button.ClearImages(_pauseButton);
             foreach (Image img in _buttonImages) Free(img, Joy.R2d.Image.Destroy);
             _buttonImages.Clear();
 
             Free(_stick, Joy.R2d.Joystick.Destroy);
             Free(_attackButton, Joy.R2d.Button.Destroy);
+            Free(_skillButton, Joy.R2d.Button.Destroy);
             Free(_pauseButton, Joy.R2d.Button.Destroy);
             _stick = null;
             _attackButton = null;
+            _skillButton = null;
             _pauseButton = null;
         }
 

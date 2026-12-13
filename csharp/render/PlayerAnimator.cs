@@ -80,14 +80,14 @@ namespace JoyGame.Render
             Joy.Scene.Animator.TransitionAddCond(_anim, t, "attack", CondTrigger, 0f);
             Joy.Scene.Animator.TransitionAddCond(_anim, t, "alive", CondIfTrue, 0f);
             t = Joy.Scene.Animator.AddTransition(_anim, "attack", "idle");
-            Joy.Scene.Animator.TransitionSetExitTime(_anim, t, GameConfig.AttackDuration / 20.0f);
+            Joy.Scene.Animator.TransitionSetExitTime(_anim, t, GameConfig.AttackDuration * GameConfig.FixedTimestep);
 
             // 任意态 → 击退（trigger，死亡时不触发）；播完 → idle
             t = Joy.Scene.Animator.AddAnyTransition(_anim, "knocked");
             Joy.Scene.Animator.TransitionAddCond(_anim, t, "knocked", CondTrigger, 0f);
             Joy.Scene.Animator.TransitionAddCond(_anim, t, "alive", CondIfTrue, 0f);
             t = Joy.Scene.Animator.AddTransition(_anim, "knocked", "idle");
-            Joy.Scene.Animator.TransitionSetExitTime(_anim, t, GameConfig.KnockbackTicks / 20.0f);
+            Joy.Scene.Animator.TransitionSetExitTime(_anim, t, GameConfig.KnockbackTicks * GameConfig.FixedTimestep);
 
             // 静止 ↔ 步行（按 speed 参数）
             t = Joy.Scene.Animator.AddTransition(_anim, "idle", "walk");

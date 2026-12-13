@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using JoyGame.Config;
 
 namespace JoyGame.Game
@@ -9,6 +10,8 @@ namespace JoyGame.Game
     internal sealed class Bullet
     {
         private static readonly Fp Two = Joy.JMath.Fixed.FromInt(2);
+        private static readonly Fp Half = Joy.JMath.Fixed.FromFloat(0.5f);
+        private static readonly Fp Dt = Joy.JMath.Fixed.FromFloat(GameConfig.FixedTimestep);
 
         public int Id;
         public int OwnerId;
@@ -21,14 +24,19 @@ namespace JoyGame.Game
         public Fp Width;
         public Fp Height;
         public int Damage;
+        public int Kind;          // 0=箭 1=魔法弹（纯表现，不参与校验和）
+        public bool Pierce;       // 命中后继续飞行（法师魔弹）
+        public readonly List<int> HitIds = new List<int>();   // 已穿透过的敌人，避免同一发重复结算
+        public float Knockback;
+        public int KnockbackTicks;
         public int LifeTicks;
         public bool RemoveAfterTick;
         public bool Removed;
 
-        public Fp CenterX => Joy.JMath.Fixed.Add(X, Joy.JMath.Fixed.Mul(Width, Joy.JMath.Fixed.FromFloat(0.5f)));
-        public Fp CenterY => Joy.JMath.Fixed.Add(Y, Joy.JMath.Fixed.Mul(Height, Joy.JMath.Fixed.FromFloat(0.5f)));
+        public Fp CenterX => Joy.JMath.Fixed.Add(X, Joy.JMath.Fixed.Mul(Width, Half));
+        public Fp CenterY => Joy.JMath.Fixed.Add(Y, Joy.JMath.Fixed.Mul(Height, Half));
 
-        public Bullet(int id, int ownerId, Fp x, Fp y, Fp vx, Fp vy)
+        public Bullet(int id, int ownerId, Fp x, Fp y, Fp vx, Fp vy, CombatProfile combat)
         {
             Id = id;
             OwnerId = ownerId;
@@ -38,9 +46,22 @@ namespace JoyGame.Game
             PrevY = y;
             Vx = vx;
             Vy = vy;
-            Width = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitWid);
-            Height = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitLen);
-            Damage = GameConfig.BulletDamage;
+            Kind = combat.BulletKind;
+            if (Kind == 1)
+            {
+                // 魔法弹：短粗方形弹体，贴图不用箭。
+                Width = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitWid * 2f);
+                Height = Width;
+            }
+            else
+            {
+                Width = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitWid);
+                Height = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitLen);
+            }
+            Damage = combat.Damage;
+            Pierce = combat.Pierce;
+            Knockback = combat.Knockback;
+            KnockbackTicks = combat.KnockbackTicks;
             LifeTicks = GameConfig.BulletLifeTicks;
         }
 
@@ -69,9 +90,8 @@ namespace JoyGame.Game
 
             Fp startCx = CenterX;
             Fp startCy = CenterY;
-            Fp dt = Joy.JMath.Fixed.FromFloat(GameConfig.FixedTimestep);
-            X = Joy.JMath.Fixed.Add(X, Joy.JMath.Fixed.Mul(Vx, dt));
-            Y = Joy.JMath.Fixed.Add(Y, Joy.JMath.Fixed.Mul(Vy, dt));
+            X = Joy.JMath.Fixed.Add(X, Joy.JMath.Fixed.Mul(Vx, Dt));
+            Y = Joy.JMath.Fixed.Add(Y, Joy.JMath.Fixed.Mul(Vy, Dt));
             Fp endCx = CenterX;
             Fp endCy = CenterY;
 
@@ -106,17 +126,18 @@ namespace JoyGame.Game
                         loY = midY;
                     }
                 }
-                X = Joy.JMath.Fixed.Sub(loX, Joy.JMath.Fixed.Mul(Width, Joy.JMath.Fixed.FromFloat(0.5f)));
-                Y = Joy.JMath.Fixed.Sub(loY, Joy.JMath.Fixed.Mul(Height, Joy.JMath.Fixed.FromFloat(0.5f)));
+                X = Joy.JMath.Fixed.Sub(loX, Joy.JMath.Fixed.Mul(Width, Half));
+                Y = Joy.JMath.Fixed.Sub(loY, Joy.JMath.Fixed.Mul(Height, Half));
                 RemoveAfterTick = true;
                 return;
             }
 
-            Fp pad = Joy.JMath.Fixed.Mul(Width, Joy.JMath.Fixed.FromFloat(0.5f));
+            Fp pad = Joy.JMath.Fixed.Mul(Width, Half);
             for (int i = 0; i < world.Enemies.Count; i++)
             {
                 Enemy enemy = world.Enemies[i];
                 if (enemy.Dead) continue;
+                if (Pierce && HitIds.Contains(enemy.Id)) continue;
 
                 Fp rx = Joy.JMath.Fixed.Sub(enemy.X, pad);
                 Fp ry = Joy.JMath.Fixed.Sub(enemy.Y, pad);
@@ -126,16 +147,25 @@ namespace JoyGame.Game
                 if (!SegmentHitsRect(startCx, startCy, endCx, endCy, rx, ry, rw, rh)) continue;
 
                 enemy.TakeDamage(Damage);
-                enemy.ApplyKnockback(ux, uy,
-                    Joy.JMath.Fixed.FromFloat(GameConfig.KnockbackSpeed), GameConfig.KnockbackTicks);
-                RemoveAfterTick = true;
-                break;
+                if (Knockback > 0f && KnockbackTicks > 0)
+                {
+                    enemy.ApplyKnockback(ux, uy,
+                        Joy.JMath.Fixed.FromFloat(Knockback), KnockbackTicks);
+                }
+
+                if (!Pierce)
+                {
+                    RemoveAfterTick = true;
+                    break;
+                }
+                // 穿透弹：记下已命中的敌人，本帧继续检查同一条弹道上的其它目标。
+                HitIds.Add(enemy.Id);
             }
         }
 
-        private static bool TipBlocked(MatchState world, Fp cx, Fp cy, Fp ux, Fp uy)
+        private bool TipBlocked(MatchState world, Fp cx, Fp cy, Fp ux, Fp uy)
         {
-            Fp halfLen = Joy.JMath.Fixed.Mul(Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitLen), Joy.JMath.Fixed.FromFloat(0.5f));
+            Fp halfLen = Joy.JMath.Fixed.Mul(Height, Half);
             Fp wx = Joy.JMath.Fixed.Add(cx, Joy.JMath.Fixed.Mul(ux, halfLen));
             Fp wy = Joy.JMath.Fixed.Add(cy, Joy.JMath.Fixed.Mul(uy, halfLen));
             return world.Map.Collidable(Joy.JMath.Fixed.FloorToInt(wx), Joy.JMath.Fixed.FloorToInt(wy));

@@ -34,7 +34,9 @@ namespace JoyGame.Components
 
         private readonly GameApp _app;
         private readonly GameplayInputState _input;
-        private readonly bool _singlePlayer;
+        private readonly BattleRenderer _renderer;
+        // 由场景按模式注入：只有单机可以停表，联机暂停必须继续跑逻辑。
+        private readonly bool _pauseSimOnOpen;
 
         private Page _page = Page.None;
         private ConfirmAction _confirmAction;
@@ -48,19 +50,22 @@ namespace JoyGame.Components
         private Button _confirmCancelButton;
         private Button _confirmOkButton;
         private Button _settingsBackButton;
+        private Button _debugButton;
         private Slider _bgmSlider;
         private Slider _sfxSlider;
 
         public bool IsOpen => _page != Page.None;
-        public bool ShouldPauseSim => _singlePlayer && IsOpen;
+        public bool ShouldPauseSim => _pauseSimOnOpen && IsOpen;
 
         private float Scale => _app.Height / 320.0f;
 
-        public PauseComponent(GameApp app, GameplayInputState input)
+        public PauseComponent(GameApp app, GameplayInputState input, bool pauseSimOnOpen,
+                              BattleRenderer renderer)
         {
             _app = app;
             _input = input;
-            _singlePlayer = app.Mode == GameModeKind.Single;
+            _pauseSimOnOpen = pauseSimOnOpen;
+            _renderer = renderer;
             CreateControls();
         }
 
@@ -168,7 +173,14 @@ namespace JoyGame.Components
                         break;
 
                     case Page.Settings:
-                        if (ButtonPressed(_settingsBackButton, mx, my))
+                        if (ButtonPressed(_debugButton, mx, my))
+                        {
+                            _app.Audio.PlayUi(UiSoundKind.Click);
+                            // 与 F1 共用同一个开关：模板 ctx->show_debug_hud。
+                            if (_renderer != null) _renderer.ShowDebugHud = !_renderer.ShowDebugHud;
+                            UpdateDebugButtonText();
+                        }
+                        else if (ButtonPressed(_settingsBackButton, mx, my))
                         {
                             _app.Audio.PlayUi(UiSoundKind.Click);
                             SaveSettingsIfDirty();
@@ -187,6 +199,7 @@ namespace JoyGame.Components
             ButtonHover(_confirmCancelButton, mx, my);
             ButtonHover(_confirmOkButton, mx, my);
             ButtonHover(_settingsBackButton, mx, my);
+            ButtonHover(_debugButton, mx, my);
 
             _prevMouseLeft = held;
             return true;
@@ -228,6 +241,7 @@ namespace JoyGame.Components
             _confirmCancelButton = CreateButton(ConfirmCancelButton(), "取消", false);
             _confirmOkButton = CreateButton(ConfirmOkButton(), "确定", false);
             _settingsBackButton = CreateButton(SettingsBackButton(), "返回", false);
+            _debugButton = CreateButton(DebugButton(), DebugText(), false);
 
             _bgmSlider = CreateSlider(SliderRect(0), _app.Settings.BgmVolume);
             _sfxSlider = CreateSlider(SliderRect(1), _app.Settings.SfxVolume);
@@ -273,6 +287,7 @@ namespace JoyGame.Components
             SyncButton(_confirmCancelButton, ConfirmCancelButton());
             SyncButton(_confirmOkButton, ConfirmOkButton());
             SyncButton(_settingsBackButton, SettingsBackButton());
+            SyncButton(_debugButton, DebugButton());
             SyncSlider(_bgmSlider, SliderRect(0));
             SyncSlider(_sfxSlider, SliderRect(1));
         }
@@ -343,6 +358,7 @@ namespace JoyGame.Components
             ButtonSetPressed(_confirmCancelButton, false);
             ButtonSetPressed(_confirmOkButton, false);
             ButtonSetPressed(_settingsBackButton, false);
+            ButtonSetPressed(_debugButton, false);
             SliderSetPressed(_bgmSlider, false);
             SliderSetPressed(_sfxSlider, false);
         }
@@ -415,6 +431,8 @@ namespace JoyGame.Components
                          InkR, InkG, InkB);
                 Joy.R2d.Slider.Draw(_bgmSlider);
                 Joy.R2d.Slider.Draw(_sfxSlider);
+                UpdateDebugButtonText();
+                Joy.R2d.Button.Draw(_debugButton);
                 Joy.R2d.Button.Draw(_settingsBackButton);
             }
         }
@@ -491,6 +509,27 @@ namespace JoyGame.Components
                               p.Y + p.H - bh - 16f * s, bw, bh);
         }
 
+        /// <summary>模板 pause_menu_layer：设置页「调试信息」开关，位于滑块下方。</summary>
+        private UiRect DebugButton()
+        {
+            UiRect p = PanelRect(300f, 230f);
+            float s = Scale;
+            return new UiRect(p.X + 24f * s, p.Y + 146f * s, p.W - 48f * s, 28f * s);
+        }
+
+        private string DebugText()
+        {
+            return _renderer != null && _renderer.ShowDebugHud ? "调试信息：开" : "调试信息：关";
+        }
+
+        /// <summary>F1 与按钮都能改开关，每次绘制前同步一次文案。</summary>
+        private void UpdateDebugButtonText()
+        {
+            if (_debugButton == null || _app.Content.FontBig == null) return;
+            Joy.R2d.Button.SetTextx(_debugButton, _app.Content.FontBig, DebugText(),
+                                    0u, 0u, 0u, 255u);
+        }
+
         private void DrawPanel(UiRect r)
         {
             float s = Scale;
@@ -528,6 +567,7 @@ namespace JoyGame.Components
             Free(_confirmCancelButton, Joy.R2d.Button.Destroy);
             Free(_confirmOkButton, Joy.R2d.Button.Destroy);
             Free(_settingsBackButton, Joy.R2d.Button.Destroy);
+            Free(_debugButton, Joy.R2d.Button.Destroy);
             Free(_bgmSlider, Joy.R2d.Slider.Destroy);
             Free(_sfxSlider, Joy.R2d.Slider.Destroy);
             _resumeButton = null;
@@ -537,6 +577,7 @@ namespace JoyGame.Components
             _confirmCancelButton = null;
             _confirmOkButton = null;
             _settingsBackButton = null;
+            _debugButton = null;
             _bgmSlider = null;
             _sfxSlider = null;
             if (_input != null) _input.ClearAll();

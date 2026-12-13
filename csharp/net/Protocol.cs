@@ -15,6 +15,8 @@ namespace JoyGame.Net
         public const int InputLeft = 1 << 2;
         public const int InputRight = 1 << 3;
         public const int InputAttack = 1 << 4;
+        /// <summary>技能键（副技能）；与 InputAttack 一起编码进 inputAttack 字段的 1/2 动作值。</summary>
+        public const int InputSkill = 1 << 5;
         public const int InputDirMask = InputUp | InputDown | InputLeft | InputRight;
 
         // ================================ C2S 命令 ================================

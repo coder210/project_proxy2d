@@ -1,6 +1,5 @@
 using JoyGame.Config;
 using JoyGame.Game;
-using JoyGame.Net;
 using JoyGame.World;
 
 namespace JoyGame.Scenes
@@ -13,17 +12,20 @@ namespace JoyGame.Scenes
     internal sealed class GameResultTracker
     {
         private readonly GameApp _app;
-        private readonly NetModeConfig _cfg;
+        // 由场景按模式注入，避免结算层直接读模式配置。
+        private readonly bool _hasLocalPlayer;
+        private readonly bool _endOnLocalDeath;
 
         private GameResultKind _observed = GameResultKind.None;
         private float _delay;
 
         public bool Posted { get; private set; }
 
-        public GameResultTracker(GameApp app, NetModeConfig cfg)
+        public GameResultTracker(GameApp app, bool hasLocalPlayer, bool endOnLocalDeath)
         {
             _app = app;
-            _cfg = cfg;
+            _hasLocalPlayer = hasLocalPlayer;
+            _endOnLocalDeath = endOnLocalDeath;
         }
 
         public void Reset()
@@ -36,10 +38,10 @@ namespace JoyGame.Scenes
         /// <summary>每个真正模拟过的逻辑帧调用一次。</summary>
         public void Update(float dt, MatchState battle, Player localPlayer, int logicTicks)
         {
-            if (Posted || !_cfg.LocalPlayer) return;
+            if (Posted || !_hasLocalPlayer) return;
 
             GameResultKind observed = GameResultKind.None;
-            if (_cfg.EndOnLocalDeath && localPlayer != null && localPlayer.Dead)
+            if (_endOnLocalDeath && localPlayer != null && localPlayer.Dead)
                 observed = GameResultKind.Defeat;
             else if (battle != null && battle.Result == BattleResult.Victory)
                 observed = GameResultKind.Victory;

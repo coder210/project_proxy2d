@@ -1,4 +1,5 @@
 using JoyGame.Config;
+using JoyGame.World;
 
 namespace JoyGame.Game
 {
@@ -9,13 +10,16 @@ namespace JoyGame.Game
         public readonly uint MoveBits;
         public readonly int AimYaw;
         public readonly bool AttackPressed;
+        public readonly bool SkillPressed;
 
-        public PlayerCommand(int playerId, uint moveBits, int aimYaw, bool attackPressed)
+        public PlayerCommand(int playerId, uint moveBits, int aimYaw,
+                             bool attackPressed, bool skillPressed = false)
         {
             PlayerId = playerId;
             MoveBits = moveBits;
             AimYaw = aimYaw;
             AttackPressed = attackPressed;
+            SkillPressed = skillPressed;
         }
     }
 
@@ -29,6 +33,10 @@ namespace JoyGame.Game
         public readonly string Weapon;
         public readonly WeaponDef WeaponInfo;
         public readonly int WeaponKind;   // 0=远程 1=近战 -1=无武器
+        /// <summary>普攻档案（Space/A）：来自角色配置的 primary 块。</summary>
+        public readonly CombatProfile Primary;
+        /// <summary>技能档案（J/X）：来自角色配置的 secondary 块。</summary>
+        public readonly CombatProfile Secondary;
         public readonly Fp MoveStep;
         public readonly Fp DiagonalStep;
 
@@ -40,15 +48,17 @@ namespace JoyGame.Game
         public uint MoveBits;
         public int AimYaw = -1;
         public bool AttackPressed;
+        public bool SkillPressed;
         public int AttackTimer;
         public int AttackDir;         // 攻击爆发时锁定的 4 向（0=下 1=左 2=右 3=上）
+        /// <summary>本次攻击用的是哪一档：0=普攻 1=技能（纯表现，供武器动画区分）。</summary>
+        public int AttackSkill;
         public int ArrowGoneTicks;    // 弓：空弦帧剩余 tick（纯表现，供持握渲染）
-        public int AttackCooldown;
-        public int BulletCooldown;
-        public int MeleeCooldown;
+        public int PrimaryCooldown;   // 普攻冷却
+        public int SkillCooldown;     // 技能冷却
         public int DeathTimer;
-        /// <summary>本逻辑帧是否真正发射了远程武器（纯表现，供场景播弓箭音效）。</summary>
-        public bool FiredThisTick;
+        /// <summary>本逻辑帧发射的弹种：-1=没发射 0=箭 1=魔法弹（纯表现，供音效/渲染）。</summary>
+        public int FiredKind = -1;
 
         public Player(int id, CharacterDef def, Fp spawnCenterX, Fp spawnCenterY)
         {
@@ -73,6 +83,8 @@ namespace JoyGame.Game
             Weapon = def.Weapon ?? "";
             WeaponInfo = WeaponCatalog.FindByName(Weapon);
             WeaponKind = WeaponInfo != null ? WeaponInfo.Kind : -1;
+            Primary = def.Primary ?? CombatProfile.DefaultFor(Weapon);
+            Secondary = def.Secondary ?? Primary;
             InvulnTicks = GameConfig.SpawnInvulnTicks;
         }
 
@@ -90,11 +102,12 @@ namespace JoyGame.Game
             MoveBits = command.MoveBits & 0x0Fu;
             AimYaw = command.AimYaw;
             AttackPressed = command.AttackPressed;
+            SkillPressed = command.SkillPressed;
         }
 
         public void Tick(MatchState world)
         {
-            FiredThisTick = false;
+            FiredKind = -1;
 
             if (Dead)
             {
@@ -104,11 +117,10 @@ namespace JoyGame.Game
             }
 
             if (InvulnTicks > 0) InvulnTicks--;
-            if (AttackCooldown > 0) AttackCooldown--;
+            if (PrimaryCooldown > 0) PrimaryCooldown--;
+            if (SkillCooldown > 0) SkillCooldown--;
             if (AttackTimer > 0) AttackTimer--;
             if (ArrowGoneTicks > 0) ArrowGoneTicks--;
-            if (BulletCooldown > 0) BulletCooldown--;
-            if (MeleeCooldown > 0) MeleeCooldown--;
 
             uint bits = MoveBits & 0x0Fu;
             if (bits != 0)
@@ -138,26 +150,56 @@ namespace JoyGame.Game
             UpdateAttack(world);
         }
 
+        /// <summary>
+        /// 普攻/技能分派：两档共用一套攻击动作计时，但冷却各自独立。
+        /// 同帧两者都按下时普攻优先（触屏/键盘同时按住的极端情况）。
+        /// </summary>
         private void UpdateAttack(MatchState world)
         {
-            if (!AttackPressed) return;
+            bool primary = AttackPressed;
+            bool skill = !primary && SkillPressed;
             AttackPressed = false;
+            SkillPressed = false;
+            if (!primary && !skill) return;
+
+            CombatProfile combat = skill ? Secondary : Primary;
+            int cooldown = skill ? SkillCooldown : PrimaryCooldown;
             AttackTimer = GameConfig.AttackDuration;
+            AttackSkill = skill ? 1 : 0;
             // 与模板 input_consume_input_system 一致：移动中锁定当前方向，站桩沿用身体朝向。
             AttackDir = MoveBits != 0 ? InputToDir(MoveBits) : FaceDir;
+            if (cooldown > 0) return;
 
-            if (WeaponKind == 1)
+            switch (combat.Mode)
             {
-                if (MeleeCooldown > 0) return;
-                int dir = AimTable.SnapDirection(AimYaw, FaceDir);
-                world.PlayerMeleeAttack(this, dir);
-                MeleeCooldown = GameConfig.MeleeCooldown;
-                return;
+                case CombatMode.Heal:
+                    world.PlayerHeal(this, combat);
+                    break;
+
+                case CombatMode.Execute:
+                    world.PlayerExecute(this, AttackDir, combat);
+                    break;
+
+                case CombatMode.Bash:
+                    Dash(world.Map, AttackDir, combat.Dash);
+                    world.PlayerBash(this, AttackDir, combat);
+                    break;
+
+                case CombatMode.Ranged:
+                    FireBullet(world, combat);
+                    break;
+
+                default:
+                    world.PlayerMeleeAttack(this, AimTable.SnapDirection(AimYaw, FaceDir), combat);
+                    break;
             }
 
-            if (WeaponKind != 0) return;
-            if (BulletCooldown > 0) return;
+            if (skill) SkillCooldown = combat.Cooldown;
+            else PrimaryCooldown = combat.Cooldown;
+        }
 
+        private void FireBullet(MatchState world, CombatProfile combat)
+        {
             Fp dirX;
             Fp dirY;
             if (AimYaw >= 0 && AimYaw <= 254)
@@ -170,11 +212,26 @@ namespace JoyGame.Game
                 FaceVector(FaceDir, out dirX, out dirY);
             }
 
-            world.SpawnBullet(this, dirX, dirY);
-            BulletCooldown = GameConfig.BulletCooldown;
+            world.SpawnBullet(this, dirX, dirY, combat);
             ArrowGoneTicks = GameConfig.ArrowGoneTicks;
             // 与模板一致：只有真正生成箭才播弓弦声，被冷却吞掉的连点不响。
-            FiredThisTick = true;
+            FiredKind = combat.BulletKind;
+        }
+
+        /// <summary>盾撞前冲：分小步调用 Move，避免一次跨过墙体/穿过敌人。</summary>
+        public void Dash(LevelMap map, int dir, float cells)
+        {
+            if (map == null || cells <= 0f) return;
+
+            const float stepCells = 0.25f;
+            int steps = (int)System.Math.Ceiling(cells / stepCells);
+            if (steps < 1) steps = 1;
+
+            Fp stepLen = Joy.JMath.Fixed.Div(Joy.JMath.Fixed.FromFloat(cells),
+                                             Joy.JMath.Fixed.FromInt(steps));
+            FaceVector(dir, out Fp ux, out Fp uy);
+            for (int i = 0; i < steps; i++)
+                Move(map, Joy.JMath.Fixed.Mul(ux, stepLen), Joy.JMath.Fixed.Mul(uy, stepLen));
         }
 
         /// <summary>模板 protocol.h 的 input_to_dir：0=下 1=左 2=右 3=上。</summary>
@@ -193,9 +250,9 @@ namespace JoyGame.Game
             dy = 0;
             switch (faceDir)
             {
-                case 0: dy = Joy.JMath.Fixed.One(); break;                    // 下
+                case 0: dy = Joy.JMath.Fixed.One(); break;                              // 下
                 case 1: dx = Joy.JMath.Fixed.Sub(0, Joy.JMath.Fixed.One()); break;      // 左
-                case 2: dx = Joy.JMath.Fixed.One(); break;                    // 右
+                case 2: dx = Joy.JMath.Fixed.One(); break;                              // 右
                 default: dy = Joy.JMath.Fixed.Sub(0, Joy.JMath.Fixed.One()); break;     // 上
             }
         }
@@ -218,6 +275,7 @@ namespace JoyGame.Game
             DeathTimer = 0;
             MoveBits = 0;
             AttackPressed = false;
+            SkillPressed = false;
         }
     }
 }
