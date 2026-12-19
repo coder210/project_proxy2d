@@ -19,7 +19,7 @@
 /* ---- C# 宿主状态（与 joy examples/csharp_host 同一套入口契约）---- */
 static csx_p        s_csx = NULL;
 static csx_method_p s_on_init = NULL;
-static csx_method_p s_on_frame = NULL;
+static csx_method_p s_on_update = NULL;
 static csx_method_p s_on_shutdown = NULL;
 
 static int    s_smoke_frames = 0;
@@ -339,11 +339,12 @@ bool clr_host_init(int argc, char* argv[])
     }
     JPROBE("H7 after csx_load_assembly");
 
-    /* 入口契约见 joy modules/cs/joy_cs_entry.h：JoyGame.JoyEntry.OnInit/OnFrame/OnShutdown */
+    /* 本项目入口契约：JoyGame.JoyEntry.OnInit/OnUpdate/OnShutdown。
+     * 名字与 joy examples 的 OnFrame 不同，宿主按字符串查找，必须与 C# 侧一致。 */
     s_on_init = csx_find_method(s_csx, "JoyGame", "JoyEntry", "OnInit", 3);
-    s_on_frame = csx_find_method(s_csx, "JoyGame", "JoyEntry", "OnFrame", 1);
+    s_on_update = csx_find_method(s_csx, "JoyGame", "JoyEntry", "OnUpdate", 1);
     s_on_shutdown = csx_find_method(s_csx, "JoyGame", "JoyEntry", "OnShutdown", 0);
-    if (!s_on_init || !s_on_frame || !s_on_shutdown) {
+    if (!s_on_init || !s_on_update || !s_on_shutdown) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[cs] JoyEntry methods not found");
         return false;
     }
@@ -419,7 +420,7 @@ SDL_AppResult clr_host_iterate()
 
     {
         void* args[1] = { &dt };
-        csx_invoke_method(s_csx, s_on_frame, args);
+        csx_invoke_method(s_csx, s_on_update, args);
     }
     csx_input_end_frame();
 
@@ -439,7 +440,7 @@ void clr_host_quit()
 {
     if (s_csx && s_on_shutdown) csx_invoke_method(s_csx, s_on_shutdown, NULL);
     if (s_on_init) csx_method_free(s_on_init);
-    if (s_on_frame) csx_method_free(s_on_frame);
+    if (s_on_update) csx_method_free(s_on_update);
     if (s_on_shutdown) csx_method_free(s_on_shutdown);
     if (s_csx) csx_release(s_csx);
     s_csx = NULL;

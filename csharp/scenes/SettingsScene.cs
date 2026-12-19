@@ -43,6 +43,7 @@ namespace JoyGame.Scenes
         private bool _portFocused;
         private bool _prevMouseLeft;
         private float _ipX, _ipY, _ipW, _ipH;
+        private int _layoutWidth;
 
         public SettingsScene(GameApp app) : base(app, "Settings") { }
 
@@ -75,6 +76,38 @@ namespace JoyGame.Scenes
         {
             Joy.Host.log("[settings scene] start...");
 
+            _layoutWidth = App.Width;
+            CreateControls();
+
+        }
+
+        public override void Relayout()
+        {
+            if (_layoutWidth == App.Width) return;
+            _layoutWidth = App.Width;
+
+            // 输入框/下拉框没有 SetPosition/SetSize；按新宽度重建并恢复当前文本/焦点。
+            string ipText = _ipCombo != null
+                ? Joy.R2d.ComboboxInput.GetText(_ipCombo) : App.Settings.ServerIp;
+            string portText = _portInput != null
+                ? Joy.R2d.Inputbox.GetText(_portInput)
+                : App.Settings.ServerPort.ToString(CultureInfo.InvariantCulture);
+            bool ipFocused = _ipFocused;
+            bool portFocused = _portFocused;
+
+            DestroyControls();
+            CreateControls();
+
+            Joy.R2d.ComboboxInput.SetText(_ipCombo, ipText ?? App.Settings.ServerIp);
+            Joy.R2d.Inputbox.SetText(_portInput, portText ?? string.Empty);
+            _ipFocused = ipFocused;
+            _portFocused = portFocused;
+            if (ipFocused) Joy.R2d.ComboboxInput.Focus(_ipCombo);
+            if (portFocused) Joy.R2d.Inputbox.Focus(_portInput);
+        }
+
+        private void CreateControls()
+        {
             Font font24 = App.Content.FontBig;    // 模板 GetSimheiFont24() = 24px
             Cell(0, 1, out _ipX, out _ipY, out _ipW, out _ipH);
 
@@ -134,8 +167,6 @@ namespace JoyGame.Scenes
             Joy.R2d.Button.SetTextOffset(_backButton, 0, 3.0f);
             Joy.R2d.Button.SetTextx(_backButton, font24, "返回", 0, 0, 0, 255);
 
-            // 模板 settings_scene：进设置页用独立设备循环试听 BGM，滑块可实时听到音乐音量。
-            App.Audio.StartPreviewBgm();
         }
 
         // C 侧按 (rgba >> 24) / >> 16 / >> 8 / & 0xFF 取 R/G/B/A，即 0xRRGGBBAA。
@@ -559,6 +590,11 @@ namespace JoyGame.Scenes
             App.Audio.StopPreviewBgm();
             // 切场景/返回时收起软键盘，避免键盘悬在下一个页面上
             App.Input.HideSoftKeyboard();
+            DestroyControls();
+        }
+
+        private void DestroyControls()
+        {
             Free(_ipCombo, Joy.R2d.ComboboxInput.Destroy);
             Free(_portInput, Joy.R2d.Inputbox.Destroy);
             Free(_bgmSlider, Joy.R2d.Slider.Destroy);
@@ -566,6 +602,13 @@ namespace JoyGame.Scenes
             Free(_fullscreenCb, Joy.R2d.Checkbox.Destroy);
             Free(_collisionCb, Joy.R2d.Checkbox.Destroy);
             Free(_backButton, Joy.R2d.Button.Destroy);
+            _ipCombo = null;
+            _portInput = null;
+            _bgmSlider = null;
+            _sfxSlider = null;
+            _fullscreenCb = null;
+            _collisionCb = null;
+            _backButton = null;
         }
 
         private static void Free<T>(T obj, Action<T> destroy)

@@ -83,6 +83,7 @@ namespace JoyGame.Scenes
         private float _dragMoved;
         private bool _scrollConsumed;
         private bool _prevMouseLeft;
+        private int _layoutWidth;
 
         public LevelSelectScene(GameApp app, GameModeKind mode) : base(app, "LevelSelect")
         {
@@ -102,6 +103,7 @@ namespace JoyGame.Scenes
         {
             Joy.Host.log("[level select scene] start...");
 
+            _layoutWidth = App.Width;
             _selected = App.SelectedLevel >= 1 && App.SelectedLevel <= MetaCount
                 ? App.SelectedLevel - 1 : 0;
             _tipActive = false;
@@ -134,6 +136,45 @@ namespace JoyGame.Scenes
 
             float s = Scale;
             _view = Joy.R2d.Scrollview.Create(App.R2d, 0f, 0f, 1f, 1f);
+
+            for (int i = 0; i < MetaCount; i++)
+            {
+                _baseY[i] = ListY + i * RowSpacing;
+                _buttons[i] = Joy.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
+                ApplyPaperButton(_buttons[i]);
+            }
+
+            _confirm = Joy.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
+            ApplyPaperButton(_confirm);
+            Joy.R2d.Button.SetTextOffset(_confirm, 0, 2f);
+            Joy.R2d.Button.SetTextx(_confirm, App.Content.FontBig, "开始",
+                0, 0, 0, 255);
+
+            _back = Joy.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
+            ApplyPaperButton(_back);
+            Joy.R2d.Button.SetTextOffset(_back, 0, 2f);
+            Joy.R2d.Button.SetTextx(_back, App.Content.FontBig, "返回",
+                0, 0, 0, 255);
+
+            ApplyLayout();
+        }
+
+        public override void Relayout()
+        {
+            if (_layoutWidth == App.Width) return;
+            _layoutWidth = App.Width;
+            ApplyLayout();
+        }
+
+        /// <summary>
+        /// 所有保留控件的布局集中在这里：Button.SetPosition/SetSize 用的是像素坐标，
+        /// 必须在逻辑宽度变化后重设，否则 Painter 绘制会跟着新宽度走、按钮和滚动条
+        /// 却停在 Load 时的旧坐标。
+        /// </summary>
+        private void ApplyLayout()
+        {
+            float s = Scale;
+
             if (_view != null)
             {
                 Joy.R2d.Scrollview.SetViewPx(_view, ListX * s + App.UiOffsetX, ListY * s, ListW * s, ListH * s);
@@ -143,37 +184,26 @@ namespace JoyGame.Scenes
 
             for (int i = 0; i < MetaCount; i++)
             {
-                _baseY[i] = ListY + i * RowSpacing;
-                float cxPx = (ListX + ListW * 0.5f) * s + App.UiOffsetX;
-                float cyPx = (_baseY[i] + RowH * 0.5f) * s;
-                _buttons[i] = Joy.R2d.Button.Create(App.R2d,
-                    cxPx / App.Width, cyPx / App.Height,
-                    (ListW * s) / App.Width, (RowH * s) / App.Height);
-                ApplyPaperButton(_buttons[i]);
+                if (_buttons[i] == null) continue;
+                Joy.R2d.Button.SetSize(_buttons[i], ListW * s, RowH * s);
             }
+
+            Joy.R2d.Button.SetSize(_confirm, 116f * s, 32f * s);
+            Joy.R2d.Button.SetSize(_back, 96f * s, 32f * s);
+
+            // Button.Create 创建时给的是归一化中心；SetPosition 收的是左上角像素坐标。
+            float confirmCx = App.Width - 82f * s;
+            float confirmCy = 286f * s;
+            Joy.R2d.Button.SetPosition(_confirm,
+                confirmCx - 116f * s * 0.5f, confirmCy - 32f * s * 0.5f);
+
+            float backCx = 280f * s + App.UiOffsetX;
+            float backCy = 286f * s;
+            Joy.R2d.Button.SetPosition(_back,
+                backCx - 96f * s * 0.5f, backCy - 32f * s * 0.5f);
+
             ApplyLevelScroll();
             EnsureSelectedVisible();
-
-            {
-                float cxPx = App.Width - 82f * s;
-                _confirm = Joy.R2d.Button.Create(App.R2d,
-                    cxPx / App.Width, (286f * s) / App.Height,
-                    (116f * s) / App.Width, (32f * s) / App.Height);
-                ApplyPaperButton(_confirm);
-                Joy.R2d.Button.SetTextOffset(_confirm, 0, 2f);
-                Joy.R2d.Button.SetTextx(_confirm, App.Content.FontBig, "开始",
-                    0, 0, 0, 255);
-            }
-            {
-                float cxPx = 280f * s + App.UiOffsetX;
-                _back = Joy.R2d.Button.Create(App.R2d,
-                    cxPx / App.Width, (286f * s) / App.Height,
-                    (96f * s) / App.Width, (32f * s) / App.Height);
-                ApplyPaperButton(_back);
-                Joy.R2d.Button.SetTextOffset(_back, 0, 2f);
-                Joy.R2d.Button.SetTextx(_back, App.Content.FontBig, "返回",
-                    0, 0, 0, 255);
-            }
         }
 
         private static void ApplyPaperButton(Button btn)

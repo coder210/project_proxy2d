@@ -35,6 +35,12 @@ namespace JoyGame.Scenes
         public Scene Current => _current;
         public string CurrentName => _current != null ? _current.Name : "";
 
+        /// <summary>窗口/逻辑宽度变化后通知当前场景重排保留控件。</summary>
+        public void Relayout()
+        {
+            if (_current != null) _current.Relayout();
+        }
+
         private static void Adopt(ref Scene slot, Scene next)
         {
             if (next == null) return;

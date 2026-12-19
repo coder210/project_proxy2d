@@ -70,6 +70,7 @@ namespace JoyGame.Scenes
         private bool _scrollConsumed;
         private bool _prevMouseLeft;
         private bool _nicknameFocused;
+        private int _layoutWidth;
 
         public CharacterSelectScene(GameApp app, GameModeKind mode) : base(app, "CharSelect")
         {
@@ -84,11 +85,57 @@ namespace JoyGame.Scenes
             Font font24 = App.Content.FontBig;
             _weaponRenderer = new HeldWeaponRenderer(App);
             int n = Math.Min(CharacterCatalog.All.Count, MaxCharacters);
+            _layoutWidth = App.Width;
+
+            _cardView = Joy.R2d.Scrollview.Create(App.R2d, 0f, 0f, 1f, 1f);
+
+            for (int i = 0; i < n; i++)
+            {
+                _cards[i] = Joy.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
+                ApplyPaperButton(_cards[i]);
+            }
+
+            _selected = App.SelectedCharId >= 0 && App.SelectedCharId < n ? App.SelectedCharId : 0;
+
+            _confirm = Joy.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
+            ApplyPaperButton(_confirm);
+            Joy.R2d.Button.SetTextOffset(_confirm, 0, 3f * Scale);
+            Joy.R2d.Button.SetTextx(_confirm, font24, "开始游戏", 0, 0, 0, 255);
+
+            _back = Joy.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
+            ApplyPaperButton(_back);
+            Joy.R2d.Button.SetTextOffset(_back, 0, 3f * Scale);
+            Joy.R2d.Button.SetTextx(_back, font24, "返回", 0, 0, 0, 255);
+
+            ApplyLayout(App.SelectedNickname, false);
+        }
+
+        public override void Relayout()
+        {
+            if (_layoutWidth == App.Width) return;
+            _layoutWidth = App.Width;
+
+            // Inputbox 没有重定位接口，只能按新宽度重建；先保留文本与焦点。
+            string nickname = App.SelectedNickname;
+            bool focused = false;
+            if (_nickname != null)
+            {
+                nickname = Joy.R2d.Inputbox.GetText(_nickname) ?? nickname;
+                focused = Joy.R2d.Inputbox.IsFocused(_nickname);
+            }
+            ApplyLayout(nickname, focused);
+            _nicknameFocused = focused;
+        }
+
+        /// <summary>所有保留控件按当前逻辑宽度重新布局；昵称框在此重建。</summary>
+        private void ApplyLayout(string nickname, bool nicknameFocused)
+        {
             float s = Scale;
             float lw = App.Width;
             float lh = App.Height;
+            Font font24 = App.Content.FontBig;
+            int n = Math.Min(CharacterCatalog.All.Count, MaxCharacters);
 
-            _cardView = Joy.R2d.Scrollview.Create(App.R2d, 0f, 0f, 1f, 1f);
             if (_cardView != null)
             {
                 Joy.R2d.Scrollview.SetViewPx(_cardView, ListX * s + App.UiOffsetX, ListY * s, ListW * s, ListH * s);
@@ -98,40 +145,33 @@ namespace JoyGame.Scenes
 
             for (int i = 0; i < n; i++)
             {
-                float cxPx = (ListX + ListW * 0.5f) * s + App.UiOffsetX;
-                float cyPx = (ListY + i * RowSpacing + RowH * 0.5f) * s;
-                _cards[i] = Joy.R2d.Button.Create(App.R2d, cxPx / lw, cyPx / lh,
-                    (ListW * s) / lw, (RowH * s) / lh);
-                ApplyPaperButton(_cards[i]);
-                _cardX[i] = ListX * s + App.UiOffsetX;
-                _cardY[i] = (ListY + i * RowSpacing) * s;
+                if (_cards[i] == null) continue;
+                Joy.R2d.Button.SetSize(_cards[i], ListW * s, RowH * s);
             }
-            ApplyCardScroll();
 
-            _selected = App.SelectedCharId >= 0 && App.SelectedCharId < n ? App.SelectedCharId : 0;
-            EnsureSelectedVisible();
-
-            // 模板：昵称输入框锚定右边缘，x=LW-150、126x24、y=8。
+            if (_nickname != null)
+            {
+                Free(_nickname, Joy.R2d.Inputbox.Destroy);
+                _nickname = null;
+            }
             float ixPx = lw - 150f * s;
             _nickname = Joy.R2d.Inputbox.Create(App.R2d, ixPx / lw, (8f * s) / lh,
                 (126f * s) / lw, (24f * s) / lh, font24);
-            Joy.R2d.Inputbox.SetText(_nickname, App.SelectedNickname);
+            Joy.R2d.Inputbox.SetText(_nickname, nickname ?? string.Empty);
+            if (nicknameFocused) Joy.R2d.Inputbox.Focus(_nickname);
 
-            // 模板 character_select_scene.cpp：右下「开始游戏」中心 LW-82、116x32。
-            float cx = lw - 82f * s;
-            _confirm = Joy.R2d.Button.Create(App.R2d, cx / lw, (286f * s) / lh,
-                (116f * s) / lw, (32f * s) / lh);
-            ApplyPaperButton(_confirm);
-            Joy.R2d.Button.SetTextOffset(_confirm, 0, 3f * s);
-            Joy.R2d.Button.SetTextx(_confirm, font24, "开始游戏", 0, 0, 0, 255);
+            Joy.R2d.Button.SetSize(_confirm, 116f * s, 32f * s);
+            Joy.R2d.Button.SetSize(_back, 96f * s, 32f * s);
 
-            // 模板：左下「返回」中心 230、96x32。
-            cx = 230f * s + App.UiOffsetX;
-            _back = Joy.R2d.Button.Create(App.R2d, cx / lw, (286f * s) / lh,
-                (96f * s) / lw, (32f * s) / lh);
-            ApplyPaperButton(_back);
-            Joy.R2d.Button.SetTextOffset(_back, 0, 3f * s);
-            Joy.R2d.Button.SetTextx(_back, font24, "返回", 0, 0, 0, 255);
+            float confirmCx = lw - 82f * s;
+            Joy.R2d.Button.SetPosition(_confirm,
+                confirmCx - 116f * s * 0.5f, 286f * s - 32f * s * 0.5f);
+            float backCx = 230f * s + App.UiOffsetX;
+            Joy.R2d.Button.SetPosition(_back,
+                backCx - 96f * s * 0.5f, 286f * s - 32f * s * 0.5f);
+
+            ApplyCardScroll();
+            EnsureSelectedVisible();
         }
 
         private static void ApplyPaperButton(Button btn)
@@ -146,10 +186,12 @@ namespace JoyGame.Scenes
         {
             if (_cardView == null) return;
             float off = Joy.R2d.Scrollview.GetOffsetY(_cardView);
+            float s = Scale;
             int n = Math.Min(CharacterCatalog.All.Count, MaxCharacters);
             for (int i = 0; i < n; i++)
             {
-                _cardY[i] = (ListY + i * RowSpacing) * Scale + off;
+                _cardX[i] = ListX * s + App.UiOffsetX;
+                _cardY[i] = (ListY + i * RowSpacing) * s + off;
                 if (_cards[i] != null) Joy.R2d.Button.SetPosition(_cards[i], _cardX[i], _cardY[i]);
             }
         }

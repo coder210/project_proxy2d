@@ -11,8 +11,9 @@ namespace JoyGame
     /// native 宿主与 C# 之间的唯一入口边界。
     ///
     /// 桌面：hostfxr 通过 load_assembly_and_get_function_pointer 取 UCO 方法指针；
-    /// Android：mono_runtime_invoke 不能调 UCO，取同名 + Mono 后缀的普通方法。
-    /// 两套入口都只是薄壳，业务逻辑在 Mono 版本里，保证只有一份实现。
+    /// Android：mono_runtime_invoke 不能调 UCO，取 Mono 后缀别名。
+    /// native 侧只认 OnInit/OnUpdate/OnShutdown；脚本侧生命周期统一走
+    /// Initialize/Update/Shutdown（GameApp 上的方法同名），这里只有一份实现。
     /// </summary>
     public static class JoyEntry
     {
@@ -36,24 +37,24 @@ namespace JoyGame
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
         public static void OnInit(int width, int height, int smokeFrames)
         {
-            OnInitMono(width, height, smokeFrames);
+            Initialize(width, height, smokeFrames);
         }
 
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-        public static void OnFrame(float dt)
+        public static void OnUpdate(float dt)
         {
-            OnFrameMono(dt);
+            Update(dt);
         }
 
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
         public static void OnShutdown()
         {
-            OnShutdownMono();
+            Shutdown();
         }
 
-        // ---- 共享实现（桌面 UCO 薄壳 + Android Mono 入口） ----
+        // ---- 共享生命周期实现（脚本侧统一叫 Initialize / Update / Shutdown） ----
 
-        public static void OnInitMono(int width, int height, int smokeFrames)
+        public static void Initialize(int width, int height, int smokeFrames)
         {
             // 网络环境（WinSock）与模板 game.cpp 一致，在 SDL 初始化之前启动；
             // 之后所有 joy_sys_* socket（含局域网房间发现）都依赖它。
@@ -83,29 +84,47 @@ namespace JoyGame
 
             _app = new GameApp(width, height, smokeFrames);
             if (smokeFrames > 0) BindingSmokeCheck.Run();
-            _app.Start();
+            _app.Initialize();
             Joy.Host.log("[host] init " + width + "x" + height +
                          (smokeFrames > 0 ? " smoke=" + smokeFrames : ""));
         }
 
-        public static void OnFrameMono(float dt)
+        public static void Update(float dt)
         {
             if (_app == null) return;
-            _app.Tick(dt);
+            _app.Update(dt);
         }
 
-        public static void OnShutdownMono()
+        public static void Shutdown()
         {
-            Joy.Host.log("[host] shutdown frames=" + (_app != null ? _app.Frame : 0));
+            int frames = _app != null ? _app.Frame : 0;
             if (_app != null)
             {
                 // 模板 game_scene 析构时才落盘 checksum 记录；这里先拆场景再关音频，
                 // 保证退出/冒烟结束时 PlayScene::Destroy → MatchSession::Dispose 会执行。
-                _app.Scenes.Reset();
-                _app.Audio.Shutdown();
+                _app.Shutdown();
+                _app = null;
             }
+            Joy.Host.log("[host] shutdown frames=" + frames);
             Joy.Core.Gamepad.CloseAll();
             Joy.Sys.Socket.ReleaseNetenv();
+        }
+
+        // ---- Android Mono 入口兼容别名：原生侧按 "OnInitMono" 等名字查找 ----
+
+        public static void OnInitMono(int width, int height, int smokeFrames)
+        {
+            Initialize(width, height, smokeFrames);
+        }
+
+        public static void OnUpdateMono(float dt)
+        {
+            Update(dt);
+        }
+
+        public static void OnShutdownMono()
+        {
+            Shutdown();
         }
     }
 }

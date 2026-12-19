@@ -147,8 +147,7 @@ namespace JoyGame.Smoke
             {
                 if (app != null)
                 {
-                    app.Scenes.Reset();
-                    app.Audio.Shutdown();
+                    app.Shutdown();
                     if (hasSettingsSnapshot)
                     {
                         app.Settings.ServerIp = ipBefore;
@@ -179,7 +178,7 @@ namespace JoyGame.Smoke
 
         private static void Frame(GameApp app)
         {
-            app.Tick(Dt);
+            app.Update(Dt);
             // 正常由 clr_host_iterate 每帧调用；此处同步驱动时必须手动清边沿。
             Joy.Core.InputState.EndFrame();
         }

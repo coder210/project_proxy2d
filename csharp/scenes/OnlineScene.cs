@@ -77,6 +77,7 @@ namespace JoyGame.Scenes
         private bool _prevMouseLeft;
         private int _selected = -1;
         private int _lastRoomCount = -1;
+        private int _layoutWidth;
 
         private float _listX, _listY, _listW, _listH;
         private float _rowX, _rowW, _rowTop, _rowH, _rowPitch;
@@ -104,6 +105,39 @@ namespace JoyGame.Scenes
             Joy.Host.log("[lobby] start...");
             LanDiscovery.Get().Start();
 
+            _layoutWidth = App.Width;
+            CreateControls();
+            Layout();
+        }
+
+        public override void Relayout()
+        {
+            if (_layoutWidth == App.Width) return;
+            _layoutWidth = App.Width;
+
+            string ipText = _ipInput != null
+                ? Joy.R2d.Inputbox.GetText(_ipInput) : App.Settings.ServerIp;
+            string portText = _portInput != null
+                ? Joy.R2d.Inputbox.GetText(_portInput)
+                : App.Settings.ServerPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            bool ipFocused = _ipFocused;
+            bool portFocused = _portFocused;
+
+            DestroyControls();
+            CreateControls();
+            Layout();
+            _prevMouseLeft = false;
+
+            Joy.R2d.Inputbox.SetText(_ipInput, ipText ?? App.Settings.ServerIp);
+            Joy.R2d.Inputbox.SetText(_portInput, portText ?? string.Empty);
+            _ipFocused = ipFocused;
+            _portFocused = portFocused;
+            if (ipFocused) Joy.R2d.Inputbox.Focus(_ipInput);
+            if (portFocused) Joy.R2d.Inputbox.Focus(_portInput);
+        }
+
+        private void CreateControls()
+        {
             float s = Scale;
             float lw = App.Width;
             float lh = App.Height;
@@ -136,7 +170,6 @@ namespace JoyGame.Scenes
 
             _cancel = MakeDialogButton(DlgCancelX, "取消", f24, s, lw, lh, false);
             _connect = MakeDialogButton(DlgConnectX, "连接", f24, s, lw, lh, true);
-            Layout();
         }
 
         private Button MakeBottomButton(string label, int index, Font font,
@@ -584,6 +617,11 @@ namespace JoyGame.Scenes
         {
             App.Input.HideSoftKeyboard();
             LanDiscovery.Get().Stop();
+            DestroyControls();
+        }
+
+        private void DestroyControls()
+        {
             Free(_create, Joy.R2d.Button.Destroy);
             Free(_join, Joy.R2d.Button.Destroy);
             Free(_refresh, Joy.R2d.Button.Destroy);
@@ -593,6 +631,15 @@ namespace JoyGame.Scenes
             Free(_connect, Joy.R2d.Button.Destroy);
             Free(_ipInput, Joy.R2d.Inputbox.Destroy);
             Free(_portInput, Joy.R2d.Inputbox.Destroy);
+            _create = null;
+            _join = null;
+            _refresh = null;
+            _back = null;
+            _directOpen = null;
+            _cancel = null;
+            _connect = null;
+            _ipInput = null;
+            _portInput = null;
         }
 
         private static void Free<T>(T obj, Action<T> destroy)

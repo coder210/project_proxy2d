@@ -47,6 +47,7 @@ namespace JoyGame.Scenes
         private Button _retryButton;
         private Button _menuButton;
         private bool _prevMouseLeft;
+        private int _layoutWidth;
 
         private float Scale => App.Height / 320.0f;
 
@@ -66,6 +67,19 @@ namespace JoyGame.Scenes
             Joy.Host.log("[game over scene] start kind=" + _result.Kind +
                          " level=" + _result.LevelId + " mode=" + _result.Mode);
 
+            _layoutWidth = App.Width;
+            CreateButtons();
+        }
+
+        public override void Relayout()
+        {
+            if (_layoutWidth == App.Width) return;
+            _layoutWidth = App.Width;
+            ApplyButtonLayout();
+        }
+
+        private void CreateButtons()
+        {
             float s = Scale;
             string retryLabel = _result.Kind == GameResultKind.Defeat ? "重试本关" : "再战一局";
             // 模板 victory_scene.cpp：底部两枚 160x50 纸白按钮，中心 (150,275) / (330,275)。
@@ -82,6 +96,22 @@ namespace JoyGame.Scenes
             Painter.ApplyPaperButton(_menuButton);
             Joy.R2d.Button.SetTextOffset(_menuButton, 0, 3.0f * s);
             Joy.R2d.Button.SetTextx(_menuButton, App.Content.FontBig, "回主菜单", 0, 0, 0, 255);
+
+            ApplyButtonLayout();
+        }
+
+        private void ApplyButtonLayout()
+        {
+            float s = Scale;
+            float w = 160f * s;
+            float h = 50f * s;
+            float cy = 275f * s;
+            Joy.R2d.Button.SetSize(_retryButton, w, h);
+            Joy.R2d.Button.SetSize(_menuButton, w, h);
+            Joy.R2d.Button.SetPosition(_retryButton,
+                150f * s + App.UiOffsetX - w * 0.5f, cy - h * 0.5f);
+            Joy.R2d.Button.SetPosition(_menuButton,
+                330f * s + App.UiOffsetX - w * 0.5f, cy - h * 0.5f);
         }
 
         public override void Update(float dt)

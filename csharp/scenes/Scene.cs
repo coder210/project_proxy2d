@@ -20,6 +20,12 @@ namespace JoyGame.Scenes
         }
 
         public virtual void Load() { }
+        /// <summary>
+        /// 自适应逻辑宽度变化时调用。保留控件（Button/Scrollview/Inputbox 等）在 Load 里
+        /// 只创建一次，布局必须在这里按新的 App.Width / App.UiOffsetX 重设。
+        /// Painter 的即时绘制每帧用当前宽度，无需在这里处理。
+        /// </summary>
+        public virtual void Relayout() { }
         public virtual void HandleEvent(InputFrame input) { }
         public virtual void HandleUiEvent(InputFrame input) { }
         public virtual void Update(float dt) { }

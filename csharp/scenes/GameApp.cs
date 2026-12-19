@@ -137,9 +137,12 @@ namespace JoyGame.Scenes
             Scenes.PostUserEvent(PlayScene.GameResultEvent, (int)result.Kind);
         }
 
-        public void Start()
+        public void Initialize()
         {
             Content.Load(R2d);
+            // 首个场景 Load 前先按真实渲染尺寸确定逻辑宽度，避免控件在 Load 里
+            // 用初始 480 宽度算坐标、首帧再被 ApplyAdaptivePresentation 改掉。
+            ApplyAdaptivePresentation();
             // 模板 main.cpp：专用服不进菜单；冒烟夹具也可直达 PlayScene。
             // 直接把当前 Mode 带进去，配合 --mode host/client 做双进程联调。
             if (Mode == GameModeKind.Server ||
@@ -217,7 +220,7 @@ namespace JoyGame.Scenes
             }
         }
 
-        public void Tick(float dt)
+        public void Update(float dt)
         {
             if (dt < 0f) dt = 0f;
             if (dt > 0.05f) dt = 0.05f;
@@ -232,7 +235,10 @@ namespace JoyGame.Scenes
                 _fpsFrames = 0;
             }
 
+            int oldWidth = Width;
             ApplyAdaptivePresentation();
+            // 窗口缩放会改变自适应逻辑宽度；此时只重排保留控件，不重建场景。
+            if (Width != oldWidth) Scenes.Relayout();
             Input.BeginFrame(R2d);
             Scenes.HandleEvent(Input);
             ProcessUserEvents();
@@ -244,6 +250,16 @@ namespace JoyGame.Scenes
             Joy.R2d.R2dRenderer.Begin(R2d);
             Scenes.Render();
             Joy.R2d.R2dRenderer.End(R2d);
+        }
+
+        /// <summary>
+        /// 脚本侧生命周期收尾：拆场景、关音频。进程级的 Gamepad/Socket 清理
+        /// 仍由宿主入口负责，避免 SettingsSmokeCheck 这类临时 GameApp 重复释放。
+        /// </summary>
+        public void Shutdown()
+        {
+            Scenes.Reset();
+            Audio.Shutdown();
         }
     }
 }
