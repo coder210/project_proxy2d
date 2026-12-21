@@ -68,8 +68,7 @@ namespace JoyGame.Render
             Available = idleFrames > 0;
             Joy.Scene.Animator.SetDefaultState(_anim, "idle");
 
-            // hit / knocked 与模板一样是"已定义但暂无触发源"的休眠状态：
-            // 本场景还没有受击/击退结算点去置 trigger，日后接上即可播放。
+            // hit 状态已定义但当前没有触发源；knocked 由 Update 的 knockedTrigger 触发。
 
             // 任意态 → 死亡（bool dead）：放第一条，优先于攻击/击退；死亡态无出向过渡。
             int t = Joy.Scene.Animator.AddAnyTransition(_anim, "death");

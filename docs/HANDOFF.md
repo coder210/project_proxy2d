@@ -99,7 +99,7 @@ UI 组件：`csharp/components/MenuComponent.cs`、`PauseComponent.cs`、`TouchC
 
 ### 2.2 可直接复用的运行时设施
 
-- `GameApp`（`csharp/scenes/GameApp.cs`，`internal sealed`）：`Window`、`R2d`、`Width`、`Height`、`SmokeFrames`、`Content`、`Input`、`Settings`、`Scenes`、`SelectedCharId`、`SelectedLevel`、`SelectedNickname`、`Mode`、`SetMode()`、`Frame`、`Fps`。`Tick()` 里每帧 `Input.BeginFrame → Scenes.HandleEvent → ProcessUserEvents → Update → ProcessPending → Render`。
+- `GameApp`（`csharp/scenes/GameApp.cs`，`internal sealed`）：`Window`、`R2d`、`Width`、`Height`、`SmokeFrames`、`Content`、`Input`、`Settings`、`Scenes`、`SelectedCharId`、`SelectedLevel`、`SelectedNickname`、`Mode`、`SetMode()`、`Frame`、`Fps`。`Initialize()` 加载内容与首个场景；`Update()` 每帧先 `ApplyAdaptivePresentation`，逻辑宽度变化时 `Scenes.Relayout()`，再 `Input.BeginFrame → Scenes.HandleEvent → ProcessUserEvents → Scenes.Update → Scenes.ProcessPending → Render`；`Shutdown()` 拆场景并关音频。
 - `InputFrame`：`WindowX/Y`、`MouseX/Y`、`MouseLeft`、`MouseLeftDown`、`AnyKeyDown`、`GetKey(scancode)`、`GetKeyDown(scancode)`、`SetSimulatedKey/ClearSimulatedKeys`（冒烟用）。
 - `Painter`：`Fill`、`Stroke`、`Line`、`Text`、`TextCenter`、`TextWidth`、`Sprite`。
 - `Content`：`Load(r2d)`、`PlayerImage`、`EnemyImage`、`FontSmall/FontBig/FontTitle`、`PlayerW/H`、`EnemyW/H`、`HasCjkFont`。

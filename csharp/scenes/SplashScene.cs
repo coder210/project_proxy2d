@@ -8,8 +8,8 @@ namespace JoyGame.Scenes
     /// <summary>
     /// 模板 scenes/splash_scene.cpp 的 1:1 移植。
     /// 字段、时间分段（0.5 / 2.5 / 3.0）、Logo 几何与文案均照抄；
-    /// 3.0s 后 requestTransition(MainScene) —— MainScene 尚未移植，登记到 pending 后
-    /// 由宿主在 Tick 末尾消费；本轮只提供 SplashScene，过渡目标暂为 null（停留在 Splash）。
+    /// 3.0s 后通过 RequestTransition(new MainScene(App)) 进入主菜单，
+    /// 由 SceneManager 在 ProcessPending 时完成切换。
     /// </summary>
     internal sealed class SplashScene : Scene
     {

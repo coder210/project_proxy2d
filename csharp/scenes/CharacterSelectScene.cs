@@ -27,7 +27,7 @@ namespace JoyGame.Scenes
     /// <summary>
     /// 模板 scenes/character_select_scene.cpp/.h 的 C# 移植：
     /// 左侧可滚动角色列表 + 右侧大立绘/属性详情 + 昵称输入框 + 开始/返回按钮。
-    /// 后续场景（LevelSelect / Loading / Online）尚未移植，确认按钮先记录选择并打日志。
+    /// 确认按钮按模式进入 LoadingScene（客户端）或 LevelSelectScene（其余）。
     /// </summary>
     internal sealed class CharacterSelectScene : Scene
     {
@@ -377,7 +377,7 @@ namespace JoyGame.Scenes
             if (_mode == GameModeKind.Single)
                 App.Scenes.RequestTransition(new MainScene(App));
             else
-                Joy.Host.log("[charselect] mode=" + _mode + " -> Online (not ported yet)");
+                Joy.Host.log("[charselect] mode=" + _mode + " -> Online (no transition stub)");
         }
 
         public override void Render()

@@ -10,13 +10,9 @@ using Scene = Joy.Scene.Scene;
 namespace JoyGame.Scenes
 {
     /// <summary>
-    /// 模板 scenes/game_scene.cpp 的 C# 骨架移植（阶段 A + 层结构 + 最小移动）：
-    /// - 固定步长 30Hz 逻辑循环
-    /// - 静态地图 + 相机跟随玩家
-    /// - 玩家定点移动（键盘/摇杆共用输入位）+ 分轴墙体碰撞
-    /// - 敌人计数 HUD + FPS/Frame
-    /// - PauseComponent / TouchControls 按模板顺序挂载（仅本地玩家）
-    /// 后续阶段 C/D 会在此挂完整实体玩法与帧同步网络。
+    /// 游戏场景的调度层：把输入、网络、固定步长模拟、渲染和结算按固定顺序串起来。
+    /// 具体战斗规则在 MatchState，网络收发在 MatchSession，画面在 BattleRenderer，
+    /// 结算观察在 GameResultTracker；本类只负责驱动它们，并处理模式差异分支。
     /// </summary>
     internal sealed class PlayScene : Scene
     {
@@ -30,7 +26,8 @@ namespace JoyGame.Scenes
         public const int VictoryTriggered = GameResultTriggered;
 
         private readonly NetModeConfig _cfg;
-        // 模式差异只在三个地方体现：世界怎么起、本地玩家怎么进、暂停是否冻结模拟。
+        // 模式差异分散在：世界与本地玩家的进入（BeginMatch）、局域网广播（StartLanBeacon）、
+        // 本地输入/暂停层（CreateLocalUi）、暂停是否冻结模拟（Update / AdvanceLogicFrame）。
         private readonly bool _hasLocalInput;
         private readonly bool _pauseSimOnOpen;
         private LevelMap _map;
@@ -86,9 +83,8 @@ namespace JoyGame.Scenes
             _renderer.Reset();
             _results = new GameResultTracker(App, _hasLocalInput, _cfg.EndOnLocalDeath);
 
-            // 模板 OnStart/initAuthoritative 的顺序：
-            // 权威端先铺初始敌人；本地玩家通过 join 命令在第一个逻辑帧创建；
-            // 客户端不 spawn，等 loading 快照重建世界后再回 join。
+            // 权威端先铺初始敌人；单机直接建本地玩家，房主/专用服通过 join 命令
+            // 在第一个逻辑帧创建；客户端不 spawn，等 loading 快照重建世界后再回 join。
             BeginMatch();
             _net.Start();
 
@@ -345,7 +341,7 @@ namespace JoyGame.Scenes
             return (deg * 255) / 360;
         }
 
-        // 单机临时种子；P3 联机时改由服务端 loading 快照下发。
+        // 本地/权威端的关卡派生种子；联机客户端在 loading 快照里由服务端 seed 覆盖。
         private static int SeedForLevel(int level)
         {
             return unchecked((int)(0x9E3779B1u + (uint)level * 2654435761u));
@@ -403,7 +399,7 @@ namespace JoyGame.Scenes
             _lanBeaconTimer = 0f;
             // 模板 destroyPlayerAudio：停止 BGM 并释放游戏内音频设备。
             App.Audio.StopGame();
-            // 模板顺序：pause → debug → gcl（本阶段无独立 DebugLayer）。
+            // 模板顺序：pause → debug → gcl（当前没有独立 DebugLayer）。
             if (_pauseLayer != null) { _pauseLayer.Destroy(); _pauseLayer = null; }
             if (_gcl != null) { _gcl.Destroy(); _gcl = null; }
             _inputState = null;

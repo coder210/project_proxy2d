@@ -15,11 +15,11 @@ using Scene = Joy.Scene.Scene;
 namespace JoyGame.Smoke
 {
     /// <summary>
-    /// P1 新绑定链路的 C# 侧自检，只在 --smoke 下运行。验证三件事：
+    /// IDL 绑定链路的 C# 侧自检，只在 --smoke 下运行。验证三件事：
     ///   1) IDL 驱动的 internal call 能从 C# 走到共享 thunk；
     ///   2) C 层创建的句柄在脚本层表现为强类型对象（public API 无 IntPtr）；
     ///   3) 对象被 GC 后 C 侧自动析构，句柄计数配平。
-    /// 旧的 Joy.* 胶水与业务调用点完全不动。
+    /// 业务层通过 Joy.* 强类型 API 调用；互操作入口的 IntPtr 不属于公开 API。
     /// </summary>
     internal static class BindingSmokeCheck
     {
@@ -150,7 +150,7 @@ namespace JoyGame.Smoke
             return stickOk && dpadOk && clearOk;
         }
 
-        /* P4 前置检查：新链路 public 入口不能把 IntPtr / 裸句柄暴露给业务层。 */
+        /* 前置检查：公开入口不能把 IntPtr / 裸句柄暴露给业务层。 */
         private static bool PublicApiHasNoRawPointers()
         {
             foreach (Type t in typeof(Joy.Diagnostics).Assembly.GetTypes())

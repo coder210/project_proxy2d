@@ -396,7 +396,7 @@ namespace JoyGame.Game
 
             Cleanup();
 
-            // P1 只跑玩家；敌人生成/AI 在 P2 通过 Start() 打开。
+            // 开局后维持刷怪并判定胜负；未开局时只推进已有实体，不刷怪也不结算。
             if (Started)
             {
                 EnemySpawner.Maintain(this);

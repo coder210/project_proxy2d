@@ -116,7 +116,7 @@ namespace JoyGame.Game
                 Path.Clear();
                 FaceTowards(target);
 
-                // P0 先用冷却式接触攻击占位；P2 换成模板的近战事件系统。
+                // 近战按冷却直接扣血；当前没有独立的近战事件系统。
                 if (AttackTimer == 0)
                 {
                     AttackTimer = GameConfig.AttackDuration;

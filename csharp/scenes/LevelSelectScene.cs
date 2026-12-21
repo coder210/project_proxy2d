@@ -19,7 +19,7 @@ namespace JoyGame.Scenes
     /// 模板 scenes/level_select_scene.cpp/.h 的 C# 移植：
     /// 8 关 Master-Detail 列表、地图可用性探测、迷你地图预览、难度/敌人数、
     /// “制作中”模态提示、滚动列表与键盘/鼠标导航。
-    /// LoadingScene 尚未移植，确认按钮先记录选择并打日志。
+    /// 确认按钮进入 LoadingScene，返回按钮回到 CharacterSelectScene。
     /// </summary>
     internal sealed class LevelSelectScene : Scene
     {
