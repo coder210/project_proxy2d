@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 
 namespace ProjectProxy2D.Render
@@ -11,7 +10,7 @@ namespace ProjectProxy2D.Render
     internal static class AssetPaths
     {
         private static readonly string Root =
-            Environment.GetEnvironmentVariable("JOY_DATA_DIR") ?? string.Empty;
+            GameEnv.Get("JOY_DATA_DIR") ?? string.Empty;
 
         /// <summary>把 "levels/level1.tmj" 这类仓库内相对路径解析成 System.IO 可读的路径。</summary>
         public static string Resolve(string relative)

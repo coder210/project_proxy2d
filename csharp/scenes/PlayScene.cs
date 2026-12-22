@@ -1,4 +1,3 @@
-using System;
 using ProjectProxy2D.Config;
 using ProjectProxy2D.Game;
 using ProjectProxy2D.Components;
@@ -176,7 +175,7 @@ namespace ProjectProxy2D.Scenes
             // 模板 main.cpp 的 F1：全局切换调试 HUD，不受暂停菜单影响。
             if (input.GetKeyWasPressed(Scancodes.F1)) _renderer.ShowDebugHud = !_renderer.ShowDebugHud;
             if (_pauseLayer != null && _pauseLayer.HandleEvent(input)) return;
-            HandleGameplayKeyboard(input);
+            HandleGameplayBindings(input);
         }
 
         public override void HandleUiEvent(InputFrame input)
@@ -191,9 +190,10 @@ namespace ProjectProxy2D.Scenes
         }
 
         /// <summary>
-        /// 暂停时清空输入快照，避免恢复后残留上一帧的方向/攻击。
+        /// 键盘/手柄统一走 App.Bindings 的动作解析；暂停时清空输入快照，
+        /// 避免恢复后残留上一帧的方向/攻击。
         /// </summary>
-        private void HandleGameplayKeyboard(InputFrame input)
+        private void HandleGameplayBindings(InputFrame input)
         {
             if (_inputState == null) return;
             if (_pauseLayer != null && _pauseLayer.IsOpen)
@@ -204,15 +204,7 @@ namespace ProjectProxy2D.Scenes
                 _inputState.SetGamepadSkill(false);
                 return;
             }
-
-            int mask = 0;
-            if (input.GetKey(Scancodes.W) || input.GetKey(Scancodes.Up)) mask |= Protocol.InputUp;
-            if (input.GetKey(Scancodes.S) || input.GetKey(Scancodes.Down)) mask |= Protocol.InputDown;
-            if (input.GetKey(Scancodes.A) || input.GetKey(Scancodes.Left)) mask |= Protocol.InputLeft;
-            if (input.GetKey(Scancodes.D) || input.GetKey(Scancodes.Right)) mask |= Protocol.InputRight;
-            if (input.GetKey(Scancodes.Space)) mask |= Protocol.InputAttack;
-            if (input.GetKey(Scancodes.J)) mask |= Protocol.InputSkill;
-            _inputState.SetKeyboard(mask);
+            App.Bindings.Apply(_inputState, input);
         }
 
         // ---------------- 固定步长循环 ----------------
@@ -355,7 +347,7 @@ namespace ProjectProxy2D.Scenes
 
         private static GameResultKind ReadForcedResult()
         {
-            string value = Environment.GetEnvironmentVariable("PROXY2D_FORCE_GAME_RESULT");
+            string value = GameEnv.Get("PROXY2D_FORCE_GAME_RESULT");
             if (string.IsNullOrEmpty(value)) return GameResultKind.None;
             if (!int.TryParse(value, out int code)) return GameResultKind.None;
             switch (code)

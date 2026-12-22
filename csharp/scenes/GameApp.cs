@@ -1,4 +1,3 @@
-using System;
 using ProjectProxy2D.Scenes;
 using ProjectProxy2D.Audio;
 using ProjectProxy2D.Config;
@@ -36,6 +35,8 @@ namespace ProjectProxy2D.Scenes
         public Content Content { get; } = new Content();
         public InputFrame Input { get; } = new InputFrame();
         public SettingsStore Settings { get; } = new SettingsStore();
+        /// <summary>统一输入绑定：键盘/手柄都先解析成动作，再交给场景消费。</summary>
+        public BindingInput Bindings { get; } = new BindingInput(new BindingStore());
         /// <summary>音频：游戏内音效/BGM、UI 音效与设置页试听统一入口。</summary>
         public AudioManager Audio { get; } = new AudioManager();
         public ProjectProxy2D.Scenes.SceneManager Scenes { get; } = new ProjectProxy2D.Scenes.SceneManager();
@@ -79,7 +80,7 @@ namespace ProjectProxy2D.Scenes
         /// </summary>
         private void ApplyLaunchOverrides()
         {
-            string mode = Environment.GetEnvironmentVariable("PROXY2D_MODE");
+            string mode = GameEnv.Get("PROXY2D_MODE");
             if (!string.IsNullOrEmpty(mode))
             {
                 switch (mode.ToLowerInvariant())
@@ -91,10 +92,10 @@ namespace ProjectProxy2D.Scenes
                 }
             }
 
-            string ip = Environment.GetEnvironmentVariable("PROXY2D_SERVER_IP");
+            string ip = GameEnv.Get("PROXY2D_SERVER_IP");
             if (!string.IsNullOrEmpty(ip)) Settings.ServerIp = ip;
 
-            string port = Environment.GetEnvironmentVariable("PROXY2D_SERVER_PORT");
+            string port = GameEnv.Get("PROXY2D_SERVER_PORT");
             if (int.TryParse(port, out int parsedPort) && parsedPort > 0)
                 Settings.ServerPort = parsedPort;
         }
@@ -146,7 +147,7 @@ namespace ProjectProxy2D.Scenes
             // 模板 main.cpp：专用服不进菜单；冒烟夹具也可直达 PlayScene。
             // 直接把当前 Mode 带进去，配合 --mode host/client 做双进程联调。
             if (Mode == GameModeKind.Server ||
-                Environment.GetEnvironmentVariable("PROXY2D_START_PLAY") == "1")
+                GameEnv.Get("PROXY2D_START_PLAY") == "1")
                 Scenes.Push(new PlayScene(this));
             else
                 Scenes.Push(new SplashScene(this));
@@ -182,6 +183,13 @@ namespace ProjectProxy2D.Scenes
                          code == SettingsScene.SettingsBack)
                 {
                     Scenes.Change(new MainScene(this));
+                }
+                else if (type == BindingsScene.BindingsEvent)
+                {
+                    if (code == BindingsScene.BindingsOpen)
+                        Scenes.RequestTransition(new BindingsScene(this));
+                    else if (code == BindingsScene.BindingsBack)
+                        Scenes.RequestTransition(new SettingsScene(this));
                 }
                 else if (type == OnlineScene.OnlineEvent)
                 {
@@ -240,6 +248,8 @@ namespace ProjectProxy2D.Scenes
             // 窗口缩放会改变自适应逻辑宽度；此时只重排保留控件，不重建场景。
             if (Width != oldWidth) Scenes.Relayout();
             Input.BeginFrame(R2d);
+            // 手柄每帧只 Poll 一次；绑定解析器用上一帧快照算按下沿。
+            Bindings.Advance(GamepadInput.Read(0));
             Scenes.HandleEvent(Input);
             ProcessUserEvents();
             Scenes.Update(dt);

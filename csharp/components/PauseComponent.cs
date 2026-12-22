@@ -75,11 +75,10 @@ namespace ProjectProxy2D.Components
             OpenMenu();
         }
 
-        /// <summary>ESC / 安卓返回键：暂停层优先消费，返回 true 表示模态吞掉。</summary>
+        /// <summary>Esc / 安卓返回键 / 手柄 Start：按 Pause 绑定解析，暂停层优先消费。</summary>
         public bool HandleEvent(InputFrame input)
         {
-            if (!input.GetKeyDown(Scancodes.Escape) && !input.GetKeyDown(Scancodes.AcBack))
-                return false;
+            if (!_app.Bindings.WasPressed(InputAction.Pause, input)) return false;
 
             switch (_page)
             {

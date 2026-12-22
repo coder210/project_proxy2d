@@ -253,13 +253,12 @@ namespace ProjectProxy2D.Components
         }
 
         /// <summary>
-        /// 物理手柄输入先于触摸命中更新：A/RT 攻击与左摇杆/十字键移动都进
-        /// GamepadMask，不会清掉屏幕摇杆或触摸攻击自己的位。
+        /// 物理手柄只用于同步虚拟摇杆头；玩法位已由 App.Bindings 统一解析成动作，
+        /// 不再在这里单独写 GamepadMask，避免同一按键被两处映射。
         /// </summary>
         private void PollGamepad()
         {
-            GamepadSnapshot gp = GamepadInput.Read(0);
-            GamepadInputMapper.Apply(_input, gp);
+            GamepadSnapshot gp = _app.Bindings.CurrentGamepad;
             GamepadInputMapper.ResolveVector(gp, out _gamepadX, out _gamepadY, out float len);
             _gamepadConnected = gp.Connected && len > 0f;
         }

@@ -173,6 +173,72 @@ namespace ProjectProxy2D.Smoke
             return true;
         }
 
+        /* 绑定表：默认表、冲突转移、序列化往返（只在内存里改，不写 bindings.cfg）。 */
+        private static bool CheckBindingStore()
+        {
+            var store = new BindingStore(false);
+            bool defaultOk = store.Primary(InputAction.MoveUp).Equals(InputBinding.Key(Scancodes.W)) &&
+                             store.Get(InputAction.MoveUp).Contains(InputBinding.Button(GamepadButtons.DpadUp)) &&
+                             store.Get(InputAction.Attack).Contains(
+                                 InputBinding.Axis(GamepadAxes.RightTrigger, 1, 0.5f));
+
+            InputBinding custom = InputBinding.Key(Scancodes.K);
+            store.Assign(InputAction.Attack, custom);
+            bool conflictOk = store.Primary(InputAction.Attack).Equals(custom) &&
+                              store.FindConflict(custom, InputAction.Attack) == InputAction.Count;
+
+            InputBinding replacement = InputBinding.Key(Scancodes.B);
+            store.Assign(InputAction.MoveUp, replacement);
+            bool replaceOk = store.Primary(InputAction.MoveUp).Equals(replacement) &&
+                             !store.Get(InputAction.MoveUp).Contains(InputBinding.Key(Scancodes.W));
+
+            InputBinding parsed;
+            bool keyRoundTrip = InputBinding.TryParse(custom.Serialize(), out parsed) && parsed.Equals(custom);
+            InputBinding axis = InputBinding.Axis(GamepadAxes.LeftY, -1, 0.25f);
+            bool axisRoundTrip = InputBinding.TryParse(axis.Serialize(), out parsed) && parsed.Equals(axis);
+            return defaultOk && conflictOk && replaceOk && keyRoundTrip && axisRoundTrip;
+        }
+
+        /* 统一解析器：轴→方向、按下沿、设置页捕获（全部用假快照，不依赖硬件）。 */
+        private static bool CheckBindingResolver()
+        {
+            var resolver = new BindingInput(new BindingStore(false));
+            var neutral = new GamepadSnapshot
+            {
+                Connected = true,
+                Buttons = new bool[15],
+                Axes = new float[6]
+            };
+            var stick = new GamepadSnapshot
+            {
+                Connected = true,
+                Buttons = new bool[15],
+                Axes = new float[6]
+            };
+            stick.Axes[GamepadAxes.LeftX] = 0.8f;
+            stick.Axes[GamepadAxes.RightTrigger] = 0.9f;
+
+            resolver.Advance(stick);
+            bool axisDown = resolver.IsDown(InputAction.MoveRight, null) &&
+                            resolver.IsDown(InputAction.Attack, null);
+
+            resolver.Advance(neutral);
+            var south = new GamepadSnapshot
+            {
+                Connected = true,
+                Buttons = new bool[15],
+                Axes = new float[6]
+            };
+            south.Buttons[GamepadButtons.South] = true;
+            resolver.Advance(south);
+            bool edgeOk = resolver.WasPressed(InputAction.Attack, null);
+
+            InputBinding captured;
+            bool captureOk = resolver.TryCaptureGamepad(out captured) &&
+                             captured.Equals(InputBinding.Button(GamepadButtons.South));
+            return axisDown && edgeOk && captureOk;
+        }
+
         internal static void Run()
         {
             try
@@ -196,13 +262,17 @@ namespace ProjectProxy2D.Smoke
                 bool realOk = CheckRealCalls();
                 bool opaqueOk = PublicApiHasNoRawPointers();
                 bool gamepadMapOk = CheckGamepadMapping();
+                bool bindStoreOk = CheckBindingStore();
+                bool bindResolverOk = CheckBindingResolver();
 
                 Passed = liveAfter == live0 + 1
                       && liveNow == live0
                       && deadNow == dead0 + 1
                       && realOk
                       && opaqueOk
-                      && gamepadMapOk;
+                      && gamepadMapOk
+                      && bindStoreOk
+                      && bindResolverOk;
                 Detail = "ticks=" + ticks + " cache=" + cached
                        + " live=" + live0 + "->" + liveAfter + "->" + liveNow
                        + " destroyed=" + (deadNow - dead0)
@@ -210,7 +280,8 @@ namespace ProjectProxy2D.Smoke
                        + " vec2=" + _vec2Detail + " utf8=" + _utf8Detail
                        + " ray=" + _rayDetail + " gamepad=" + _gamepadDetail
                        + " floor=" + _floorDetail
-                       + " map=" + gamepadMapOk;
+                       + " map=" + gamepadMapOk
+                       + " bind=" + (bindStoreOk && bindResolverOk);
                 Sloth.Host.log("[api.cs] " + (Passed ? "PASS " : "FAIL ") + Detail);
             }
             catch (Exception ex)

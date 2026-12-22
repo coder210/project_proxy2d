@@ -19,7 +19,7 @@ namespace ProjectProxy2D.Scenes
 {
     /// <summary>
     /// 模板 scenes/settings_scene.cpp 的 C# 移植。
-    /// 六行两列栅格：服务器IP / 端口 / 音乐 / 音效 / 全屏 / 显示碰撞框 + 返回按钮。
+    /// 六行两列栅格：服务器IP / 端口 / 音乐 / 音效 / 全屏 / 显示碰撞框 + 按键绑定/返回按钮。
     /// 控件走引擎 r2d 控件绑定；sync_settings 每帧调用，变化即写 settings.cfg。
     /// 模板的 BGM 试听未实现（本项目资源里没有 audio/bgm.wav）。
     /// </summary>
@@ -34,6 +34,7 @@ namespace ProjectProxy2D.Scenes
         private Slider _sfxSlider;
         private Checkbox _fullscreenCb;
         private Checkbox _collisionCb;
+        private Button _bindingsButton;
         private Button _backButton;
 
         private readonly string[] _ipItems = new string[8];
@@ -157,6 +158,18 @@ namespace ProjectProxy2D.Scenes
                 UiPalette.CardR, UiPalette.CardG, UiPalette.CardB, 255);
             Sloth.R2d.R2dRenderer.CheckboxSetStateInt(_collisionCb, App.Settings.ShowCollision ? 1 : 0);
 
+            // 底部并排两个按钮：左“按键绑定”，右“返回”，与模板底部按钮同高。
+            float bottomY = (288.0f * Scale) / App.Height;
+            float bottomW = (100.0f * Scale) / App.Width;
+            float bottomH = (36.0f * Scale) / App.Height;
+            _bindingsButton = Sloth.R2d.Button.Create(App.R2d,
+                (App.Width * 0.5f - 120.0f * Scale) / App.Width, bottomY, bottomW, bottomH);
+            Sloth.R2d.Button.SetNormalColor(_bindingsButton, 255, 255, 255, 255);
+            Sloth.R2d.Button.SetHoverColor(_bindingsButton, 255, 255, 255, 255);
+            Sloth.R2d.Button.SetPressedColor(_bindingsButton, 255, 255, 255, 255);
+            Sloth.R2d.Button.SetTextOffset(_bindingsButton, 0, 3.0f);
+            Sloth.R2d.Button.SetTextx(_bindingsButton, font24, "按键绑定", 0, 0, 0, 255);
+
             // 模板 settings_scene.cpp：底部居中 100x36，三态同为纯白（applyFlatButton）。
             _backButton = Sloth.R2d.Button.Create(App.R2d,
                 (App.Width * 0.5f) / App.Width, (288.0f * Scale) / App.Height,
@@ -209,7 +222,12 @@ namespace ProjectProxy2D.Scenes
                 bool col = Sloth.R2d.Checkbox.IsPressed(_collisionCb, mx, my);
                 if (fs || col) { /* sync_settings 在末尾写回 */ }
 
-                if (Sloth.R2d.Button.IsPressed(_backButton, mx, my))
+                if (Sloth.R2d.Button.IsPressed(_bindingsButton, mx, my))
+                {
+                    App.Audio.PlayUi(UiSoundKind.Click);
+                    App.Scenes.PostUserEvent(BindingsScene.BindingsEvent, BindingsScene.BindingsOpen);
+                }
+                else if (Sloth.R2d.Button.IsPressed(_backButton, mx, my))
                 {
                     App.Audio.PlayUi(UiSoundKind.Click);
                     App.Scenes.PostUserEvent(SettingsEvent, SettingsBack);
@@ -217,10 +235,12 @@ namespace ProjectProxy2D.Scenes
             }
             if (released)
             {
+                Sloth.R2d.Button.SetPressed(_bindingsButton, false);
                 Sloth.R2d.Button.SetPressed(_backButton, false);
                 Sloth.R2d.Slider.SetPressed(_bgmSlider, false);
                 Sloth.R2d.Slider.SetPressed(_sfxSlider, false);
             }
+            Sloth.R2d.Button.IsHovered(_bindingsButton, mx, my);
             Sloth.R2d.Button.IsHovered(_backButton, mx, my);
 
             if (input.GetKeyDown(Scancodes.Escape))
@@ -558,6 +578,7 @@ namespace ProjectProxy2D.Scenes
                         CellRight(3, out float sfxRx, out float sfxCy) + sfxRx, sfxCy);
             Sloth.R2d.R2dRenderer.CheckboxDrawFont(_fullscreenCb, App.R2d, App.Content.FontBig);
             Sloth.R2d.R2dRenderer.CheckboxDrawFont(_collisionCb, App.R2d, App.Content.FontBig);
+            Sloth.R2d.Button.Draw(_bindingsButton);
             Sloth.R2d.Button.Draw(_backButton);
 
             Sloth.R2d.ComboboxInput.DrawDropdown(_ipCombo);
@@ -601,6 +622,7 @@ namespace ProjectProxy2D.Scenes
             Free(_sfxSlider, Sloth.R2d.Slider.Destroy);
             Free(_fullscreenCb, Sloth.R2d.Checkbox.Destroy);
             Free(_collisionCb, Sloth.R2d.Checkbox.Destroy);
+            Free(_bindingsButton, Sloth.R2d.Button.Destroy);
             Free(_backButton, Sloth.R2d.Button.Destroy);
             _ipCombo = null;
             _portInput = null;
@@ -608,6 +630,7 @@ namespace ProjectProxy2D.Scenes
             _sfxSlider = null;
             _fullscreenCb = null;
             _collisionCb = null;
+            _bindingsButton = null;
             _backButton = null;
         }
 

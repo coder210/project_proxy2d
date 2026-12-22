@@ -36,6 +36,9 @@ namespace ProjectProxy2D.Smoke
             string settingsPath = AssetPaths.Resolve(SettingsStore.FileName);
             bool hadFile = false;
             byte[] fileBefore = null;
+            string bindingsPath = AssetPaths.Resolve(BindingStore.FileName);
+            bool hadBindingsFile = false;
+            byte[] bindingsBefore = null;
             bool hasSettingsSnapshot = false;
             string ipBefore = null;
             int portBefore = 0;
@@ -49,6 +52,8 @@ namespace ProjectProxy2D.Smoke
                 stage = "settings-snapshot";
                 hadFile = File.Exists(settingsPath);
                 if (hadFile) fileBefore = File.ReadAllBytes(settingsPath);
+                hadBindingsFile = File.Exists(bindingsPath);
+                if (hadBindingsFile) bindingsBefore = File.ReadAllBytes(bindingsPath);
 
                 app = new GameApp(480, 320, 0);
                 ipBefore = app.Settings.ServerIp;
@@ -133,9 +138,22 @@ namespace ProjectProxy2D.Smoke
                 Check(count > 0 && !string.IsNullOrEmpty(ips[0]), "local IP enumeration returned nothing");
                 bool fallback = count == 1 && ips[0] == "127.0.0.1";
 
+                stage = "bindings-capture";
+                app.Scenes.Push(new BindingsScene(app));
+                Sloth.Core.InputState.Reset();
+                BindingsScene.ActionCell(app, 0, out float actionX, out float actionY,
+                                         out float actionW, out float actionH);
+                Click(app, actionX + actionW * 0.5f, actionY + actionH * 0.5f);
+                TypeKey(app, Scancodes.K);
+                Check(app.Bindings.Store.Primary(InputAction.MoveUp).Equals(InputBinding.Key(Scancodes.K)),
+                      "keyboard capture did not update MoveUp binding");
+                Check(!app.Bindings.Store.Get(InputAction.MoveUp).Contains(InputBinding.Key(Scancodes.W)),
+                      "old W binding was not replaced");
+
                 Passed = true;
                 Detail = "ip-dots=ok ip-prefix=ok ip-save=ok port-range=ok focus=ok" +
-                         " local-ips=" + count + (fallback ? " fallback=127.0.0.1" : string.Empty);
+                         " local-ips=" + count + (fallback ? " fallback=127.0.0.1" : string.Empty) +
+                         " bindings-capture=ok";
                 Sloth.Host.log("[settings-smoke] PASS " + Detail);
                 Sloth.Host.set_exit_code(0);
             }
@@ -160,6 +178,7 @@ namespace ProjectProxy2D.Smoke
                 }
                 Sloth.Core.InputState.Reset();
                 RestoreSettingsFile(settingsPath, hadFile, fileBefore);
+                RestoreSettingsFile(bindingsPath, hadBindingsFile, bindingsBefore);
             }
         }
 
