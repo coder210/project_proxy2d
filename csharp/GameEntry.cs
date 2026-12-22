@@ -9,7 +9,8 @@ namespace ProjectProxy2D
     /// 游戏生命周期入口，只提供普通 C# 方法。
     /// UCO / Android Mono 兼容由 SlothGame.SlothEntry（SlothEntryShim.cs）承担，
     /// 原生宿主不直接查这里的类型。
-    /// 生命周期统一走 Initialize / Update / Shutdown（GameApp 上的方法同名）。
+    /// 生命周期只有 OnInit / OnUpdate / OnShutdown 三个入口，
+    /// 内部委托给 GameApp 的 Initialize / Update / Shutdown。
     /// </summary>
     public static class GameEntry
     {
@@ -25,23 +26,6 @@ namespace ProjectProxy2D
         // ---- 游戏生命周期入口 ----
 
         public static void OnInit(int width, int height, int smokeFrames)
-        {
-            Initialize(width, height, smokeFrames);
-        }
-
-        public static void OnUpdate(float dt)
-        {
-            Update(dt);
-        }
-
-        public static void OnShutdown()
-        {
-            Shutdown();
-        }
-
-        // ---- 共享生命周期实现（脚本侧统一叫 Initialize / Update / Shutdown） ----
-
-        public static void Initialize(int width, int height, int smokeFrames)
         {
             // 网络环境（WinSock）在 SDL 初始化之前启动；
             // 之后所有 sloth_sys_* socket（含局域网房间发现）都依赖它。
@@ -76,13 +60,13 @@ namespace ProjectProxy2D
                          (smokeFrames > 0 ? " smoke=" + smokeFrames : ""));
         }
 
-        public static void Update(float dt)
+        public static void OnUpdate(float dt)
         {
             if (_app == null) return;
             _app.Update(dt);
         }
 
-        public static void Shutdown()
+        public static void OnShutdown()
         {
             int frames = _app != null ? _app.Frame : 0;
             if (_app != null)
