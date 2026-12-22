@@ -1,6 +1,4 @@
 using System;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using ProjectProxy2D.Smoke;
 using ProjectProxy2D.Scenes;
 using Env = Sloth.Core.Env;
@@ -8,12 +6,10 @@ using Env = Sloth.Core.Env;
 namespace ProjectProxy2D
 {
     /// <summary>
-    /// native 宿主与 C# 之间的唯一入口边界。
-    ///
-    /// 桌面：hostfxr 通过 load_assembly_and_get_function_pointer 取 UCO 方法指针；
-    /// Android：mono_runtime_invoke 不能调 UCO，取 Mono 后缀别名。
-    /// native 侧只认 OnInit/OnUpdate/OnShutdown；脚本侧生命周期统一走
-    /// Initialize/Update/Shutdown（GameApp 上的方法同名），这里只有一份实现。
+    /// 游戏生命周期入口，只提供普通 C# 方法。
+    /// UCO / Android Mono 兼容由 SlothGame.SlothEntry（SlothEntryShim.cs）承担，
+    /// 原生宿主不直接查这里的类型。
+    /// 生命周期统一走 Initialize / Update / Shutdown（GameApp 上的方法同名）。
     /// </summary>
     public static class GameEntry
     {
@@ -21,32 +17,23 @@ namespace ProjectProxy2D
 
         // ---- 绑定初始化入口 ----
 
-        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
         public static void Bootstrap(IntPtr lookupFn)
-        {
-            BootstrapMono(lookupFn);
-        }
-
-        public static void BootstrapMono(IntPtr lookupFn)
         {
             Sloth.NativeFuncs.Initialize(lookupFn);
         }
 
         // ---- 游戏生命周期入口 ----
 
-        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
         public static void OnInit(int width, int height, int smokeFrames)
         {
             Initialize(width, height, smokeFrames);
         }
 
-        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
         public static void OnUpdate(float dt)
         {
             Update(dt);
         }
 
-        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
         public static void OnShutdown()
         {
             Shutdown();
@@ -56,8 +43,8 @@ namespace ProjectProxy2D
 
         public static void Initialize(int width, int height, int smokeFrames)
         {
-            // 网络环境（WinSock）与模板 game.cpp 一致，在 SDL 初始化之前启动；
-            // 之后所有 joy_sys_* socket（含局域网房间发现）都依赖它。
+            // 网络环境（WinSock）在 SDL 初始化之前启动；
+            // 之后所有 sloth_sys_* socket（含局域网房间发现）都依赖它。
             Sloth.Sys.Socket.InitNetenv();
 
             // SDL 子系统必须显式初始化：窗口由托管侧经 Sloth.<域>.<类>.<方法> 创建。
@@ -108,23 +95,6 @@ namespace ProjectProxy2D
             Sloth.Host.log("[host] shutdown frames=" + frames);
             Sloth.Core.Gamepad.CloseAll();
             Sloth.Sys.Socket.ReleaseNetenv();
-        }
-
-        // ---- Android Mono 入口兼容别名：原生侧按 "OnInitMono" 等名字查找 ----
-
-        public static void OnInitMono(int width, int height, int smokeFrames)
-        {
-            Initialize(width, height, smokeFrames);
-        }
-
-        public static void OnUpdateMono(float dt)
-        {
-            Update(dt);
-        }
-
-        public static void OnShutdownMono()
-        {
-            Shutdown();
         }
     }
 }
