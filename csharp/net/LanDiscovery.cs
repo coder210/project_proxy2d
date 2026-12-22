@@ -23,7 +23,7 @@ namespace JoyGame.Net
     ///
     /// 全部走 joy 的 sys_* socket（joy_sys_udp / bind / sendto / recvfrom /
     /// set_sock_* / closesocket），与模板同一套实现；不依赖 System.Net.Sockets。
-    /// recvfrom 走 IDL 生成的 Joy.Sys.Socket.Recvfrom（byteArrayOut），
+    /// recvfrom 走 IDL 生成的 Sloth.Sys.Socket.Recvfrom（byteArrayOut），
     /// 返回的 Buf 已按实收长度裁剪。
     /// </summary>
     internal sealed class LanDiscovery
@@ -59,23 +59,23 @@ namespace JoyGame.Net
         public bool StartListen()
         {
             if (_listenFd >= 0) return true;
-            long fd = Joy.Sys.Socket.Udp();
+            long fd = Sloth.Sys.Socket.Udp();
             if (fd < 0)
             {
-                Joy.Host.log("[lobby] listen failed: joy_sys_udp");
+                Sloth.Host.log("[lobby] listen failed: joy_sys_udp");
                 return false;
             }
-            Joy.Sys.Socket.SetSockReuseaddr(fd);
-            if (!Joy.Sys.Socket.Bind(fd, "0.0.0.0", BeaconPort))
+            Sloth.Sys.Socket.SetSockReuseaddr(fd);
+            if (!Sloth.Sys.Socket.Bind(fd, "0.0.0.0", BeaconPort))
             {
-                Joy.Sys.Socket.Closesocket(fd);
-                Joy.Host.log("[lobby] listen failed: bind 0.0.0.0:" + BeaconPort);
+                Sloth.Sys.Socket.Closesocket(fd);
+                Sloth.Host.log("[lobby] listen failed: bind 0.0.0.0:" + BeaconPort);
                 return false;
             }
             // 双保险：非阻塞 + 1ms 收超时。某些平台 ioctlsocket(FIONBIO) 失败时
             // 仍会阻塞，rcvtimeo 保证 recvfrom 一定会很快返回（与模板一致）。
-            Joy.Sys.Socket.SetSockAccpettimeo(fd, 1);
-            Joy.Sys.Socket.SetSockRcvtimeo(fd, 1);
+            Sloth.Sys.Socket.SetSockAccpettimeo(fd, 1);
+            Sloth.Sys.Socket.SetSockRcvtimeo(fd, 1);
             _listenFd = fd;
             return true;
         }
@@ -83,23 +83,23 @@ namespace JoyGame.Net
         public void StopListen()
         {
             if (_listenFd < 0) return;
-            Joy.Sys.Socket.Closesocket(_listenFd);
+            Sloth.Sys.Socket.Closesocket(_listenFd);
             _listenFd = -1;
         }
 
         public bool StartBeacon(string name, int gamePort, int mapId, int maxPlayers)
         {
             StopBeacon();
-            long fd = Joy.Sys.Socket.Udp();
+            long fd = Sloth.Sys.Socket.Udp();
             if (fd < 0)
             {
-                Joy.Host.log("[lobby] beacon failed: joy_sys_udp");
+                Sloth.Host.log("[lobby] beacon failed: joy_sys_udp");
                 return false;
             }
             // 非阻塞：广播 sendto 在部分系统/防火墙/无广播路由时会阻塞若干秒，
             // 放在游戏线程里会周期性卡顿（每秒一次）。
-            Joy.Sys.Socket.SetSockAccpettimeo(fd, 1);
-            Joy.Sys.Socket.SetSockBroadcast(fd);
+            Sloth.Sys.Socket.SetSockAccpettimeo(fd, 1);
+            Sloth.Sys.Socket.SetSockBroadcast(fd);
             _beaconFd = fd;
             _beaconRoom.Port = gamePort;
             _beaconRoom.Players = 1;
@@ -115,7 +115,7 @@ namespace JoyGame.Net
         public void StopBeacon()
         {
             if (_beaconFd < 0) return;
-            Joy.Sys.Socket.Closesocket(_beaconFd);
+            Sloth.Sys.Socket.Closesocket(_beaconFd);
             _beaconFd = -1;
         }
 
@@ -124,7 +124,7 @@ namespace JoyGame.Net
 
         private void Tick()
         {
-            long now = (long)Joy.Core.App.GetTicks();
+            long now = (long)Sloth.Core.App.GetTicks();
 
             if (_beaconFd >= 0 &&
                 (_lastBeaconMs == 0 || now - _lastBeaconMs >= BeaconIntervalMs))
@@ -133,8 +133,8 @@ namespace JoyGame.Net
                              _beaconRoom.Players + "|" + _beaconRoom.MaxPlayers + "|" +
                              _beaconRoom.MapId + "|" + _beaconRoom.Name;
                 int len = Encoding.UTF8.GetByteCount(msg);
-                int sent = Joy.Sys.Socket.Sendto(_beaconFd, msg, len, "255.255.255.255", BeaconPort);
-                if (sent < 0) Joy.Host.log("[lobby] beacon send failed");
+                int sent = Sloth.Sys.Socket.Sendto(_beaconFd, msg, len, "255.255.255.255", BeaconPort);
+                if (sent < 0) Sloth.Host.log("[lobby] beacon send failed");
                 _lastBeaconMs = now;
             }
 
@@ -143,7 +143,7 @@ namespace JoyGame.Net
             for (int guard = 0; guard < 32; guard++)
             {
                 // Ret 为实收字节数（<=0 表示没有更多包），Buf 已按长度裁剪。
-                var packet = Joy.Sys.Socket.Recvfrom(_listenFd, RecvBufferSize, IpBufferSize);
+                var packet = Sloth.Sys.Socket.Recvfrom(_listenFd, RecvBufferSize, IpBufferSize);
                 if (packet.Ret <= 0) break;
                 string text = Encoding.UTF8.GetString(packet.Buf, 0, packet.Ret).TrimEnd('\0');
                 Merge(text, packet.Ip, now);

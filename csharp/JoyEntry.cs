@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using JoyGame.Smoke;
 using JoyGame.Scenes;
-using Env = Joy.Core.Env;
+using Env = Sloth.Core.Env;
 
 namespace JoyGame
 {
@@ -29,7 +29,7 @@ namespace JoyGame
 
         public static void BootstrapMono(IntPtr lookupFn)
         {
-            Joy.NativeFuncs.Initialize(lookupFn);
+            Sloth.NativeFuncs.Initialize(lookupFn);
         }
 
         // ---- 游戏生命周期入口 ----
@@ -58,13 +58,13 @@ namespace JoyGame
         {
             // 网络环境（WinSock）与模板 game.cpp 一致，在 SDL 初始化之前启动；
             // 之后所有 joy_sys_* socket（含局域网房间发现）都依赖它。
-            Joy.Sys.Socket.InitNetenv();
+            Sloth.Sys.Socket.InitNetenv();
 
-            // SDL 子系统必须显式初始化：窗口由托管侧经 Joy.<域>.<类>.<方法> 创建。
+            // SDL 子系统必须显式初始化：窗口由托管侧经 Sloth.<域>.<类>.<方法> 创建。
             // SDL_Init 是引用计数的，Android 原生侧若已初始化过也可安全重复调用。
-            if (!Joy.Core.Env.Init())
+            if (!Sloth.Core.Env.Init())
             {
-                Joy.Host.log("[host] SDL init failed, SDL_VIDEODRIVER=" +
+                Sloth.Host.log("[host] SDL init failed, SDL_VIDEODRIVER=" +
                              (Environment.GetEnvironmentVariable("SDL_VIDEODRIVER") ?? "<unset>"));
             }
 
@@ -85,7 +85,7 @@ namespace JoyGame
             _app = new GameApp(width, height, smokeFrames);
             if (smokeFrames > 0) BindingSmokeCheck.Run();
             _app.Initialize();
-            Joy.Host.log("[host] init " + width + "x" + height +
+            Sloth.Host.log("[host] init " + width + "x" + height +
                          (smokeFrames > 0 ? " smoke=" + smokeFrames : ""));
         }
 
@@ -105,9 +105,9 @@ namespace JoyGame
                 _app.Shutdown();
                 _app = null;
             }
-            Joy.Host.log("[host] shutdown frames=" + frames);
-            Joy.Core.Gamepad.CloseAll();
-            Joy.Sys.Socket.ReleaseNetenv();
+            Sloth.Host.log("[host] shutdown frames=" + frames);
+            Sloth.Core.Gamepad.CloseAll();
+            Sloth.Sys.Socket.ReleaseNetenv();
         }
 
         // ---- Android Mono 入口兼容别名：原生侧按 "OnInitMono" 等名字查找 ----

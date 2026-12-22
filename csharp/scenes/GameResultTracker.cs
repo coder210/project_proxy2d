@@ -96,7 +96,7 @@ namespace JoyGame.Scenes
                 ElapsedTicks = logicTicks,
                 Reason = reason,
             });
-            Joy.Host.log("[play scene] game result kind=" + kind + " kills=" + kills +
+            Sloth.Host.log("[play scene] game result kind=" + kind + " kills=" + kills +
                          "/" + total + " ticks=" + logicTicks);
         }
     }

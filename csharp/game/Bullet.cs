@@ -9,9 +9,9 @@ namespace JoyGame.Game
     /// </summary>
     internal sealed class Bullet
     {
-        private static readonly Fp Two = Joy.JMath.Fixed.FromInt(2);
-        private static readonly Fp Half = Joy.JMath.Fixed.FromFloat(0.5f);
-        private static readonly Fp Dt = Joy.JMath.Fixed.FromFloat(GameConfig.FixedTimestep);
+        private static readonly Fp Two = Sloth.Math.Fixed.FromInt(2);
+        private static readonly Fp Half = Sloth.Math.Fixed.FromFloat(0.5f);
+        private static readonly Fp Dt = Sloth.Math.Fixed.FromFloat(GameConfig.FixedTimestep);
 
         // ---- 身份与坐标 ----
         public int Id;                 // NextEntityId 分配的实体 ID
@@ -40,8 +40,8 @@ namespace JoyGame.Game
         public bool RemoveAfterTick;   // 本帧命中/撞墙/超时，下一帧清理（保留一帧供渲染）
         public bool Removed;           // 已清理，Cleanup 会移出列表
 
-        public Fp CenterX => Joy.JMath.Fixed.Add(X, Joy.JMath.Fixed.Mul(Width, Half));
-        public Fp CenterY => Joy.JMath.Fixed.Add(Y, Joy.JMath.Fixed.Mul(Height, Half));
+        public Fp CenterX => Sloth.Math.Fixed.Add(X, Sloth.Math.Fixed.Mul(Width, Half));
+        public Fp CenterY => Sloth.Math.Fixed.Add(Y, Sloth.Math.Fixed.Mul(Height, Half));
 
         public Bullet(int id, int ownerId, Fp x, Fp y, Fp vx, Fp vy, CombatProfile combat)
         {
@@ -57,17 +57,17 @@ namespace JoyGame.Game
             if (Kind == 1)
             {
                 // 魔法弹：短粗方形弹体，贴图不用箭。
-                Width = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitWid * 2f);
+                Width = Sloth.Math.Fixed.FromFloat(GameConfig.BulletHitWid * 2f);
                 Height = Width;
             }
             else
             {
-                Width = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitWid);
-                Height = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitLen);
+                Width = Sloth.Math.Fixed.FromFloat(GameConfig.BulletHitWid);
+                Height = Sloth.Math.Fixed.FromFloat(GameConfig.BulletHitLen);
             }
             Damage = combat.Damage;
             Pierce = combat.Pierce;
-            Knockback = Joy.JMath.Fixed.FromFloat(combat.Knockback);
+            Knockback = Sloth.Math.Fixed.FromFloat(combat.Knockback);
             KnockbackTicks = combat.KnockbackTicks;
             LifeTicks = GameConfig.BulletLifeTicks;
         }
@@ -97,21 +97,21 @@ namespace JoyGame.Game
 
             Fp startCx = CenterX;
             Fp startCy = CenterY;
-            X = Joy.JMath.Fixed.Add(X, Joy.JMath.Fixed.Mul(Vx, Dt));
-            Y = Joy.JMath.Fixed.Add(Y, Joy.JMath.Fixed.Mul(Vy, Dt));
+            X = Sloth.Math.Fixed.Add(X, Sloth.Math.Fixed.Mul(Vx, Dt));
+            Y = Sloth.Math.Fixed.Add(Y, Sloth.Math.Fixed.Mul(Vy, Dt));
             Fp endCx = CenterX;
             Fp endCy = CenterY;
 
-            Fp lenSq = Joy.JMath.Fixed.Add(Joy.JMath.Fixed.Mul(Vx, Vx), Joy.JMath.Fixed.Mul(Vy, Vy));
+            Fp lenSq = Sloth.Math.Fixed.Add(Sloth.Math.Fixed.Mul(Vx, Vx), Sloth.Math.Fixed.Mul(Vy, Vy));
             if (lenSq <= 0)
             {
                 RemoveAfterTick = true;
                 return;
             }
 
-            Fp len = Joy.JMath.Fixed.Sqrt(lenSq);
-            Fp ux = Joy.JMath.Fixed.Div(Vx, len);
-            Fp uy = Joy.JMath.Fixed.Div(Vy, len);
+            Fp len = Sloth.Math.Fixed.Sqrt(lenSq);
+            Fp ux = Sloth.Math.Fixed.Div(Vx, len);
+            Fp uy = Sloth.Math.Fixed.Div(Vy, len);
 
             if (TipBlocked(world, endCx, endCy, ux, uy))
             {
@@ -120,8 +120,8 @@ namespace JoyGame.Game
                 Fp hiX = endCx, hiY = endCy;
                 for (int i = 0; i < 10; i++)
                 {
-                    Fp midX = Joy.JMath.Fixed.Div(Joy.JMath.Fixed.Add(loX, hiX), Two);
-                    Fp midY = Joy.JMath.Fixed.Div(Joy.JMath.Fixed.Add(loY, hiY), Two);
+                    Fp midX = Sloth.Math.Fixed.Div(Sloth.Math.Fixed.Add(loX, hiX), Two);
+                    Fp midY = Sloth.Math.Fixed.Div(Sloth.Math.Fixed.Add(loY, hiY), Two);
                     if (TipBlocked(world, midX, midY, ux, uy))
                     {
                         hiX = midX;
@@ -133,23 +133,23 @@ namespace JoyGame.Game
                         loY = midY;
                     }
                 }
-                X = Joy.JMath.Fixed.Sub(loX, Joy.JMath.Fixed.Mul(Width, Half));
-                Y = Joy.JMath.Fixed.Sub(loY, Joy.JMath.Fixed.Mul(Height, Half));
+                X = Sloth.Math.Fixed.Sub(loX, Sloth.Math.Fixed.Mul(Width, Half));
+                Y = Sloth.Math.Fixed.Sub(loY, Sloth.Math.Fixed.Mul(Height, Half));
                 RemoveAfterTick = true;
                 return;
             }
 
-            Fp pad = Joy.JMath.Fixed.Mul(Width, Half);
+            Fp pad = Sloth.Math.Fixed.Mul(Width, Half);
             for (int i = 0; i < world.Enemies.Count; i++)
             {
                 Enemy enemy = world.Enemies[i];
                 if (enemy.Dead) continue;
                 if (Pierce && HitIds.Contains(enemy.Id)) continue;
 
-                Fp rx = Joy.JMath.Fixed.Sub(enemy.X, pad);
-                Fp ry = Joy.JMath.Fixed.Sub(enemy.Y, pad);
-                Fp rw = Joy.JMath.Fixed.Add(enemy.Width, Joy.JMath.Fixed.Mul(pad, Two));
-                Fp rh = Joy.JMath.Fixed.Add(enemy.Height, Joy.JMath.Fixed.Mul(pad, Two));
+                Fp rx = Sloth.Math.Fixed.Sub(enemy.X, pad);
+                Fp ry = Sloth.Math.Fixed.Sub(enemy.Y, pad);
+                Fp rw = Sloth.Math.Fixed.Add(enemy.Width, Sloth.Math.Fixed.Mul(pad, Two));
+                Fp rh = Sloth.Math.Fixed.Add(enemy.Height, Sloth.Math.Fixed.Mul(pad, Two));
 
                 if (!SegmentHitsRect(startCx, startCy, endCx, endCy, rx, ry, rw, rh)) continue;
 
@@ -171,10 +171,10 @@ namespace JoyGame.Game
 
         private bool TipBlocked(MatchState world, Fp cx, Fp cy, Fp ux, Fp uy)
         {
-            Fp halfLen = Joy.JMath.Fixed.Mul(Height, Half);
-            Fp wx = Joy.JMath.Fixed.Add(cx, Joy.JMath.Fixed.Mul(ux, halfLen));
-            Fp wy = Joy.JMath.Fixed.Add(cy, Joy.JMath.Fixed.Mul(uy, halfLen));
-            return world.Map.Collidable(Joy.JMath.Fixed.FloorToInt(wx), Joy.JMath.Fixed.FloorToInt(wy));
+            Fp halfLen = Sloth.Math.Fixed.Mul(Height, Half);
+            Fp wx = Sloth.Math.Fixed.Add(cx, Sloth.Math.Fixed.Mul(ux, halfLen));
+            Fp wy = Sloth.Math.Fixed.Add(cy, Sloth.Math.Fixed.Mul(uy, halfLen));
+            return world.Map.Collidable(Sloth.Math.Fixed.FloorToInt(wx), Sloth.Math.Fixed.FloorToInt(wy));
         }
 
         /// <summary>Liang-Barsky 线段-AABB；全部定点，避免浮点误差。</summary>
@@ -182,14 +182,14 @@ namespace JoyGame.Game
                                             Fp rx, Fp ry, Fp rw, Fp rh)
         {
             Fp t0 = 0;
-            Fp t1 = Joy.JMath.Fixed.One();
-            Fp dx = Joy.JMath.Fixed.Sub(bx, ax);
-            Fp dy = Joy.JMath.Fixed.Sub(by, ay);
+            Fp t1 = Sloth.Math.Fixed.One();
+            Fp dx = Sloth.Math.Fixed.Sub(bx, ax);
+            Fp dy = Sloth.Math.Fixed.Sub(by, ay);
 
-            if (!Clip(Joy.JMath.Fixed.Sub(0, dx), Joy.JMath.Fixed.Sub(ax, rx), ref t0, ref t1)) return false;
-            if (!Clip(dx, Joy.JMath.Fixed.Sub(Joy.JMath.Fixed.Add(rx, rw), ax), ref t0, ref t1)) return false;
-            if (!Clip(Joy.JMath.Fixed.Sub(0, dy), Joy.JMath.Fixed.Sub(ay, ry), ref t0, ref t1)) return false;
-            if (!Clip(dy, Joy.JMath.Fixed.Sub(Joy.JMath.Fixed.Add(ry, rh), ay), ref t0, ref t1)) return false;
+            if (!Clip(Sloth.Math.Fixed.Sub(0, dx), Sloth.Math.Fixed.Sub(ax, rx), ref t0, ref t1)) return false;
+            if (!Clip(dx, Sloth.Math.Fixed.Sub(Sloth.Math.Fixed.Add(rx, rw), ax), ref t0, ref t1)) return false;
+            if (!Clip(Sloth.Math.Fixed.Sub(0, dy), Sloth.Math.Fixed.Sub(ay, ry), ref t0, ref t1)) return false;
+            if (!Clip(dy, Sloth.Math.Fixed.Sub(Sloth.Math.Fixed.Add(ry, rh), ay), ref t0, ref t1)) return false;
             return true;
         }
 
@@ -197,7 +197,7 @@ namespace JoyGame.Game
         {
             if (p == 0) return q >= 0;
 
-            Fp r = Joy.JMath.Fixed.Div(q, p);
+            Fp r = Sloth.Math.Fixed.Div(q, p);
             if (p < 0)
             {
                 if (r > t1) return false;

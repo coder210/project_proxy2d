@@ -1,9 +1,9 @@
 using System.Text;
 using JoyGame.Config;
 using JoyGame.Render;
-using Font = Joy.R2d.Font;
-using R2d = Joy.R2d.R2dRenderer;
-using Scene = Joy.Scene.Scene;
+using Font = Sloth.R2d.Font;
+using R2d = Sloth.R2d.R2dRenderer;
+using Scene = Sloth.Scene.Scene;
 
 namespace JoyGame.Scenes
 {
@@ -29,7 +29,7 @@ namespace JoyGame.Scenes
 
         public override void Load()
         {
-            Joy.Host.log("[loading scene] loading... mode=" + _targetMode);
+            Sloth.Host.log("[loading scene] loading... mode=" + _targetMode);
         }
 
         public override void Update(float dt)
@@ -73,9 +73,9 @@ namespace JoyGame.Scenes
             else if (_dotCount == 3) text += "...";
 
             Font font = App.Content.FontBig;
-            int tw = Joy.R2d.R2dRenderer.TextMeasureW(App.R2d, font, text);
-            int th = Joy.R2d.R2dRenderer.TextMeasureH(App.R2d, font, text);
-            Joy.R2d.Text.Printx(App.R2d, font, text,
+            int tw = Sloth.R2d.R2dRenderer.TextMeasureW(App.R2d, font, text);
+            int th = Sloth.R2d.R2dRenderer.TextMeasureH(App.R2d, font, text);
+            Sloth.R2d.Text.Printx(App.R2d, font, text,
                 40, 40, 45, 255,
                 (w - tw) * 0.5f, h * 0.5f - 12.0f * s);
         }

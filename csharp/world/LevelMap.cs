@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using JoyGame.Render;
-using Tilemap = Joy.Scene.Tilemap;
-using TilemapObjectLayer = Joy.Scene.TilemapObjectLayer;
-using Scene = Joy.Scene.Scene;
+using Tilemap = Sloth.Scene.Tilemap;
+using TilemapObjectLayer = Sloth.Scene.TilemapObjectLayer;
+using Scene = Sloth.Scene.Scene;
 
 namespace JoyGame.World
 {
@@ -57,7 +57,7 @@ namespace JoyGame.World
             {
                 try
                 {
-                    tm = Joy.Scene.Tilemap.LoadFileJson(path);
+                    tm = Sloth.Scene.Tilemap.LoadFileJson(path);
                 }
                 catch (InvalidOperationException)
                 {
@@ -75,10 +75,10 @@ namespace JoyGame.World
                 return w;
             }
 
-            w.Width = Joy.Scene.Tilemap.GetWidth(tm);
-            w.Height = Joy.Scene.Tilemap.GetHeight(tm);
-            int tileW = Joy.Scene.Tilemap.GetTilewidth(tm);
-            int tileH = Joy.Scene.Tilemap.GetTileheight(tm);
+            w.Width = Sloth.Scene.Tilemap.GetWidth(tm);
+            w.Height = Sloth.Scene.Tilemap.GetHeight(tm);
+            int tileW = Sloth.Scene.Tilemap.GetTilewidth(tm);
+            int tileH = Sloth.Scene.Tilemap.GetTileheight(tm);
             int total = w.Width * w.Height;
             for (int i = 0; i < total && i < MaxCells; i++) w.Grid[i] = '.';
 
@@ -103,7 +103,7 @@ namespace JoyGame.World
             {
                 try
                 {
-                    return Joy.Scene.Tilemap.FindObjectLayer(tm, name);
+                    return Sloth.Scene.Tilemap.FindObjectLayer(tm, name);
                 }
                 catch (InvalidOperationException)
                 {
@@ -115,10 +115,10 @@ namespace JoyGame.World
         private void Rasterize(TilemapObjectLayer layer, int tileW, int tileH)
         {
             if (layer == null || tileW <= 0 || tileH <= 0) return;
-            int count = Joy.Scene.Scene.JoySceneTilemapObjectLayerGetCount(layer);
+            int count = Sloth.Scene.Scene.SlothSceneTilemapObjectLayerGetCount(layer);
             for (int i = 0; i < count; i++)
             {
-                var o = Joy.Scene.Scene.JoySceneTilemapObjectLayerGet(layer, i);
+                var o = Sloth.Scene.Scene.SlothSceneTilemapObjectLayerGet(layer, i);
                 if (!o.Found) continue;
                 int c0 = (int)Math.Floor(o.X / tileW);
                 int r0 = (int)Math.Floor(o.Y / tileH);
@@ -137,10 +137,10 @@ namespace JoyGame.World
         private void ParseSpawns(TilemapObjectLayer layer, int tileW, int tileH, bool enemy)
         {
             if (layer == null || tileW <= 0 || tileH <= 0) return;
-            int count = Joy.Scene.Scene.JoySceneTilemapObjectLayerGetCount(layer);
+            int count = Sloth.Scene.Scene.SlothSceneTilemapObjectLayerGetCount(layer);
             for (int i = 0; i < count; i++)
             {
-                var o = Joy.Scene.Scene.JoySceneTilemapObjectLayerGet(layer, i);
+                var o = Sloth.Scene.Scene.SlothSceneTilemapObjectLayerGet(layer, i);
                 if (!o.Found) continue;
                 float cx = o.X;
                 float cy = o.Y;
@@ -199,11 +199,11 @@ namespace JoyGame.World
                 int cy = cell / Width;
                 defs[i] = new SpawnDef
                 {
-                    X = Joy.JMath.Fixed.FromFloat(cx + 0.5f),
-                    Y = Joy.JMath.Fixed.FromFloat(cy + 0.5f),
-                    PatrolRadius = Joy.JMath.Fixed.FromFloat(3.0f),
-                    DetectRadius = Joy.JMath.Fixed.FromFloat(6.0f),
-                    AttackRadius = Joy.JMath.Fixed.FromFloat(1.5f),
+                    X = Sloth.Math.Fixed.FromFloat(cx + 0.5f),
+                    Y = Sloth.Math.Fixed.FromFloat(cy + 0.5f),
+                    PatrolRadius = Sloth.Math.Fixed.FromFloat(3.0f),
+                    DetectRadius = Sloth.Math.Fixed.FromFloat(6.0f),
+                    AttackRadius = Sloth.Math.Fixed.FromFloat(1.5f),
                 };
             }
             return defs;
@@ -213,12 +213,12 @@ namespace JoyGame.World
         {
             if (PlayerCell < 0)
             {
-                x = Joy.JMath.Fixed.FromFloat(0.5f);
-                y = Joy.JMath.Fixed.FromFloat(0.5f);
+                x = Sloth.Math.Fixed.FromFloat(0.5f);
+                y = Sloth.Math.Fixed.FromFloat(0.5f);
                 return;
             }
-            x = Joy.JMath.Fixed.FromFloat((PlayerCell % Width) + 0.5f);
-            y = Joy.JMath.Fixed.FromFloat((PlayerCell / Width) + 0.5f);
+            x = Sloth.Math.Fixed.FromFloat((PlayerCell % Width) + 0.5f);
+            y = Sloth.Math.Fixed.FromFloat((PlayerCell / Width) + 0.5f);
         }
     }
 }

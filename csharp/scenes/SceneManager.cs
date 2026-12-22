@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using JoyGame.Input;
-using Scene = Joy.Scene.Scene;
+using Scene = Sloth.Scene.Scene;
 
 namespace JoyGame.Scenes
 {

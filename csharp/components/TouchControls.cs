@@ -5,10 +5,10 @@ using JoyGame.Audio;
 using JoyGame.Input;
 using JoyGame.Render;
 using JoyGame.Scenes;
-using Button = Joy.R2d.Button;
-using Image = Joy.R2d.Image;
-using Joystick = Joy.R2d.Joystick;
-using JoystickGetDirectionResult = Joy.R2d.JoystickGetDirectionResult;
+using Button = Sloth.R2d.Button;
+using Image = Sloth.R2d.Image;
+using Joystick = Sloth.R2d.Joystick;
+using JoystickGetDirectionResult = Sloth.R2d.JoystickGetDirectionResult;
 
 namespace JoyGame.Components
 {
@@ -106,9 +106,9 @@ namespace JoyGame.Components
             float w = _app.Width > 0 ? _app.Width : 1f;
             float h = _app.Height > 0 ? _app.Height : 1f;
             // JoystickCreate 的 cx/cy/radius_frac 是比例；后续尺寸变化由 SyncLayout 下发逻辑像素。
-            _stick = Joy.R2d.Joystick.Create(_app.R2d, StickX / w, StickY / h, StickRadius / w);
-            Joy.R2d.Joystick.SetTextures(_stick, StickPadPath, StickNubPath);
-            Joy.R2d.Joystick.SetDirMode(_stick, DirMode8Way);
+            _stick = Sloth.R2d.Joystick.Create(_app.R2d, StickX / w, StickY / h, StickRadius / w);
+            Sloth.R2d.Joystick.SetTextures(_stick, StickPadPath, StickNubPath);
+            Sloth.R2d.Joystick.SetDirMode(_stick, DirMode8Way);
 
             _attackButton = CreateButton((AttackX + AttackSize * 0.5f) / w,
                                          (AttackY + AttackSize * 0.5f) / h,
@@ -124,32 +124,32 @@ namespace JoyGame.Components
 
         private Button CreateButton(float cx, float cy, float wf, float hf, string label)
         {
-            Button btn = Joy.R2d.Button.Create(_app.R2d, cx, cy, wf, hf);
+            Button btn = Sloth.R2d.Button.Create(_app.R2d, cx, cy, wf, hf);
             Painter.ApplyPaperButton(btn);
             if (_app.Content.FontBig != null)
             {
-                Joy.R2d.Button.SetTextx(btn, _app.Content.FontBig, label, 0, 0, 0, 255);
-                Joy.R2d.Button.SetTextOffset(btn, 0f, 3f * Scale);
+                Sloth.R2d.Button.SetTextx(btn, _app.Content.FontBig, label, 0, 0, 0, 255);
+                Sloth.R2d.Button.SetTextOffset(btn, 0f, 3f * Scale);
             }
 
             Image normal = TryLoadImage(ButtonNormalPath);
             if (normal != null)
             {
                 _buttonImages.Add(normal);
-                Joy.R2d.Button.SetImage(btn, normal);
+                Sloth.R2d.Button.SetImage(btn, normal);
             }
             Image pressed = TryLoadImage(ButtonPressedPath);
             if (pressed != null)
             {
                 _buttonImages.Add(pressed);
-                Joy.R2d.Button.SetPressedImage(btn, pressed);
+                Sloth.R2d.Button.SetPressedImage(btn, pressed);
             }
             return btn;
         }
 
         private Image TryLoadImage(string path)
         {
-            try { return Joy.R2d.Image.Create(_app.R2d, path); }
+            try { return Sloth.R2d.Image.Create(_app.R2d, path); }
             catch (InvalidOperationException) { return null; }
         }
 
@@ -157,14 +157,14 @@ namespace JoyGame.Components
         private void SyncLayout()
         {
             if (_stick == null) return;
-            Joy.R2d.Joystick.SetPosition(_stick, StickX, StickY);
-            Joy.R2d.Joystick.SetRadius(_stick, StickRadius);
-            Joy.R2d.Button.SetPosition(_attackButton, AttackX, AttackY);
-            Joy.R2d.Button.SetSize(_attackButton, AttackSize, AttackSize);
-            Joy.R2d.Button.SetPosition(_skillButton, SkillX, SkillY);
-            Joy.R2d.Button.SetSize(_skillButton, AttackSize, AttackSize);
-            Joy.R2d.Button.SetPosition(_pauseButton, PauseX, PauseY);
-            Joy.R2d.Button.SetSize(_pauseButton, PauseSize, PauseSize);
+            Sloth.R2d.Joystick.SetPosition(_stick, StickX, StickY);
+            Sloth.R2d.Joystick.SetRadius(_stick, StickRadius);
+            Sloth.R2d.Button.SetPosition(_attackButton, AttackX, AttackY);
+            Sloth.R2d.Button.SetSize(_attackButton, AttackSize, AttackSize);
+            Sloth.R2d.Button.SetPosition(_skillButton, SkillX, SkillY);
+            Sloth.R2d.Button.SetSize(_skillButton, AttackSize, AttackSize);
+            Sloth.R2d.Button.SetPosition(_pauseButton, PauseX, PauseY);
+            Sloth.R2d.Button.SetSize(_pauseButton, PauseSize, PauseSize);
         }
 
         /// <summary>
@@ -183,10 +183,10 @@ namespace JoyGame.Components
             bool justReleased = !pressed && _prevMouseLeft;
 
             // 暂停优先：点暂停后吞掉本次 click，避免同一次点击既暂停又开火。
-            if (justPressed && _showPauseButton && Joy.R2d.Button.IsPressed(_pauseButton, wx, wy))
+            if (justPressed && _showPauseButton && Sloth.R2d.Button.IsPressed(_pauseButton, wx, wy))
             {
                 ClearTouchState();
-                Joy.R2d.Button.SetPressed(_pauseButton, false);
+                Sloth.R2d.Button.SetPressed(_pauseButton, false);
                 _prevMouseLeft = true;
                 _app.Audio.PlayUi(UiSoundKind.Click);
                 _onPause?.Invoke();
@@ -195,29 +195,29 @@ namespace JoyGame.Components
 
             if (justPressed)
             {
-                if (Joy.R2d.Button.IsPressed(_skillButton, wx, wy))
+                if (Sloth.R2d.Button.IsPressed(_skillButton, wx, wy))
                 {
                     _skillHeld = true;
                     _input.SetTouchSkill(true);
-                    Joy.R2d.Button.SetPressed(_skillButton, true);
+                    Sloth.R2d.Button.SetPressed(_skillButton, true);
                 }
-                else if (Joy.R2d.Button.IsPressed(_attackButton, wx, wy))
+                else if (Sloth.R2d.Button.IsPressed(_attackButton, wx, wy))
                 {
                     _attackHeld = true;
                     _input.SetTouchAttack(true);
-                    Joy.R2d.Button.SetPressed(_attackButton, true);
+                    Sloth.R2d.Button.SetPressed(_attackButton, true);
                 }
                 else
                 {
                     // TouchDown 内部做 window→logical 换算；半径外的点击不进入拖拽。
-                    Joy.R2d.Joystick.TouchDown(_stick, wx, wy);
-                    _stickDragging = Joy.R2d.Joystick.IsDragging(_stick);
+                    Sloth.R2d.Joystick.TouchDown(_stick, wx, wy);
+                    _stickDragging = Sloth.R2d.Joystick.IsDragging(_stick);
                     if (_stickDragging) ApplyStickFromJoy();
                 }
             }
             else if (pressed && _stickDragging)
             {
-                Joy.R2d.Joystick.TouchMove(_stick, wx, wy);
+                Sloth.R2d.Joystick.TouchMove(_stick, wx, wy);
                 ApplyStickFromJoy();
             }
 
@@ -234,21 +234,21 @@ namespace JoyGame.Components
                     _skillHeld = false;
                     _input.SetTouchSkill(false);
                 }
-                Joy.R2d.Button.SetPressed(_attackButton, false);
-                Joy.R2d.Button.SetPressed(_skillButton, false);
-                Joy.R2d.Button.SetPressed(_pauseButton, false);
+                Sloth.R2d.Button.SetPressed(_attackButton, false);
+                Sloth.R2d.Button.SetPressed(_skillButton, false);
+                Sloth.R2d.Button.SetPressed(_pauseButton, false);
                 if (_stickDragging)
                 {
-                    Joy.R2d.Joystick.TouchUp(_stick);
+                    Sloth.R2d.Joystick.TouchUp(_stick);
                     _stickDragging = false;
                     _input.ClearStickDirections();
                     // 瞄准角 AimStickYawQ 由 PlayScene 按方向掩码锁存，这里不清它。
                 }
             }
 
-            Joy.R2d.Button.IsHovered(_attackButton, wx, wy);
-            Joy.R2d.Button.IsHovered(_skillButton, wx, wy);
-            if (_showPauseButton) Joy.R2d.Button.IsHovered(_pauseButton, wx, wy);
+            Sloth.R2d.Button.IsHovered(_attackButton, wx, wy);
+            Sloth.R2d.Button.IsHovered(_skillButton, wx, wy);
+            if (_showPauseButton) Sloth.R2d.Button.IsHovered(_pauseButton, wx, wy);
             _prevMouseLeft = pressed;
         }
 
@@ -269,8 +269,8 @@ namespace JoyGame.Components
         /// </summary>
         private void ApplyStickFromJoy()
         {
-            JoystickGetDirectionResult dir = Joy.R2d.Joystick.GetDirection(_stick);
-            float len = Joy.R2d.Joystick.GetMagnitude(_stick);
+            JoystickGetDirectionResult dir = Sloth.R2d.Joystick.GetDirection(_stick);
+            float len = Sloth.R2d.Joystick.GetMagnitude(_stick);
             if (len < StickDeadzone)
             {
                 _input.SetStick(0f, 0f, 0f);
@@ -285,11 +285,11 @@ namespace JoyGame.Components
             if (_skillHeld) _input.SetTouchSkill(false);
             _attackHeld = false;
             _skillHeld = false;
-            Joy.R2d.Button.SetPressed(_attackButton, false);
-            Joy.R2d.Button.SetPressed(_skillButton, false);
+            Sloth.R2d.Button.SetPressed(_attackButton, false);
+            Sloth.R2d.Button.SetPressed(_skillButton, false);
             if (_stickDragging)
             {
-                Joy.R2d.Joystick.TouchUp(_stick);
+                Sloth.R2d.Joystick.TouchUp(_stick);
                 _stickDragging = false;
                 _input.ClearStickDirections();
             }
@@ -329,20 +329,20 @@ namespace JoyGame.Components
                     }
                 }
                 // (0,0) 走 JoystickReset，输入松开时摇杆头回中。
-                Joy.R2d.Joystick.SetVector(_stick, sx, sy);
+                Sloth.R2d.Joystick.SetVector(_stick, sx, sy);
             }
-            Joy.R2d.Joystick.Draw(_stick);
+            Sloth.R2d.Joystick.Draw(_stick);
 
             bool kbAttack = (_input.KeyboardMask & Protocol.InputAttack) != 0;
             bool kbSkill = (_input.KeyboardMask & Protocol.InputSkill) != 0;
             // 鼠标/触摸按住时以轮询状态为准，避免键盘视觉同步破坏 ButtonIsPressed。
-            if (!_attackHeld) Joy.R2d.Button.SetPressed(_attackButton, kbAttack);
-            Joy.R2d.Button.Draw(_attackButton);
-            if (!_skillHeld) Joy.R2d.Button.SetPressed(_skillButton, kbSkill);
-            Joy.R2d.Button.Draw(_skillButton);
+            if (!_attackHeld) Sloth.R2d.Button.SetPressed(_attackButton, kbAttack);
+            Sloth.R2d.Button.Draw(_attackButton);
+            if (!_skillHeld) Sloth.R2d.Button.SetPressed(_skillButton, kbSkill);
+            Sloth.R2d.Button.Draw(_skillButton);
 
             if (!showPauseButton) return;
-            Joy.R2d.Button.Draw(_pauseButton);
+            Sloth.R2d.Button.Draw(_pauseButton);
         }
 
         public void Destroy()
@@ -356,16 +356,16 @@ namespace JoyGame.Components
             _prevMouseLeft = false;
 
             // 先解绑，避免 ButtonDestroy 顺带释放我们持有的 Image；随后自行释放。
-            if (_attackButton != null) Joy.R2d.Button.ClearImages(_attackButton);
-            if (_skillButton != null) Joy.R2d.Button.ClearImages(_skillButton);
-            if (_pauseButton != null) Joy.R2d.Button.ClearImages(_pauseButton);
-            foreach (Image img in _buttonImages) Free(img, Joy.R2d.Image.Destroy);
+            if (_attackButton != null) Sloth.R2d.Button.ClearImages(_attackButton);
+            if (_skillButton != null) Sloth.R2d.Button.ClearImages(_skillButton);
+            if (_pauseButton != null) Sloth.R2d.Button.ClearImages(_pauseButton);
+            foreach (Image img in _buttonImages) Free(img, Sloth.R2d.Image.Destroy);
             _buttonImages.Clear();
 
-            Free(_stick, Joy.R2d.Joystick.Destroy);
-            Free(_attackButton, Joy.R2d.Button.Destroy);
-            Free(_skillButton, Joy.R2d.Button.Destroy);
-            Free(_pauseButton, Joy.R2d.Button.Destroy);
+            Free(_stick, Sloth.R2d.Joystick.Destroy);
+            Free(_attackButton, Sloth.R2d.Button.Destroy);
+            Free(_skillButton, Sloth.R2d.Button.Destroy);
+            Free(_pauseButton, Sloth.R2d.Button.Destroy);
             _stick = null;
             _attackButton = null;
             _skillButton = null;

@@ -28,7 +28,7 @@ namespace JoyGame.Game
         // 与当前 PlayScene / input_consume_join_system 一致：0.8 格碰撞盒。
         private const float SizeCells = 0.8f;
         // Dash 分步的格长；逻辑内只用 Fp，配置里的 float 在调用侧转换。
-        private static readonly Fp DashStepCells = Joy.JMath.Fixed.FromFloat(0.25f);
+        private static readonly Fp DashStepCells = Sloth.Math.Fixed.FromFloat(0.25f);
 
         // ---- 构造期配置（来自 CharacterDef / WeaponCatalog，只读） ----
         public readonly Fp SpawnX;     // 地图出生点中心；碰撞盒左上角由它减去半宽得到
@@ -70,12 +70,12 @@ namespace JoyGame.Game
         {
             Id = id;
             CharId = def.Id;
-            Width = Joy.JMath.Fixed.FromFloat(SizeCells);
+            Width = Sloth.Math.Fixed.FromFloat(SizeCells);
             Height = Width;
             SpawnX = spawnCenterX;
             SpawnY = spawnCenterY;
-            X = Joy.JMath.Fixed.Sub(spawnCenterX, Joy.JMath.Fixed.Mul(Width, Half));
-            Y = Joy.JMath.Fixed.Sub(spawnCenterY, Joy.JMath.Fixed.Mul(Height, Half));
+            X = Sloth.Math.Fixed.Sub(spawnCenterX, Sloth.Math.Fixed.Mul(Width, Half));
+            Y = Sloth.Math.Fixed.Sub(spawnCenterY, Sloth.Math.Fixed.Mul(Height, Half));
             PrevX = X;
             PrevY = Y;
 
@@ -83,8 +83,8 @@ namespace JoyGame.Game
             Hp = MaxHp;
 
             float speed = def.MoveSpeed > 0f ? def.MoveSpeed : GameConfig.MoveSpeedFallback;
-            MoveStep = Joy.JMath.Fixed.Mul(Joy.JMath.Fixed.FromFloat(speed), Joy.JMath.Fixed.FromFloat(GameConfig.FixedTimestep));
-            DiagonalStep = Joy.JMath.Fixed.Mul(MoveStep, Joy.JMath.Fixed.FromFloat(GameConfig.DiagonalFactor));
+            MoveStep = Sloth.Math.Fixed.Mul(Sloth.Math.Fixed.FromFloat(speed), Sloth.Math.Fixed.FromFloat(GameConfig.FixedTimestep));
+            DiagonalStep = Sloth.Math.Fixed.Mul(MoveStep, Sloth.Math.Fixed.FromFloat(GameConfig.DiagonalFactor));
 
             Weapon = def.Weapon ?? "";
             WeaponInfo = WeaponCatalog.FindByName(Weapon);
@@ -140,10 +140,10 @@ namespace JoyGame.Game
 
                 Fp dx = 0;
                 Fp dy = 0;
-                if (up) dy = Joy.JMath.Fixed.Sub(dy, step);
-                if (down) dy = Joy.JMath.Fixed.Add(dy, step);
-                if (left) dx = Joy.JMath.Fixed.Sub(dx, step);
-                if (right) dx = Joy.JMath.Fixed.Add(dx, step);
+                if (up) dy = Sloth.Math.Fixed.Sub(dy, step);
+                if (down) dy = Sloth.Math.Fixed.Add(dy, step);
+                if (left) dx = Sloth.Math.Fixed.Sub(dx, step);
+                if (right) dx = Sloth.Math.Fixed.Add(dx, step);
 
                 Move(world.Map, dx, dy);
 
@@ -187,7 +187,7 @@ namespace JoyGame.Game
                     break;
 
                 case CombatMode.Bash:
-                    Dash(world.Map, AttackDir, Joy.JMath.Fixed.FromFloat(combat.Dash));
+                    Dash(world.Map, AttackDir, Sloth.Math.Fixed.FromFloat(combat.Dash));
                     world.PlayerBash(this, AttackDir, combat);
                     break;
 
@@ -229,16 +229,16 @@ namespace JoyGame.Game
         {
             if (map == null || cells <= 0) return;
 
-            int steps = Joy.JMath.Fixed.FloorToInt(
-                Joy.JMath.Fixed.Div(cells, DashStepCells));
-            if (Joy.JMath.Fixed.Mul(Joy.JMath.Fixed.FromInt(steps), DashStepCells) < cells)
+            int steps = Sloth.Math.Fixed.FloorToInt(
+                Sloth.Math.Fixed.Div(cells, DashStepCells));
+            if (Sloth.Math.Fixed.Mul(Sloth.Math.Fixed.FromInt(steps), DashStepCells) < cells)
                 steps++;
             if (steps < 1) steps = 1;
 
-            Fp stepLen = Joy.JMath.Fixed.Div(cells, Joy.JMath.Fixed.FromInt(steps));
+            Fp stepLen = Sloth.Math.Fixed.Div(cells, Sloth.Math.Fixed.FromInt(steps));
             FaceVector(dir, out Fp ux, out Fp uy);
             for (int i = 0; i < steps; i++)
-                Move(map, Joy.JMath.Fixed.Mul(ux, stepLen), Joy.JMath.Fixed.Mul(uy, stepLen));
+                Move(map, Sloth.Math.Fixed.Mul(ux, stepLen), Sloth.Math.Fixed.Mul(uy, stepLen));
         }
 
         /// <summary>模板 protocol.h 的 input_to_dir：0=下 1=左 2=右 3=上。</summary>
@@ -257,10 +257,10 @@ namespace JoyGame.Game
             dy = 0;
             switch (faceDir)
             {
-                case 0: dy = Joy.JMath.Fixed.One(); break;                              // 下
-                case 1: dx = Joy.JMath.Fixed.Sub(0, Joy.JMath.Fixed.One()); break;      // 左
-                case 2: dx = Joy.JMath.Fixed.One(); break;                              // 右
-                default: dy = Joy.JMath.Fixed.Sub(0, Joy.JMath.Fixed.One()); break;     // 上
+                case 0: dy = Sloth.Math.Fixed.One(); break;                              // 下
+                case 1: dx = Sloth.Math.Fixed.Sub(0, Sloth.Math.Fixed.One()); break;      // 左
+                case 2: dx = Sloth.Math.Fixed.One(); break;                              // 右
+                default: dy = Sloth.Math.Fixed.Sub(0, Sloth.Math.Fixed.One()); break;     // 上
             }
         }
 
@@ -274,8 +274,8 @@ namespace JoyGame.Game
         public void Revive()
         {
             Hp = MaxHp;
-            X = Joy.JMath.Fixed.Sub(SpawnX, Joy.JMath.Fixed.Mul(Width, Half));
-            Y = Joy.JMath.Fixed.Sub(SpawnY, Joy.JMath.Fixed.Mul(Height, Half));
+            X = Sloth.Math.Fixed.Sub(SpawnX, Sloth.Math.Fixed.Mul(Width, Half));
+            Y = Sloth.Math.Fixed.Sub(SpawnY, Sloth.Math.Fixed.Mul(Height, Half));
             PrevX = X;
             PrevY = Y;
             InvulnTicks = GameConfig.SpawnInvulnTicks;

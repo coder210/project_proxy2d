@@ -51,7 +51,7 @@ namespace JoyGame.Net
 
             string text = sb.ToString();
             // joy 的 md5x 直接产出 32 位小写 hex；容量含结尾 '\0'，与 C 侧模板一致。
-            var md5 = Joy.Core.Utils.Md5x(text, (ulong)Encoding.UTF8.GetByteCount(text), 33);
+            var md5 = Sloth.Core.Utils.Md5x(text, (ulong)Encoding.UTF8.GetByteCount(text), 33);
             return md5.Ret == 32 ? md5.Output : string.Empty;
         }
 

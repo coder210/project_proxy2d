@@ -7,7 +7,7 @@
      * 就必须为每个 RID 都备包。改为按需解析，离线只需目标 RID 的包。
      * 函数指针表绑定需要 unsafe。 -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <AssemblyName>JoyGame</AssemblyName>
+    <AssemblyName>SlothGame</AssemblyName>
     <RootNamespace>JoyGame</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Deterministic>true</Deterministic>
@@ -16,17 +16,17 @@
          native 宿主在仓根（main.cpp / clr_host.cpp），本目录只放 C# 源码；
          编译项在下方 ItemGroup 显式列出。 -->
     <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
-    <!-- joy 的 C# 绑定项目位置：引擎在仓根的 third_party/joy，
-         绑定模块在 <joy>/modules/cs。 -->
-    <JoyCSharpDir Condition="'$(JoyCSharpDir)' == ''">$(MSBuildProjectDirectory)/../third_party/joy/modules/cs</JoyCSharpDir>
+    <!-- slothlite 的 C# 绑定项目位置：引擎在仓根的 third_party/slothlite，
+         绑定模块在 <slothlite>/modules/cs。 -->
+    <SlothCSharpDir Condition="'$(SlothCSharpDir)' == ''">$(MSBuildProjectDirectory)/../third_party/slothlite/modules/cs</SlothCSharpDir>
   </PropertyGroup>
   <ItemGroup>
-    <!-- 定点数别名：与 joy 生成物保持一致，游戏层统一用 Fp 表达 Q32.32 定点，避免与普通 long 混淆。 -->
+    <!-- 定点数别名：与 slothlite 生成物保持一致，游戏层统一用 Fp 表达 Q32.32 定点，避免与普通 long 混淆。 -->
     <Using Include="System.Int64" Alias="Fp" />
   </ItemGroup>
   <ItemGroup>
-    <!-- 所有 Joy.* 声明由 joy 子项目的 Joy.csproj 提供（程序集引用） -->
-    <ProjectReference Include="$(JoyCSharpDir)/Joy.csproj" />
+    <!-- 所有 Sloth.* 声明由 slothlite 子项目的 Sloth.csproj 提供（程序集引用） -->
+    <ProjectReference Include="$(SlothCSharpDir)/Sloth.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- 应用入口 JoyEntry 位于 csharp 根目录 -->

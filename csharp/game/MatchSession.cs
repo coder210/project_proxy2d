@@ -123,7 +123,7 @@ namespace JoyGame.Game
             {
                 _server = NetFactory.CreateServer(NetServerType.WebSocket, "0.0.0.0",
                                                   _app.Settings.ServerPort);
-                Joy.Host.log(_server != null
+                Sloth.Host.log(_server != null
                     ? "[net] server listening on " + _app.Settings.ServerPort
                     : "[net] server create FAILED on " + _app.Settings.ServerPort);
             }
@@ -140,7 +140,7 @@ namespace JoyGame.Game
                                               _app.Settings.ServerIp, _app.Settings.ServerPort);
             _clientConnected = false;
             _connectTimeout = ConnectTimeout;
-            Joy.Host.log(_client != null
+            Sloth.Host.log(_client != null
                 ? "[net] client connecting to " + _app.Settings.ServerIp + ":" +
                   _app.Settings.ServerPort
                 : "[net] client create FAILED");
@@ -207,7 +207,7 @@ namespace JoyGame.Game
                 _reconnectTimer -= dt;
                 if (_reconnectTimer > 0f) return;
                 _reconnectTimer = ReconnectInterval;
-                Joy.Host.log("[net] reconnect attempt");
+                Sloth.Host.log("[net] reconnect attempt");
                 ConnectClient();
                 return;
             }
@@ -215,7 +215,7 @@ namespace JoyGame.Game
             if (_clientConnected) return;
             _connectTimeout -= dt;
             if (_connectTimeout > 0f) return;
-            Joy.Host.log("[net] connect timeout, retry later");
+            Sloth.Host.log("[net] connect timeout, retry later");
             DisposeClient();
             _reconnectTimer = ReconnectInterval;
         }
@@ -323,7 +323,7 @@ namespace JoyGame.Game
 
             if (local != serverChecksum)
             {
-                Joy.Host.log("[CHECKSUM] frame=" + frameId + " MISMATCH server=" +
+                Sloth.Host.log("[CHECKSUM] frame=" + frameId + " MISMATCH server=" +
                              serverChecksum + " local=" + local);
             }
         }
@@ -381,7 +381,7 @@ namespace JoyGame.Game
 
             conn.Loaded = true;
             conn.FrameId = key + 1;
-            Joy.Host.log("[net] send loading conv=" + conn.Conv + " frame=" + key +
+            Sloth.Host.log("[net] send loading conv=" + conn.Conv + " frame=" + key +
                          " entities=" + _loadingEntities.Count);
         }
 
@@ -420,13 +420,13 @@ namespace JoyGame.Game
                 Protocol.PlayerJoin join = _frameJoins[i];
                 if (_world.FindPlayer(join.Conv) != null) continue;
                 _world.AddPlayerFromJoin(join.Conv, join.CharId, join.PositionX, join.PositionY);
-                Joy.Host.log("[net] player join conv=" + join.Conv + " char=" + join.CharId);
+                Sloth.Host.log("[net] player join conv=" + join.Conv + " char=" + join.CharId);
             }
 
             for (int i = 0; i < _frameLeaves.Count; i++)
             {
                 _world.RemovePlayer(_frameLeaves[i].Conv);
-                Joy.Host.log("[net] player leave conv=" + _frameLeaves[i].Conv);
+                Sloth.Host.log("[net] player leave conv=" + _frameLeaves[i].Conv);
             }
 
             _world.ApplyNetworkInputs(_frameInputs);
@@ -513,12 +513,12 @@ namespace JoyGame.Game
                     // 新连接（含断线重连）：清掉旧会话的去重缓存，保证下一帧重发当前输入。
                     _clientConnected = true;
                     ResetInputCache();
-                    Joy.Host.log("[net] connected, request loading");
+                    Sloth.Host.log("[net] connected, request loading");
                     _client.Send(Protocol.PackC2S(Protocol.CmdLoading, 0, 0, 0, 0));
                 }
                 else if (ev.Type == NetEventType.Disconnected)
                 {
-                    Joy.Host.log("[net] disconnected conv=" + ev.Conv + ", reconnect in " +
+                    Sloth.Host.log("[net] disconnected conv=" + ev.Conv + ", reconnect in " +
                                  ReconnectInterval + "s");
                     DisposeClient();
                     // 旧会话的命令帧不能跨重连继续消费，等新 loading 重建后再模拟。
@@ -604,7 +604,7 @@ namespace JoyGame.Game
             // 客户端从这一帧起与服务端跑同一套 Step（含刷怪维持与结算）
             _world.BeginNetworkSession();
 
-            Joy.Host.log("[net] handle_loading frame=" + info.FrameId + " conv=" + info.Conv +
+            Sloth.Host.log("[net] handle_loading frame=" + info.FrameId + " conv=" + info.Conv +
                          " players=" + _world.Players.Count + " enemies=" + _world.Enemies.Count);
 
             _client.Send(Protocol.PackC2S(Protocol.CmdPlayerJoin,
@@ -621,7 +621,7 @@ namespace JoyGame.Game
             {
                 if (ev.Type == NetEventType.Connected)
                 {
-                    Joy.Host.log("[net] client connected conv=" + ev.Conv);
+                    Sloth.Host.log("[net] client connected conv=" + ev.Conv);
                 }
                 else if (ev.Type == NetEventType.Disconnected)
                 {
@@ -647,7 +647,7 @@ namespace JoyGame.Game
                                 PositionY = joinY,
                                 CharId = charId,
                             });
-                            Joy.Host.log("[net] recv join conv=" + ev.Conv + " char=" + charId);
+                            Sloth.Host.log("[net] recv join conv=" + ev.Conv + " char=" + charId);
                             break;
                         case Protocol.CmdPlayerInput:
                             _inputsBySlot[ev.Conv] = new Protocol.PlayerInput
@@ -673,7 +673,7 @@ namespace JoyGame.Game
             }
             conn.Loaded = false;
             conn.FrameId = _nextFrameId;
-            Joy.Host.log("[net] recv loading request conv=" + conv + " at frame=" + _nextFrameId);
+            Sloth.Host.log("[net] recv loading request conv=" + conv + " at frame=" + _nextFrameId);
         }
 
         private void HandleDisconnect(int conv)
@@ -685,7 +685,7 @@ namespace JoyGame.Game
                 if (conn.Loaded) _pendingLeaves.Add(new Protocol.PlayerLeave { Conv = conv });
             }
             _inputsBySlot.Remove(conv);
-            Joy.Host.log("[net] client disconnected conv=" + conv);
+            Sloth.Host.log("[net] client disconnected conv=" + conv);
         }
 
         private Connection FindConnection(int conv)
@@ -736,12 +736,12 @@ namespace JoyGame.Game
                       .Append(r.Entities).Append('\n');
                 }
                 System.IO.File.WriteAllText(_cfg.LogTag, sb.ToString());
-                Joy.Host.log("[net] checksum log written: " + _cfg.LogTag +
+                Sloth.Host.log("[net] checksum log written: " + _cfg.LogTag +
                              " records=" + _checksumRecords.Count);
             }
             catch (Exception ex)
             {
-                Joy.Host.log("[net] checksum log FAILED: " + ex.Message);
+                Sloth.Host.log("[net] checksum log FAILED: " + ex.Message);
             }
         }
     }

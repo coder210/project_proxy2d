@@ -2,21 +2,21 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_loadso.h>
-#include <joy/joy.h>
-#include "third_party/joy/modules/cs/joy_csharp.h"
-#include "third_party/joy/modules/cs/jprobe.h"   /* Android 启动阶段弹窗诊断；桌面编译为空 */
+#include <sloth/sloth.h>
+#include "third_party/slothlite/modules/cs/sloth_csharp.h"
+#include "third_party/slothlite/modules/cs/probe.h"   /* Android 启动阶段弹窗诊断；桌面编译为空 */
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#if defined(JOY_WIN)
+#if defined(SLOTH_WIN)
 #  include <direct.h>
 #else
 #  include <unistd.h>
 #  include <sys/stat.h>   /* mkdir：Android 解包 levels/ data/ 时建目录 */
 #endif
 
-/* ---- C# 宿主状态（与 joy examples/csharp_host 同一套入口契约）---- */
+/* ---- C# 宿主状态（与 slothlite examples/csharp_host 同一套入口契约）---- */
 static csx_p        s_csx = NULL;
 static csx_method_p s_on_init = NULL;
 static csx_method_p s_on_update = NULL;
@@ -27,12 +27,12 @@ static int    s_net_smoke_frames = 0;
 static int    s_frame = 0;
 static Uint64 s_last_tick_ns = 0;
 static bool   s_ready = false;
-static const char* s_assembly = "JoyGame.dll";
+static const char* s_assembly = "SlothGame.dll";
 
 static const int APP_W = 480;
 static const int APP_H = 320;
 
-#if defined(JOY_ANDROID)
+#if defined(SLOTH_ANDROID)
 /* 安卓是全屏窗口：保持 320 高、按屏幕比例放宽逻辑宽度（20:9 -> 约 711x320），
  * LETTERBOX 就不会再留左右黑边，虚拟摇杆/攻击键也能贴到真实屏幕边缘。
  * 桌面初始仍按 480x320 建窗；运行期由 GameHost.ApplyAdaptivePresentation
@@ -74,19 +74,19 @@ static const char* arg_value(int argc, char* argv[], const char* name)
 
 static void set_env(const char* name, const char* value)
 {
-#if defined(JOY_WIN)
+#if defined(SLOTH_WIN)
     _putenv_s(name, value);
 #else
     setenv(name, value, 1);
 #endif
 }
 
-/* 把 CWD 对齐到 exe 目录：JoyGame.dll / lib/ / fonts/ / sprites/ 都是相对路径，
+/* 把 CWD 对齐到 exe 目录：SlothGame.dll / lib/ / fonts/ / sprites/ 都是相对路径，
  * 从仓库根或 IDE 启动时若不对齐，MONO_LIB_DIR="lib" 会解析到错误目录，
  * CLR 因找不到 CoreLib 而启动失败。 */
 static void align_working_dir(const char* argv0)
 {
-#if defined(JOY_ANDROID)
+#if defined(SLOTH_ANDROID)
     (void)argv0;
 #else
     if (!argv0 || !*argv0) return;
@@ -99,7 +99,7 @@ static void align_working_dir(const char* argv0)
     char dir[1024];
     std::memcpy(dir, argv0, n);
     dir[n] = '\0';
-#if defined(JOY_WIN)
+#if defined(SLOTH_WIN)
     (void)_chdir(dir);
 #else
     (void)chdir(dir);
@@ -107,7 +107,7 @@ static void align_working_dir(const char* argv0)
 #endif
 }
 
-#if defined(JOY_ANDROID)
+#if defined(SLOTH_ANDROID)
 /* APK 的 assets/ 是压缩数据，不是文件系统目录；mono_set_dirs() 与
  * mono_set_assemblies_path() 要真实路径。首次启动把程序集从 assets 解到内部
  * 存储，再把两条路径都指过去。清单与 CMakeLists.txt 的部署保持一致。 */
@@ -115,7 +115,7 @@ static const char* const kAndroidClrLibs[] = {
     /* 核心（缺任一 mono_jit_init 直接 abort） */
     "System.Private.CoreLib.dll", "netstandard.dll",
     "System.Runtime.dll", "System.Collections.dll", "mscorlib.dll",
-    /* JoyGame / Joy.dll 实际用到的命名空间 */
+    /* SlothGame / Sloth.dll 实际用到的命名空间 */
     "System.IO.dll", "System.IO.FileSystem.dll", "System.IO.FileSystem.Primitives.dll",
     "System.Reflection.dll", "System.Reflection.Extensions.dll", "System.Reflection.Primitives.dll",
     "System.Globalization.dll", "System.Globalization.Extensions.dll",
@@ -127,8 +127,8 @@ static const char* const kAndroidClrLibs[] = {
     "System.Memory.dll", "System.Collections.Concurrent.dll",
     "System.Runtime.Serialization.Primitives.dll", "System.ComponentModel.Primitives.dll",
     "System.Runtime.CompilerServices.Unsafe.dll", "System.Console.dll",
-    /* JoyGame 的引用闭包：JSON 关卡/角色数据、设置页 IP 枚举、MD5 校验。
-     * 名单必须与 cmake/JoyBclWhitelist.cmake 的 JOY_BCL_KEEP 一致，
+    /* SlothGame 的引用闭包：JSON 关卡/角色数据、设置页 IP 枚举、MD5 校验。
+     * 名单必须与 cmake/SlothBclWhitelist.cmake 的 SLOTH_BCL_KEEP 一致，
      * 少一个就在第一次 JIT 到该类型时闪退。 */
     "System.Text.Json.dll", "System.Text.Encodings.Web.dll",
     "System.Runtime.Loader.dll",
@@ -139,13 +139,14 @@ static const char* const kAndroidClrLibs[] = {
     "System.Net.Primitives.dll", "System.Net.NameResolution.dll",
     "System.Security.Cryptography.dll", "System.Formats.Asn1.dll",
     "System.Runtime.Numerics.dll",
-    "Joy.dll", "JoyGame.dll", NULL   /* TPA 也需要 JoyGame.dll 本体 */
+    /* SlothLite 宿主与业务入口统一走 SlothGame.dll（程序集名 SlothGame）。 */
+    "Sloth.dll", "SlothGame.dll", NULL
 };
 
 static bool copy_android_clr_lib(const char* dir, const char* name)
 {
     char src[512], dst[512];
-    /* BCL/Joy.dll 在 assets/lib/；JoyGame.dll 在 assets 根。 */
+    /* BCL/Sloth.dll 在 assets/lib/；SlothGame.dll 在 assets 根。 */
     std::snprintf(src, sizeof(src), "lib/%s", name);
     size_t size = 0;
     void* data = SDL_LoadFile(src, &size);
@@ -189,7 +190,7 @@ static bool copy_android_data_asset(const char* dir, const char* rel)
 
 static bool setup_clr_dirs()
 {
-#if defined(JOY_ANDROID)
+#if defined(SLOTH_ANDROID)
     char* pref = SDL_GetPrefPath("proxy2d", "project_proxy2d");
     if (!pref) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[cs] SDL_GetPrefPath failed: %s", SDL_GetError());
@@ -225,14 +226,14 @@ static bool setup_clr_dirs()
         SDL_Log("[cs] data assets extracted: %d", extracted);
         setenv("JOY_DATA_DIR", pref, 1);
     }
-    /* JOY_CLR_LIB_DIR 由 jcsx.c 的 Android mono embedding 读取，传给
-     * mono_set_assemblies_path 定位 BCL/JoyGame.dll/Joy.dll。 */
-    setenv("JOY_CLR_LIB_DIR", pref, 1);
+    /* SLOTH_CLR_LIB_DIR 由 csx.c 的 Android mono embedding 读取，传给
+     * mono_set_assemblies_path 定位 BCL/SlothGame.dll/Sloth.dll。 */
+    setenv("SLOTH_CLR_LIB_DIR", pref, 1);
     setenv("MONO_PATH", pref, 1);
     setenv("MONO_LIB_DIR", pref, 1);
     SDL_Log("[cs] CLR dirs: %s", pref);
     SDL_free(pref);
-#elif defined(JOY_WIN)
+#elif defined(SLOTH_WIN)
     _putenv_s("MONO_LIB_DIR", "lib");
 #else
     setenv("MONO_LIB_DIR", "lib", 1);
@@ -261,10 +262,10 @@ static bool setup_clr_dirs()
 
 bool clr_host_init(int argc, char* argv[])
 {
-    JPROBE("H1 clr_host_init entered");
-#if defined(JOY_ANDROID)
-    /* 与 joy examples/csharp_host 的 joy_examples_setup_mobile_display() 对齐：
-     * 必须在 JoyGame 建窗之前设置，否则 Android 侧按系统/用户方向锁定，
+    probe("H1 clr_host_init entered");
+#if defined(SLOTH_ANDROID)
+    /* 与 slothlite examples/csharp_host 的 sloth_examples_setup_mobile_display() 对齐：
+     * 必须在 SlothGame 建窗之前设置，否则 Android 侧按系统/用户方向锁定，
      * 横版 480x320 只能占竖屏中的窄条。 */
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
     /* 与 joy_topdown_template/game.cpp 对齐：让安卓返回键以 SDL_SCANCODE_AC_BACK
@@ -272,9 +273,9 @@ bool clr_host_init(int argc, char* argv[])
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
 #endif
     align_working_dir(argc > 0 ? argv[0] : NULL);
-    JPROBE("H2 before setup_clr_dirs (unpack DLLs from assets)");
+    probe("H2 before setup_clr_dirs (unpack DLLs from assets)");
     if (!setup_clr_dirs()) return false;
-    JPROBE("H3 after setup_clr_dirs (DLLs unpacked OK)");
+    probe("H3 after setup_clr_dirs (DLLs unpacked OK)");
 
     int i = find_arg(argc, argv, "--smoke");
     if (i >= 0 && i + 1 < argc) s_smoke_frames = std::atoi(argv[i + 1]);
@@ -323,43 +324,43 @@ bool clr_host_init(int argc, char* argv[])
     }
 
     SDL_Log("[cs] creating CoreCLR, assembly=%s", s_assembly);
-    JPROBE("H4 before csx_create (see P1-P10 inside)");
+    probe("H4 before csx_create (see P1-P10 inside)");
     s_csx = csx_create();
-    JPROBE("H5 after csx_create");
+    probe("H5 after csx_create");
     if (!s_csx) {
-        JPROBE("H5-FAIL csx_create returned NULL");
+        probe("H5-FAIL csx_create returned NULL");
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[cs] csx_create failed");
         return false;
     }
-    JPROBE("H6 before csx_load_assembly");
+    probe("H6 before csx_load_assembly");
     if (!csx_load_assembly(s_csx, s_assembly)) {
-        JPROBE("H6-FAIL csx_load_assembly failed");
+        probe("H6-FAIL csx_load_assembly failed");
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[cs] load assembly failed: %s", s_assembly);
         return false;
     }
-    JPROBE("H7 after csx_load_assembly");
+    probe("H7 after csx_load_assembly");
 
-    /* 本项目入口契约：JoyGame.JoyEntry.OnInit/OnUpdate/OnShutdown。
+    /* 本项目入口契约：SlothGame.SlothEntry.OnInit/OnUpdate/OnShutdown。
      * 名字与 joy examples 的 OnFrame 不同，宿主按字符串查找，必须与 C# 侧一致。 */
-    s_on_init = csx_find_method(s_csx, "JoyGame", "JoyEntry", "OnInit", 3);
-    s_on_update = csx_find_method(s_csx, "JoyGame", "JoyEntry", "OnUpdate", 1);
-    s_on_shutdown = csx_find_method(s_csx, "JoyGame", "JoyEntry", "OnShutdown", 0);
+    s_on_init = csx_find_method(s_csx, "SlothGame", "SlothEntry", "OnInit", 3);
+    s_on_update = csx_find_method(s_csx, "SlothGame", "SlothEntry", "OnUpdate", 1);
+    s_on_shutdown = csx_find_method(s_csx, "SlothGame", "SlothEntry", "OnShutdown", 0);
     if (!s_on_init || !s_on_update || !s_on_shutdown) {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[cs] JoyEntry methods not found");
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[cs] SlothEntry methods not found");
         return false;
     }
 
     {
         int w = APP_W, h = APP_H, smoke = s_smoke_frames;
-#if defined(JOY_ANDROID)
+#if defined(SLOTH_ANDROID)
         w = android_logical_width();
         SDL_Log("[cs] android logical size: %dx%d", w, h);
 #endif
         void* args[3] = { &w, &h, &smoke };
-        SDL_Log("[host] calling C# JoyEntry.OnInit(w=%d,h=%d,smoke=%d)", w, h, smoke);
-        JPROBE("H8 before calling C# JoyEntry.OnInit");
+        SDL_Log("[host] calling C# SlothEntry.OnInit(w=%d,h=%d,smoke=%d)", w, h, smoke);
+        probe("H8 before calling C# SlothEntry.OnInit");
         csx_invoke_method(s_csx, s_on_init, args);
-        JPROBE("H9 after C# JoyEntry.OnInit returned");
+        probe("H9 after C# SlothEntry.OnInit returned");
     }
 
     s_last_tick_ns = SDL_GetTicksNS();

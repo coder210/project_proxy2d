@@ -160,7 +160,7 @@ namespace JoyGame.Config
                     {
                         _defs.Clear();
                         _defs.AddRange(parsed);
-                        Joy.Host.log("[character] loaded data/characters.json: " + _defs.Count + " character(s)");
+                        Sloth.Host.log("[character] loaded data/characters.json: " + _defs.Count + " character(s)");
                         // 战斗档案进日志：联机时两端对不上会直接体现为伤害/冷却不一致。
                         for (int i = 0; i < _defs.Count; ++i)
                         {
@@ -172,7 +172,7 @@ namespace JoyGame.Config
             }
             catch (Exception ex)
             {
-                Joy.Host.log("[character] parse failed, using built-in defaults: " + ex.Message);
+                Sloth.Host.log("[character] parse failed, using built-in defaults: " + ex.Message);
                 _defs.Clear();
                 AddBuiltinDefault();
             }
@@ -219,7 +219,7 @@ namespace JoyGame.Config
 
         private static void LogCombat(string key, string slot, CombatProfile cb)
         {
-            Joy.Host.log("[character] " + key + " " + slot +
+            Sloth.Host.log("[character] " + key + " " + slot +
                          " mode=" + cb.Mode +
                          " dmg=" + cb.Damage +
                          " cd=" + cb.Cooldown +

@@ -5,8 +5,8 @@ using JoyGame.Config;
 using JoyGame.Input;
 using JoyGame.Render;
 using JoyGame.Scenes;
-using ComboboxInput = Joy.R2d.ComboboxInput;
-using Inputbox = Joy.R2d.Inputbox;
+using ComboboxInput = Sloth.R2d.ComboboxInput;
+using Inputbox = Sloth.R2d.Inputbox;
 
 namespace JoyGame.Smoke
 {
@@ -78,7 +78,7 @@ namespace JoyGame.Smoke
                 Inputbox.SetText(portInput, "30000");
                 ComboboxInput.Blur(ipCombo);
                 Inputbox.Blur(portInput);
-                Joy.Core.InputState.Reset();
+                Sloth.Core.InputState.Reset();
 
                 stage = "ip-focus";
                 // 第一次点开候选，第二次点输入框收起并进入编辑。
@@ -136,8 +136,8 @@ namespace JoyGame.Smoke
                 Passed = true;
                 Detail = "ip-dots=ok ip-prefix=ok ip-save=ok port-range=ok focus=ok" +
                          " local-ips=" + count + (fallback ? " fallback=127.0.0.1" : string.Empty);
-                Joy.Host.log("[settings-smoke] PASS " + Detail);
-                Joy.Host.set_exit_code(0);
+                Sloth.Host.log("[settings-smoke] PASS " + Detail);
+                Sloth.Host.set_exit_code(0);
             }
             catch (Exception ex)
             {
@@ -158,7 +158,7 @@ namespace JoyGame.Smoke
                         app.Settings.ShowCollision = collisionBefore;
                     }
                 }
-                Joy.Core.InputState.Reset();
+                Sloth.Core.InputState.Reset();
                 RestoreSettingsFile(settingsPath, hadFile, fileBefore);
             }
         }
@@ -167,8 +167,8 @@ namespace JoyGame.Smoke
         {
             Passed = false;
             Detail = stage + ": " + detail;
-            Joy.Host.log("[settings-smoke] FAIL " + Detail);
-            Joy.Host.set_exit_code(1);
+            Sloth.Host.log("[settings-smoke] FAIL " + Detail);
+            Sloth.Host.set_exit_code(1);
         }
 
         private static void Check(bool ok, string message)
@@ -180,14 +180,14 @@ namespace JoyGame.Smoke
         {
             app.Update(Dt);
             // 正常由 clr_host_iterate 每帧调用；此处同步驱动时必须手动清边沿。
-            Joy.Core.InputState.EndFrame();
+            Sloth.Core.InputState.EndFrame();
         }
 
         private static void TypeKey(GameApp app, int scancode)
         {
-            Joy.Core.InputState.FeedKey(scancode, true);
+            Sloth.Core.InputState.FeedKey(scancode, true);
             Frame(app);
-            Joy.Core.InputState.FeedKey(scancode, false);
+            Sloth.Core.InputState.FeedKey(scancode, false);
             Frame(app);
         }
 
@@ -205,10 +205,10 @@ namespace JoyGame.Smoke
 
         private static void Click(GameApp app, float x, float y)
         {
-            Joy.Core.InputState.FeedMouseMove(x, y);
-            Joy.Core.InputState.FeedMouseButton(1, true);
+            Sloth.Core.InputState.FeedMouseMove(x, y);
+            Sloth.Core.InputState.FeedMouseButton(1, true);
             Frame(app);
-            Joy.Core.InputState.FeedMouseButton(1, false);
+            Sloth.Core.InputState.FeedMouseButton(1, false);
             Frame(app);
         }
 
@@ -249,7 +249,7 @@ namespace JoyGame.Smoke
             }
             catch (Exception ex)
             {
-                Joy.Host.log("[settings-smoke] restore settings.cfg failed: " + ex.Message);
+                Sloth.Host.log("[settings-smoke] restore settings.cfg failed: " + ex.Message);
             }
         }
     }

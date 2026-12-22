@@ -59,10 +59,10 @@ jobs:
       # 必须重新 --emit，否则这里会报 diff 并失败。
       - name: Verify generated bindings
         shell: bash
-        working-directory: third_party/joy
+        working-directory: third_party/slothlite
         run: node api/tools/gen_bindings.js --check
 
-      # 引擎自带 SDL 在 Linux 从源码编译，依赖清单来自 joy 的模板。
+      # 引擎自带 SDL 在 Linux 从源码编译，依赖清单来自 slothlite 的模板。
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         shell: bash
@@ -152,7 +152,7 @@ jobs:
         with:
           name: project_proxy2d-${{ matrix.os }}
           # RUNTIME/RESOURCE 输出统一在 build/Release/（含 exe、CSharp 的
-          # JoyGame.dll、coreclr 运行时与各资源目录）。
+          # SlothGame.dll、coreclr 运行时与各资源目录）。
           path: |
             build/Release/**
           if-no-files-found: error

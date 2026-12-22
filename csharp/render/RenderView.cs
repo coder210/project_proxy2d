@@ -149,9 +149,9 @@ namespace JoyGame.Render
                 ViewHealBurst vh = i < view.Bursts.Count ? view.Bursts[i] : new ViewHealBurst();
                 if (i >= view.Bursts.Count) view.Bursts.Add(vh);
 
-                vh.X = Joy.JMath.Fixed.ToFloat(burst.X);
-                vh.Y = Joy.JMath.Fixed.ToFloat(burst.Y);
-                vh.Radius = Joy.JMath.Fixed.ToFloat(burst.Radius);
+                vh.X = Sloth.Math.Fixed.ToFloat(burst.X);
+                vh.Y = Sloth.Math.Fixed.ToFloat(burst.Y);
+                vh.Radius = Sloth.Math.Fixed.ToFloat(burst.Radius);
                 vh.Progress = burst.Progress;
             }
         }
@@ -239,14 +239,14 @@ namespace JoyGame.Render
                 ViewBullet vb = i < view.Bullets.Count ? view.Bullets[i] : new ViewBullet();
                 if (i >= view.Bullets.Count) view.Bullets.Add(vb);
 
-                vb.CenterX = Joy.JMath.Fixed.ToFloat(b.CenterX);
-                vb.CenterY = Joy.JMath.Fixed.ToFloat(b.CenterY);
-                vb.PrevCenterX = Joy.JMath.Fixed.ToFloat(b.PrevX) +
-                                 Joy.JMath.Fixed.ToFloat(b.Width) * 0.5f;
-                vb.PrevCenterY = Joy.JMath.Fixed.ToFloat(b.PrevY) +
-                                 Joy.JMath.Fixed.ToFloat(b.Height) * 0.5f;
-                vb.Vx = Joy.JMath.Fixed.ToFloat(b.Vx);
-                vb.Vy = Joy.JMath.Fixed.ToFloat(b.Vy);
+                vb.CenterX = Sloth.Math.Fixed.ToFloat(b.CenterX);
+                vb.CenterY = Sloth.Math.Fixed.ToFloat(b.CenterY);
+                vb.PrevCenterX = Sloth.Math.Fixed.ToFloat(b.PrevX) +
+                                 Sloth.Math.Fixed.ToFloat(b.Width) * 0.5f;
+                vb.PrevCenterY = Sloth.Math.Fixed.ToFloat(b.PrevY) +
+                                 Sloth.Math.Fixed.ToFloat(b.Height) * 0.5f;
+                vb.Vx = Sloth.Math.Fixed.ToFloat(b.Vx);
+                vb.Vy = Sloth.Math.Fixed.ToFloat(b.Vy);
                 vb.Kind = b.Kind;
             }
 
@@ -255,9 +255,9 @@ namespace JoyGame.Render
 
         private static float LerpCenter(Fp prev, Fp current, Fp size, float alpha)
         {
-            return Joy.JMath.Ft.Lerp(Joy.JMath.Fixed.ToFloat(prev),
-                                     Joy.JMath.Fixed.ToFloat(current), alpha) +
-                   Joy.JMath.Fixed.ToFloat(size) * 0.5f;
+            return Sloth.Math.Ft.Lerp(Sloth.Math.Fixed.ToFloat(prev),
+                                     Sloth.Math.Fixed.ToFloat(current), alpha) +
+                   Sloth.Math.Fixed.ToFloat(size) * 0.5f;
         }
     }
 }

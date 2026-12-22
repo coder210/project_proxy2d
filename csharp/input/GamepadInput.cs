@@ -40,22 +40,22 @@ namespace JoyGame.Input
 
         public GamepadSnapshot Read(int index)
         {
-            Joy.Core.Gamepad.Poll();
-            if (index < 0 || index >= Joy.Core.Gamepad.Count()) return default;
-            if (!Joy.Core.Gamepad.IsConnected(index)) return default;
+            Sloth.Core.Gamepad.Poll();
+            if (index < 0 || index >= Sloth.Core.Gamepad.Count()) return default;
+            if (!Sloth.Core.Gamepad.IsConnected(index)) return default;
 
             return new GamepadSnapshot
             {
                 Connected = true,
-                LeftX = Joy.Core.Gamepad.GetAxis(index, AxisLeftX),
-                LeftY = Joy.Core.Gamepad.GetAxis(index, AxisLeftY),
-                RightTrigger = Joy.Core.Gamepad.GetAxis(index, AxisRightTrigger),
-                South = Joy.Core.Gamepad.GetButton(index, ButtonSouth),
-                West = Joy.Core.Gamepad.GetButton(index, ButtonWest),
-                DpadUp = Joy.Core.Gamepad.GetButton(index, ButtonDpadUp),
-                DpadDown = Joy.Core.Gamepad.GetButton(index, ButtonDpadDown),
-                DpadLeft = Joy.Core.Gamepad.GetButton(index, ButtonDpadLeft),
-                DpadRight = Joy.Core.Gamepad.GetButton(index, ButtonDpadRight),
+                LeftX = Sloth.Core.Gamepad.GetAxis(index, AxisLeftX),
+                LeftY = Sloth.Core.Gamepad.GetAxis(index, AxisLeftY),
+                RightTrigger = Sloth.Core.Gamepad.GetAxis(index, AxisRightTrigger),
+                South = Sloth.Core.Gamepad.GetButton(index, ButtonSouth),
+                West = Sloth.Core.Gamepad.GetButton(index, ButtonWest),
+                DpadUp = Sloth.Core.Gamepad.GetButton(index, ButtonDpadUp),
+                DpadDown = Sloth.Core.Gamepad.GetButton(index, ButtonDpadDown),
+                DpadLeft = Sloth.Core.Gamepad.GetButton(index, ButtonDpadLeft),
+                DpadRight = Sloth.Core.Gamepad.GetButton(index, ButtonDpadRight),
             };
         }
     }

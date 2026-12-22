@@ -1,6 +1,6 @@
 
 using JoyGame.Input;
-using SceneManager = Joy.Scene.SceneManager;
+using SceneManager = Sloth.Scene.SceneManager;
 
 namespace JoyGame.Scenes
 {

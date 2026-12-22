@@ -4,11 +4,11 @@ using JoyGame.Audio;
 using JoyGame.Input;
 using JoyGame.Net;
 using JoyGame.Render;
-using Button = Joy.R2d.Button;
-using Font = Joy.R2d.Font;
-using Inputbox = Joy.R2d.Inputbox;
-using R2d = Joy.R2d.R2dRenderer;
-using Scene = Joy.Scene.Scene;
+using Button = Sloth.R2d.Button;
+using Font = Sloth.R2d.Font;
+using Inputbox = Sloth.R2d.Inputbox;
+using R2d = Sloth.R2d.R2dRenderer;
+using Scene = Sloth.Scene.Scene;
 
 namespace JoyGame.Scenes
 {
@@ -102,7 +102,7 @@ namespace JoyGame.Scenes
 
         public override void Load()
         {
-            Joy.Host.log("[lobby] start...");
+            Sloth.Host.log("[lobby] start...");
             LanDiscovery.Get().Start();
 
             _layoutWidth = App.Width;
@@ -116,9 +116,9 @@ namespace JoyGame.Scenes
             _layoutWidth = App.Width;
 
             string ipText = _ipInput != null
-                ? Joy.R2d.Inputbox.GetText(_ipInput) : App.Settings.ServerIp;
+                ? Sloth.R2d.Inputbox.GetText(_ipInput) : App.Settings.ServerIp;
             string portText = _portInput != null
-                ? Joy.R2d.Inputbox.GetText(_portInput)
+                ? Sloth.R2d.Inputbox.GetText(_portInput)
                 : App.Settings.ServerPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
             bool ipFocused = _ipFocused;
             bool portFocused = _portFocused;
@@ -128,12 +128,12 @@ namespace JoyGame.Scenes
             Layout();
             _prevMouseLeft = false;
 
-            Joy.R2d.Inputbox.SetText(_ipInput, ipText ?? App.Settings.ServerIp);
-            Joy.R2d.Inputbox.SetText(_portInput, portText ?? string.Empty);
+            Sloth.R2d.Inputbox.SetText(_ipInput, ipText ?? App.Settings.ServerIp);
+            Sloth.R2d.Inputbox.SetText(_portInput, portText ?? string.Empty);
             _ipFocused = ipFocused;
             _portFocused = portFocused;
-            if (ipFocused) Joy.R2d.Inputbox.Focus(_ipInput);
-            if (portFocused) Joy.R2d.Inputbox.Focus(_portInput);
+            if (ipFocused) Sloth.R2d.Inputbox.Focus(_ipInput);
+            if (portFocused) Sloth.R2d.Inputbox.Focus(_portInput);
         }
 
         private void CreateControls()
@@ -151,21 +151,21 @@ namespace JoyGame.Scenes
             _back = MakeBottomButton("返回", 3, f24, s, lw, lh, false);
 
             float cx = (lw / s - DOpenRight) * s;
-            _directOpen = Joy.R2d.Button.Create(App.R2d, cx / lw, (18f * s) / lh,
+            _directOpen = Sloth.R2d.Button.Create(App.R2d, cx / lw, (18f * s) / lh,
                 (DOpenW * s) / lw, (DOpenH * s) / lh);
             Painter.ApplyPaperButton(_directOpen);
-            Joy.R2d.Button.SetTextx(_directOpen, f12, "直连", 0, 0, 0, 255);
-            Joy.R2d.Button.SetTextOffset(_directOpen, 0, 2f * s);
+            Sloth.R2d.Button.SetTextx(_directOpen, f12, "直连", 0, 0, 0, 255);
+            Sloth.R2d.Button.SetTextOffset(_directOpen, 0, 2f * s);
 
-            _ipInput = Joy.R2d.Inputbox.Create(App.R2d,
+            _ipInput = Sloth.R2d.Inputbox.Create(App.R2d,
                 (DlgIpX * s + App.UiOffsetX) / lw, (DlgIpY * s) / lh,
                 (DlgIpW * s) / lw, (DlgRowH * s) / lh, f12);
-            Joy.R2d.Inputbox.SetText(_ipInput, App.Settings.ServerIp);
+            Sloth.R2d.Inputbox.SetText(_ipInput, App.Settings.ServerIp);
 
-            _portInput = Joy.R2d.Inputbox.Create(App.R2d,
+            _portInput = Sloth.R2d.Inputbox.Create(App.R2d,
                 (DlgPortX * s + App.UiOffsetX) / lw, (DlgPortY * s) / lh,
                 (DlgPortW * s) / lw, (DlgRowH * s) / lh, f12);
-            Joy.R2d.Inputbox.SetText(_portInput,
+            Sloth.R2d.Inputbox.SetText(_portInput,
                 App.Settings.ServerPort.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
             _cancel = MakeDialogButton(DlgCancelX, "取消", f24, s, lw, lh, false);
@@ -177,41 +177,41 @@ namespace JoyGame.Scenes
         {
             float cx = BtnStart + (BtnW + BtnGap) * index + BtnW * 0.5f + App.UiOffsetX;
             float cy = BtnY + BtnH * 0.5f;
-            Button b = Joy.R2d.Button.Create(App.R2d,
+            Button b = Sloth.R2d.Button.Create(App.R2d,
                 (cx * s) / lw, (cy * s) / lh, (BtnW * s) / lw, (BtnH * s) / lh);
             if (dark) PaintDarkButton(b, font, label);
             else PaintPaperButton(b, font, label);
             // 模板：底部条文字统一下沉 3px。
-            Joy.R2d.Button.SetTextOffset(b, 0, 3f * s);
+            Sloth.R2d.Button.SetTextOffset(b, 0, 3f * s);
             return b;
         }
 
         private Button MakeDialogButton(float designX, string label, Font font,
             float s, float lw, float lh, bool dark)
         {
-            Button b = Joy.R2d.Button.Create(App.R2d,
+            Button b = Sloth.R2d.Button.Create(App.R2d,
                 (designX * s + App.UiOffsetX) / lw, (DlgBtnY * s) / lh,
                 (DlgBtnW * s) / lw, (DlgBtnH * s) / lh);
             if (dark) PaintDarkButton(b, font, label);
             else PaintPaperButton(b, font, label);
-            Joy.R2d.Button.SetTextOffset(b, 0, 3f * s);
+            Sloth.R2d.Button.SetTextOffset(b, 0, 3f * s);
             return b;
         }
 
         /// <summary>模板深色主按钮：40/64/24 三态 + 米白文字（font24）。</summary>
         private static void PaintDarkButton(Button b, Font font, string label)
         {
-            Joy.R2d.Button.SetNormalColor(b, 40, 40, 48, 255);
-            Joy.R2d.Button.SetHoverColor(b, 64, 64, 74, 255);
-            Joy.R2d.Button.SetPressedColor(b, 24, 24, 30, 255);
-            Joy.R2d.Button.SetTextx(b, font, label, 245, 243, 237, 255);
+            Sloth.R2d.Button.SetNormalColor(b, 40, 40, 48, 255);
+            Sloth.R2d.Button.SetHoverColor(b, 64, 64, 74, 255);
+            Sloth.R2d.Button.SetPressedColor(b, 24, 24, 30, 255);
+            Sloth.R2d.Button.SetTextx(b, font, label, 245, 243, 237, 255);
         }
 
         /// <summary>模板纸白按钮：白/浅灰蓝三态 + 纯黑文字。</summary>
         private static void PaintPaperButton(Button b, Font font, string label)
         {
             Painter.ApplyPaperButton(b);
-            Joy.R2d.Button.SetTextx(b, font, label, 0, 0, 0, 255);
+            Sloth.R2d.Button.SetTextx(b, font, label, 0, 0, 0, 255);
         }
 
         public override void Update(float dt)
@@ -222,7 +222,7 @@ namespace JoyGame.Scenes
             if (rooms.Count != _lastRoomCount)
             {
                 _lastRoomCount = rooms.Count;
-                Joy.Host.log("[lobby] rooms=" + rooms.Count);
+                Sloth.Host.log("[lobby] rooms=" + rooms.Count);
             }
             if (_selected >= rooms.Count) _selected = rooms.Count - 1;
             if (_selected < 0 && rooms.Count > 0) _selected = 0;
@@ -239,7 +239,7 @@ namespace JoyGame.Scenes
             string typed = input.TakeTypedText();
             if (_ipFocused && _ipInput != null)
             {
-                if (input.GetKeyWasPressed(Scancodes.Backspace)) Joy.R2d.Inputbox.Backspace(_ipInput);
+                if (input.GetKeyWasPressed(Scancodes.Backspace)) Sloth.R2d.Inputbox.Backspace(_ipInput);
                 if (typed.Length > 0)
                 {
                     for (int i = 0; i < typed.Length; i++)
@@ -257,7 +257,7 @@ namespace JoyGame.Scenes
             }
             if (_portFocused && _portInput != null)
             {
-                if (input.GetKeyWasPressed(Scancodes.Backspace)) Joy.R2d.Inputbox.Backspace(_portInput);
+                if (input.GetKeyWasPressed(Scancodes.Backspace)) Sloth.R2d.Inputbox.Backspace(_portInput);
                 if (typed.Length > 0)
                 {
                     for (int i = 0; i < typed.Length; i++)
@@ -273,7 +273,7 @@ namespace JoyGame.Scenes
 
         private static void Insert(Inputbox box, string s)
         {
-            Joy.R2d.Inputbox.Insert(box, s);
+            Sloth.R2d.Inputbox.Insert(box, s);
         }
 
         private static int DigitOf(InputFrame input)
@@ -293,22 +293,22 @@ namespace JoyGame.Scenes
             {
                 if (down)
                 {
-                    bool hitIp = _ipInput != null && Joy.R2d.Inputbox.IsHovered(_ipInput, input.WindowX, input.WindowY);
-                    bool hitPort = _portInput != null && Joy.R2d.Inputbox.IsHovered(_portInput, input.WindowX, input.WindowY);
+                    bool hitIp = _ipInput != null && Sloth.R2d.Inputbox.IsHovered(_ipInput, input.WindowX, input.WindowY);
+                    bool hitPort = _portInput != null && Sloth.R2d.Inputbox.IsHovered(_portInput, input.WindowX, input.WindowY);
                     if (hitIp)
                     {
-                        _ipFocused = Joy.R2d.Inputbox.IsPressed(_ipInput, input.WindowX, input.WindowY);
+                        _ipFocused = Sloth.R2d.Inputbox.IsPressed(_ipInput, input.WindowX, input.WindowY);
                         _portFocused = false;
                         // Blur 只清焦点、不收起键盘：切框时键盘要保持（见 jr2d 的 IME 竞态说明）
-                        if (_portInput != null) Joy.R2d.Inputbox.Blur(_portInput);
+                        if (_portInput != null) Sloth.R2d.Inputbox.Blur(_portInput);
                         if (_ipFocused) input.ShowSoftKeyboard();
                         else input.HideSoftKeyboard();
                     }
                     else if (hitPort)
                     {
-                        _portFocused = Joy.R2d.Inputbox.IsPressed(_portInput, input.WindowX, input.WindowY);
+                        _portFocused = Sloth.R2d.Inputbox.IsPressed(_portInput, input.WindowX, input.WindowY);
                         _ipFocused = false;
-                        if (_ipInput != null) Joy.R2d.Inputbox.Blur(_ipInput);
+                        if (_ipInput != null) Sloth.R2d.Inputbox.Blur(_ipInput);
                         if (_portFocused) input.ShowSoftKeyboard();
                         else input.HideSoftKeyboard();
                     }
@@ -317,8 +317,8 @@ namespace JoyGame.Scenes
                         _ipFocused = false;
                         _portFocused = false;
                         input.HideSoftKeyboard();
-                        if (_ipInput != null) Joy.R2d.Inputbox.Defocus(_ipInput);
-                        if (_portInput != null) Joy.R2d.Inputbox.Defocus(_portInput);
+                        if (_ipInput != null) Sloth.R2d.Inputbox.Defocus(_ipInput);
+                        if (_portInput != null) Sloth.R2d.Inputbox.Defocus(_portInput);
                     }
 
                     if (Hit(_cancel, input))
@@ -384,29 +384,29 @@ namespace JoyGame.Scenes
 
         private static bool Hit(Button btn, InputFrame input)
         {
-            return btn != null && Joy.R2d.Button.IsHovered(btn, input.WindowX, input.WindowY);
+            return btn != null && Sloth.R2d.Button.IsHovered(btn, input.WindowX, input.WindowY);
         }
 
         private void HoverAll(InputFrame input)
         {
-            if (_create != null) Joy.R2d.Button.IsHovered(_create, input.WindowX, input.WindowY);
-            if (_join != null) Joy.R2d.Button.IsHovered(_join, input.WindowX, input.WindowY);
-            if (_refresh != null) Joy.R2d.Button.IsHovered(_refresh, input.WindowX, input.WindowY);
-            if (_back != null) Joy.R2d.Button.IsHovered(_back, input.WindowX, input.WindowY);
-            if (_directOpen != null) Joy.R2d.Button.IsHovered(_directOpen, input.WindowX, input.WindowY);
-            if (_cancel != null) Joy.R2d.Button.IsHovered(_cancel, input.WindowX, input.WindowY);
-            if (_connect != null) Joy.R2d.Button.IsHovered(_connect, input.WindowX, input.WindowY);
+            if (_create != null) Sloth.R2d.Button.IsHovered(_create, input.WindowX, input.WindowY);
+            if (_join != null) Sloth.R2d.Button.IsHovered(_join, input.WindowX, input.WindowY);
+            if (_refresh != null) Sloth.R2d.Button.IsHovered(_refresh, input.WindowX, input.WindowY);
+            if (_back != null) Sloth.R2d.Button.IsHovered(_back, input.WindowX, input.WindowY);
+            if (_directOpen != null) Sloth.R2d.Button.IsHovered(_directOpen, input.WindowX, input.WindowY);
+            if (_cancel != null) Sloth.R2d.Button.IsHovered(_cancel, input.WindowX, input.WindowY);
+            if (_connect != null) Sloth.R2d.Button.IsHovered(_connect, input.WindowX, input.WindowY);
         }
 
         private void ClearPressed()
         {
-            if (_create != null) Joy.R2d.Button.SetPressed(_create, false);
-            if (_join != null) Joy.R2d.Button.SetPressed(_join, false);
-            if (_refresh != null) Joy.R2d.Button.SetPressed(_refresh, false);
-            if (_back != null) Joy.R2d.Button.SetPressed(_back, false);
-            if (_directOpen != null) Joy.R2d.Button.SetPressed(_directOpen, false);
-            if (_cancel != null) Joy.R2d.Button.SetPressed(_cancel, false);
-            if (_connect != null) Joy.R2d.Button.SetPressed(_connect, false);
+            if (_create != null) Sloth.R2d.Button.SetPressed(_create, false);
+            if (_join != null) Sloth.R2d.Button.SetPressed(_join, false);
+            if (_refresh != null) Sloth.R2d.Button.SetPressed(_refresh, false);
+            if (_back != null) Sloth.R2d.Button.SetPressed(_back, false);
+            if (_directOpen != null) Sloth.R2d.Button.SetPressed(_directOpen, false);
+            if (_cancel != null) Sloth.R2d.Button.SetPressed(_cancel, false);
+            if (_connect != null) Sloth.R2d.Button.SetPressed(_connect, false);
         }
 
         private void SelectRoomAt(InputFrame input)
@@ -429,7 +429,7 @@ namespace JoyGame.Scenes
         {
             if (box == null) return "";
             // 控件内部存的是 UTF-8 字节，按 UTF-8 整体解码（逐字节 (char) 会破坏多字节字符）
-            return Joy.R2d.Inputbox.GetText(box) ?? "";
+            return Sloth.R2d.Inputbox.GetText(box) ?? "";
         }
 
         private void JoinSelected()
@@ -437,7 +437,7 @@ namespace JoyGame.Scenes
             var rooms = LanDiscovery.Get().Rooms;
             if (_selected < 0 || _selected >= rooms.Count)
             {
-                Joy.Host.log("[lobby] no room selected");
+                Sloth.Host.log("[lobby] no room selected");
                 return;
             }
             RoomInfo r = rooms[_selected];
@@ -446,7 +446,7 @@ namespace JoyGame.Scenes
             // 地图由房主决定，客户端必须用同一张地图才能确定性锁步。
             if (r.MapId > 0) App.SelectedLevel = r.MapId;
             App.Settings.Save();
-            Joy.Host.log("[lobby] join " + App.Settings.ServerIp + ":" + App.Settings.ServerPort);
+            Sloth.Host.log("[lobby] join " + App.Settings.ServerIp + ":" + App.Settings.ServerPort);
             App.Scenes.PostUserEvent(OnlineEvent, OnlineClient);
         }
 
@@ -456,14 +456,14 @@ namespace JoyGame.Scenes
             string portText = GetInputText(_portInput);
             if (!int.TryParse(portText, out int port) || ip.Length == 0 || port <= 0 || port > 65535)
             {
-                Joy.Host.log("[lobby] direct connect invalid ip/port");
+                Sloth.Host.log("[lobby] direct connect invalid ip/port");
                 return;
             }
             App.Settings.ServerIp = ip;
             App.Settings.ServerPort = port;
             App.Settings.Save();
             _directOpened = false;
-            Joy.Host.log("[lobby] direct connect " + ip + ":" + port);
+            Sloth.Host.log("[lobby] direct connect " + ip + ":" + port);
             App.Scenes.PostUserEvent(OnlineEvent, OnlineClient);
         }
 
@@ -497,11 +497,11 @@ namespace JoyGame.Scenes
             DrawRoomList(s, rooms, f12);
             DrawDetailPanel(s, w, rooms, f24, f12);
 
-            if (_directOpen != null) Joy.R2d.Button.Draw(_directOpen);
-            if (_create != null) Joy.R2d.Button.Draw(_create);
-            if (_join != null) Joy.R2d.Button.Draw(_join);
-            if (_refresh != null) Joy.R2d.Button.Draw(_refresh);
-            if (_back != null) Joy.R2d.Button.Draw(_back);
+            if (_directOpen != null) Sloth.R2d.Button.Draw(_directOpen);
+            if (_create != null) Sloth.R2d.Button.Draw(_create);
+            if (_join != null) Sloth.R2d.Button.Draw(_join);
+            if (_refresh != null) Sloth.R2d.Button.Draw(_refresh);
+            if (_back != null) Sloth.R2d.Button.Draw(_back);
 
             if (_directOpened) DrawDialog(s, f24, f12);
         }
@@ -546,7 +546,7 @@ namespace JoyGame.Scenes
                 DrawText(f12, r.Ip + ":" + r.Port, rx + 12f * s, ry + 24f * s,
                     UiPalette.MetaInkR, UiPalette.MetaInkG, UiPalette.MetaInkB);
                 string count = r.Players + "/" + r.MaxPlayers;
-                int cw = Joy.R2d.R2dRenderer.TextMeasureW(App.R2d, f12, count);
+                int cw = Sloth.R2d.R2dRenderer.TextMeasureW(App.R2d, f12, count);
                 DrawText(f12, count, rx + _rowW - 10f * s - cw, ry + 5f * s,
                     UiPalette.MetaInkR, UiPalette.MetaInkG, UiPalette.MetaInkB);
             }
@@ -600,16 +600,16 @@ namespace JoyGame.Scenes
                 UiPalette.SubInkR, UiPalette.SubInkG, UiPalette.SubInkB);
             DrawText(f12, "端口", (DlgX + 16f) * s + App.UiOffsetX, (DlgY + 87f) * s,
                 UiPalette.SubInkR, UiPalette.SubInkG, UiPalette.SubInkB);
-            if (_ipInput != null) Joy.R2d.Inputbox.Draw(_ipInput);
-            if (_portInput != null) Joy.R2d.Inputbox.Draw(_portInput);
-            if (_cancel != null) Joy.R2d.Button.Draw(_cancel);
-            if (_connect != null) Joy.R2d.Button.Draw(_connect);
+            if (_ipInput != null) Sloth.R2d.Inputbox.Draw(_ipInput);
+            if (_portInput != null) Sloth.R2d.Inputbox.Draw(_portInput);
+            if (_cancel != null) Sloth.R2d.Button.Draw(_cancel);
+            if (_connect != null) Sloth.R2d.Button.Draw(_connect);
         }
 
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
         {
             if (font == null) return;
-            Joy.R2d.Text.Printx(App.R2d, font, text,
+            Sloth.R2d.Text.Printx(App.R2d, font, text,
                 (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 
@@ -622,15 +622,15 @@ namespace JoyGame.Scenes
 
         private void DestroyControls()
         {
-            Free(_create, Joy.R2d.Button.Destroy);
-            Free(_join, Joy.R2d.Button.Destroy);
-            Free(_refresh, Joy.R2d.Button.Destroy);
-            Free(_back, Joy.R2d.Button.Destroy);
-            Free(_directOpen, Joy.R2d.Button.Destroy);
-            Free(_cancel, Joy.R2d.Button.Destroy);
-            Free(_connect, Joy.R2d.Button.Destroy);
-            Free(_ipInput, Joy.R2d.Inputbox.Destroy);
-            Free(_portInput, Joy.R2d.Inputbox.Destroy);
+            Free(_create, Sloth.R2d.Button.Destroy);
+            Free(_join, Sloth.R2d.Button.Destroy);
+            Free(_refresh, Sloth.R2d.Button.Destroy);
+            Free(_back, Sloth.R2d.Button.Destroy);
+            Free(_directOpen, Sloth.R2d.Button.Destroy);
+            Free(_cancel, Sloth.R2d.Button.Destroy);
+            Free(_connect, Sloth.R2d.Button.Destroy);
+            Free(_ipInput, Sloth.R2d.Inputbox.Destroy);
+            Free(_portInput, Sloth.R2d.Inputbox.Destroy);
             _create = null;
             _join = null;
             _refresh = null;

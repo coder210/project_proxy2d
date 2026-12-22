@@ -9,7 +9,7 @@ using JoyGame.Scenes;
 using JoyGame.World;
 using JoyGame.Components;
 using JoyGame.Net;
-using Scene = Joy.Scene.Scene;
+using Scene = Sloth.Scene.Scene;
 
 
 namespace JoyGame.Smoke
@@ -19,7 +19,7 @@ namespace JoyGame.Smoke
     ///   1) IDL 驱动的 internal call 能从 C# 走到共享 thunk；
     ///   2) C 层创建的句柄在脚本层表现为强类型对象（public API 无 IntPtr）；
     ///   3) 对象被 GC 后 C 侧自动析构，句柄计数配平。
-    /// 业务层通过 Joy.* 强类型 API 调用；互操作入口的 IntPtr 不属于公开 API。
+    /// 业务层通过 Sloth.* 强类型 API 调用；互操作入口的 IntPtr 不属于公开 API。
     /// </summary>
     internal static class BindingSmokeCheck
     {
@@ -33,9 +33,9 @@ namespace JoyGame.Smoke
 
         private static void CreateAndDrop(ulong seed)
         {
-            var rng = Joy.Core.Lcg.RandomCreate(seed);
-            uint a = Joy.Core.Lcg.RandomNext(rng);
-            uint b = Joy.Core.Lcg.RandomNext(rng);
+            var rng = Sloth.Core.Lcg.RandomCreate(seed);
+            uint a = Sloth.Core.Lcg.RandomNext(rng);
+            uint b = Sloth.Core.Lcg.RandomNext(rng);
             if (a == b) throw new InvalidOperationException("joy_core_lcg_random_next returned identical values");
         }
 
@@ -45,18 +45,18 @@ namespace JoyGame.Smoke
         private static bool CheckRealCalls()
         {
             // joy_scene_procmap_wave_seed(base, wave) = base + wave * 1000003（jprocmap.c:285）
-            uint seed = Joy.Scene.Pm.WaveSeed(12345u, 2);
+            uint seed = Sloth.Scene.Pm.WaveSeed(12345u, 2);
             bool seedOk = seed == 2012351u;
 
-            ulong h1 = Joy.Core.App.Murmur3Hash("joy");
-            ulong h2 = Joy.Core.App.Murmur3Hash("joy");
-            ulong h3 = Joy.Core.App.Murmur3Hash("Joy");
+            ulong h1 = Sloth.Core.App.Murmur3Hash("joy");
+            ulong h2 = Sloth.Core.App.Murmur3Hash("joy");
+            ulong h3 = Sloth.Core.App.Murmur3Hash("Joy");
             bool hashOk = h1 != 0 && h1 == h2 && h1 != h3;
 
             // jmath.h 的 vec2_add / vec2_dot：{1,2} + {3,4} == {4,6}，点积 11
-            float vx = Joy.JMath.Vec2.AddX(1f, 2f, 3f, 4f);
-            float vy = Joy.JMath.Vec2.AddY(1f, 2f, 3f, 4f);
-            float dot = Joy.JMath.Vec2.Dot(1f, 2f, 3f, 4f);
+            float vx = Sloth.Math.Vec2.AddX(1f, 2f, 3f, 4f);
+            float vy = Sloth.Math.Vec2.AddY(1f, 2f, 3f, 4f);
+            float dot = Sloth.Math.Vec2.Dot(1f, 2f, 3f, 4f);
             _vec2Detail = vx + "," + vy + " dot=" + dot;
             bool vec2Ok = System.Math.Abs(vx - 4f) < 0.001f
                        && System.Math.Abs(vy - 6f) < 0.001f
@@ -64,21 +64,21 @@ namespace JoyGame.Smoke
 
             // 借用字符串返回（borrowed char*）：thunk 的 JOY_V_STR 必须能拷成托管 string，
             // 且 public 签名里不能出现 byte* / IntPtr。
-            string err = Joy.Core.App.GetError();
+            string err = Sloth.Core.App.GetError();
             bool textOk = err != null;
 
             // 出参链路：thunk 把多值返回打包成结果结构体，直接读字段。
-            var now = Joy.Core.Utils.GetCurrentTime();
+            var now = Sloth.Core.Utils.GetCurrentTime();
             bool outOk = now.Ok && now.MsTicks > 0;
 
             // inout 出参：pos 既是输入也是输出。utf8_next("Aé", 3, pos) 必须能逐字符推进，
             // 否则 thunk 只会把 pos 当纯输出（永远从 0 开始），迭代语义就坏了。
-            int decCode = Joy.Core.Utf8.Decode("A").Code;
-            var utf8Next1 = Joy.Core.Utf8.Next("A\u00e9", 0);
+            int decCode = Sloth.Core.Utf8.Decode("A").Code;
+            var utf8Next1 = Sloth.Core.Utf8.Next("A\u00e9", 0);
             int n1 = utf8Next1.Result;
             ulong pos1 = utf8Next1.Pos;
             int code1 = utf8Next1.Code;
-            var utf8Next2 = Joy.Core.Utf8.Next("A\u00e9", pos1);
+            var utf8Next2 = Sloth.Core.Utf8.Next("A\u00e9", pos1);
             int n2 = utf8Next2.Result;
             ulong pos2 = utf8Next2.Pos;
             int code2 = utf8Next2.Code;
@@ -89,7 +89,7 @@ namespace JoyGame.Smoke
 
             // 结构体按值返回：bundle 里放结构体字段，直接读结果结构体字段。
             // 射线 (0,0)→(1,0) 打圆心 (5,0) 半径 1 的圆：命中点 (4,0)、距离 4、法线 (-1,0)。
-            var ray = Joy.Collision.Collision2d.GetRayCircle(0f, 0f, 1f, 0f, 5f, 0f, 1f);
+            var ray = Sloth.Collision.Collision2d.GetRayCircle(0f, 0f, 1f, 0f, 5f, 0f, 1f);
             bool rayOk = ray.Hit
                       && System.Math.Abs(ray.Distance - 4f) < 0.001f
                       && System.Math.Abs(ray.PointX - 4f) < 0.001f
@@ -101,18 +101,18 @@ namespace JoyGame.Smoke
 
             // 物理手柄：确认 IDL 生成的 Poll/Count/IsConnected/GetAxis/GetButton 可调用。
             // 没有插手柄时 count=0，getter 必须安全返回零值，不能抛异常。
-            Joy.Core.Gamepad.Poll();
-            int gamepadCount = Joy.Core.Gamepad.Count();
-            bool gamepadConnected = Joy.Core.Gamepad.IsConnected(0);
-            float gamepadAxis = Joy.Core.Gamepad.GetAxis(0, JoyGamepadSource.AxisLeftX);
-            bool gamepadButton = Joy.Core.Gamepad.GetButton(0, JoyGamepadSource.ButtonSouth);
+            Sloth.Core.Gamepad.Poll();
+            int gamepadCount = Sloth.Core.Gamepad.Count();
+            bool gamepadConnected = Sloth.Core.Gamepad.IsConnected(0);
+            float gamepadAxis = Sloth.Core.Gamepad.GetAxis(0, JoyGamepadSource.AxisLeftX);
+            bool gamepadButton = Sloth.Core.Gamepad.GetButton(0, JoyGamepadSource.ButtonSouth);
             bool gamepadOk = gamepadCount >= 0 &&
                              (gamepadConnected || (gamepadAxis == 0f && !gamepadButton));
             _gamepadDetail = "count=" + gamepadCount + " connected=" + gamepadConnected;
 
             // 定点向下取整现在走 C 层 Fixed.FloorToInt；必须同时覆盖正数与负数。
-            int floorNeg = Joy.JMath.Fixed.FloorToInt(Joy.JMath.Fixed.FromFloat(-1.25f));
-            int floorPos = Joy.JMath.Fixed.FloorToInt(Joy.JMath.Fixed.FromFloat(2.75f));
+            int floorNeg = Sloth.Math.Fixed.FloorToInt(Sloth.Math.Fixed.FromFloat(-1.25f));
+            int floorPos = Sloth.Math.Fixed.FloorToInt(Sloth.Math.Fixed.FromFloat(2.75f));
             bool floorOk = floorNeg == -2 && floorPos == 2;
             _floorDetail = floorNeg + "," + floorPos;
 
@@ -153,13 +153,13 @@ namespace JoyGame.Smoke
         /* 前置检查：公开入口不能把 IntPtr / 裸句柄暴露给业务层。 */
         private static bool PublicApiHasNoRawPointers()
         {
-            foreach (Type t in typeof(Joy.Diagnostics).Assembly.GetTypes())
+            foreach (Type t in typeof(Sloth.Diagnostics).Assembly.GetTypes())
             {
-                if (t.Namespace == null || !t.Namespace.StartsWith("Joy", StringComparison.Ordinal)) continue;
-                if (t.Namespace == "Joy.Internal") continue;
+                if (t.Namespace == null || !t.Namespace.StartsWith("Sloth", StringComparison.Ordinal)) continue;
+                if (t.Namespace == "Sloth.Internal") continue;
                 /* 宿主互操作入口天然收/吐 IntPtr（lookup 函数指针、借用的原生句柄），
                  * 它们不属于脚本公开 API，不参与「无裸指针」约束。 */
-                if (t == typeof(Joy.NativeFuncs)) continue;
+                if (t == typeof(Sloth.NativeFuncs)) continue;
                 foreach (MethodInfo m in t.GetMethods(
                     BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
                 {
@@ -177,21 +177,21 @@ namespace JoyGame.Smoke
         {
             try
             {
-                uint live0 = Joy.Diagnostics.LiveCount;
-                uint dead0 = Joy.Diagnostics.DestroyCount;
+                uint live0 = Sloth.Diagnostics.LiveCount;
+                uint dead0 = Sloth.Diagnostics.DestroyCount;
 
-                ulong ticks = Joy.Core.App.GetTicks();
-                int cached = Joy.R2d.Text.CacheGetCount();
+                ulong ticks = Sloth.Core.App.GetTicks();
+                int cached = Sloth.R2d.Text.CacheGetCount();
 
                 CreateAndDrop(12345UL);
-                uint liveAfter = Joy.Diagnostics.LiveCount;
+                uint liveAfter = Sloth.Diagnostics.LiveCount;
 
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
                 GC.Collect();
 
-                uint liveNow = Joy.Diagnostics.LiveCount;
-                uint deadNow = Joy.Diagnostics.DestroyCount;
+                uint liveNow = Sloth.Diagnostics.LiveCount;
+                uint deadNow = Sloth.Diagnostics.DestroyCount;
 
                 bool realOk = CheckRealCalls();
                 bool opaqueOk = PublicApiHasNoRawPointers();
@@ -211,13 +211,13 @@ namespace JoyGame.Smoke
                        + " ray=" + _rayDetail + " gamepad=" + _gamepadDetail
                        + " floor=" + _floorDetail
                        + " map=" + gamepadMapOk;
-                Joy.Host.log("[api.cs] " + (Passed ? "PASS " : "FAIL ") + Detail);
+                Sloth.Host.log("[api.cs] " + (Passed ? "PASS " : "FAIL ") + Detail);
             }
             catch (Exception ex)
             {
                 Passed = false;
                 Detail = ex.GetType().Name + ": " + ex.Message;
-                Joy.Host.log("[api.cs] FAIL " + Detail);
+                Sloth.Host.log("[api.cs] FAIL " + Detail);
             }
         }
     }

@@ -3,7 +3,7 @@ using JoyGame.Config;
 using JoyGame.Components;
 using JoyGame.Input;
 using JoyGame.Render;
-using Scene = Joy.Scene.Scene;
+using Scene = Sloth.Scene.Scene;
 
 namespace JoyGame.Scenes
 {
@@ -35,7 +35,7 @@ namespace JoyGame.Scenes
 
         public override void Load()
         {
-            Joy.Host.log("[main scene] start...");
+            Sloth.Host.log("[main scene] start...");
 
             float w = App.Width;
             float h = App.Height;

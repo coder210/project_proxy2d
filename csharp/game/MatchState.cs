@@ -19,7 +19,7 @@ namespace JoyGame.Game
     /// </summary>
     internal sealed class MatchState
     {
-        private static readonly Fp Two = Joy.JMath.Fixed.FromInt(2);
+        private static readonly Fp Two = Sloth.Math.Fixed.FromInt(2);
 
         public readonly LevelMap Map;
         public readonly int Level;
@@ -215,38 +215,38 @@ namespace JoyGame.Game
         /// <summary>按单位方向生成一枚投射物；速度/伤害/弹种取自本次施放的技能档案。</summary>
         public void SpawnBullet(Player owner, Fp dirX, Fp dirY, CombatProfile combat)
         {
-            Fp halfW = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitWid * 0.5f);
-            Fp halfH = Joy.JMath.Fixed.FromFloat(GameConfig.BulletHitLen * 0.5f);
-            Fp offset = Joy.JMath.Fixed.FromFloat(GameConfig.BulletSpawnOffset);
+            Fp halfW = Sloth.Math.Fixed.FromFloat(GameConfig.BulletHitWid * 0.5f);
+            Fp halfH = Sloth.Math.Fixed.FromFloat(GameConfig.BulletHitLen * 0.5f);
+            Fp offset = Sloth.Math.Fixed.FromFloat(GameConfig.BulletSpawnOffset);
 
-            Fp cx = Joy.JMath.Fixed.Add(owner.CenterX, Joy.JMath.Fixed.Mul(dirX, offset));
-            Fp cy = Joy.JMath.Fixed.Add(owner.CenterY, Joy.JMath.Fixed.Mul(dirY, offset));
-            Fp speed = Joy.JMath.Fixed.FromFloat(combat.BulletSpeed);
+            Fp cx = Sloth.Math.Fixed.Add(owner.CenterX, Sloth.Math.Fixed.Mul(dirX, offset));
+            Fp cy = Sloth.Math.Fixed.Add(owner.CenterY, Sloth.Math.Fixed.Mul(dirY, offset));
+            Fp speed = Sloth.Math.Fixed.FromFloat(combat.BulletSpeed);
 
             Bullets.Add(new Bullet(NextEntityId++, owner.Id,
-                Joy.JMath.Fixed.Sub(cx, halfW), Joy.JMath.Fixed.Sub(cy, halfH),
-                Joy.JMath.Fixed.Mul(dirX, speed), Joy.JMath.Fixed.Mul(dirY, speed), combat));
+                Sloth.Math.Fixed.Sub(cx, halfW), Sloth.Math.Fixed.Sub(cy, halfH),
+                Sloth.Math.Fixed.Mul(dirX, speed), Sloth.Math.Fixed.Mul(dirY, speed), combat));
         }
 
         /// <summary>玩家近战：朝指定方向取一个攻击盒，命中第一个敌人。</summary>
         public void PlayerMeleeAttack(Player player, int attackDir, CombatProfile combat)
         {
             Enemy enemy = FirstEnemyInBox(player, attackDir,
-                Joy.JMath.Fixed.FromFloat(combat.Range), out Fp unitX, out Fp unitY);
+                Sloth.Math.Fixed.FromFloat(combat.Range), out Fp unitX, out Fp unitY);
             if (enemy == null) return;
 
             enemy.TakeDamage(combat.Damage);
             if (combat.Knockback > 0f && combat.KnockbackTicks > 0)
             {
                 enemy.ApplyKnockback(unitX, unitY,
-                    Joy.JMath.Fixed.FromFloat(combat.Knockback), combat.KnockbackTicks);
+                    Sloth.Math.Fixed.FromFloat(combat.Knockback), combat.KnockbackTicks);
             }
         }
 
         /// <summary>盾撞：前冲结束后朝同一方向横扫攻击盒内的所有敌人。</summary>
         public void PlayerBash(Player player, int attackDir, CombatProfile combat)
         {
-            AttackBox(player, attackDir, Joy.JMath.Fixed.FromFloat(combat.Range),
+            AttackBox(player, attackDir, Sloth.Math.Fixed.FromFloat(combat.Range),
                       out Fp left, out Fp top, out Fp width, out Fp height,
                       out Fp unitX, out Fp unitY);
 
@@ -259,7 +259,7 @@ namespace JoyGame.Game
                 if (combat.Knockback > 0f && combat.KnockbackTicks > 0)
                 {
                     enemy.ApplyKnockback(unitX, unitY,
-                        Joy.JMath.Fixed.FromFloat(combat.Knockback), combat.KnockbackTicks);
+                        Sloth.Math.Fixed.FromFloat(combat.Knockback), combat.KnockbackTicks);
                 }
             }
         }
@@ -268,7 +268,7 @@ namespace JoyGame.Game
         public void PlayerExecute(Player player, int attackDir, CombatProfile combat)
         {
             Enemy enemy = FirstEnemyInBox(player, attackDir,
-                Joy.JMath.Fixed.FromFloat(combat.Range), out _, out _);
+                Sloth.Math.Fixed.FromFloat(combat.Range), out _, out _);
             if (enemy == null) return;
             enemy.TakeDamage(enemy.MaxHp + 1);
         }
@@ -276,17 +276,17 @@ namespace JoyGame.Game
         /// <summary>治疗波：给自己和半径内的队友回血，并留下一圈绿色扩散特效。</summary>
         public void PlayerHeal(Player caster, CombatProfile combat)
         {
-            Fp radius = Joy.JMath.Fixed.FromFloat(combat.HealRadius);
-            Fp radiusSq = Joy.JMath.Fixed.Mul(radius, radius);
+            Fp radius = Sloth.Math.Fixed.FromFloat(combat.HealRadius);
+            Fp radiusSq = Sloth.Math.Fixed.Mul(radius, radius);
 
             for (int i = 0; i < Players.Count; i++)
             {
                 Player p = Players[i];
                 if (p.Dead) continue;
 
-                Fp dx = Joy.JMath.Fixed.Sub(p.CenterX, caster.CenterX);
-                Fp dy = Joy.JMath.Fixed.Sub(p.CenterY, caster.CenterY);
-                Fp dSq = Joy.JMath.Fixed.Add(Joy.JMath.Fixed.Mul(dx, dx), Joy.JMath.Fixed.Mul(dy, dy));
+                Fp dx = Sloth.Math.Fixed.Sub(p.CenterX, caster.CenterX);
+                Fp dy = Sloth.Math.Fixed.Sub(p.CenterY, caster.CenterY);
+                Fp dSq = Sloth.Math.Fixed.Add(Sloth.Math.Fixed.Mul(dx, dx), Sloth.Math.Fixed.Mul(dy, dy));
                 if (dSq > radiusSq) continue;
 
                 p.Hp = System.Math.Min(p.MaxHp, p.Hp + combat.HealAmount);
@@ -328,34 +328,34 @@ namespace JoyGame.Game
             switch (attackDir)
             {
                 case 0: // 下
-                    top = Joy.JMath.Fixed.Add(player.Y, player.Height);
+                    top = Sloth.Math.Fixed.Add(player.Y, player.Height);
                     height = range;
-                    unitY = Joy.JMath.Fixed.One();
+                    unitY = Sloth.Math.Fixed.One();
                     break;
                 case 1: // 左
-                    left = Joy.JMath.Fixed.Sub(player.X, range);
+                    left = Sloth.Math.Fixed.Sub(player.X, range);
                     width = range;
-                    unitX = Joy.JMath.Fixed.Sub(0, Joy.JMath.Fixed.One());
+                    unitX = Sloth.Math.Fixed.Sub(0, Sloth.Math.Fixed.One());
                     break;
                 case 2: // 右
-                    left = Joy.JMath.Fixed.Add(player.X, player.Width);
+                    left = Sloth.Math.Fixed.Add(player.X, player.Width);
                     width = range;
-                    unitX = Joy.JMath.Fixed.One();
+                    unitX = Sloth.Math.Fixed.One();
                     break;
                 default: // 上
-                    top = Joy.JMath.Fixed.Sub(player.Y, range);
+                    top = Sloth.Math.Fixed.Sub(player.Y, range);
                     height = range;
-                    unitY = Joy.JMath.Fixed.Sub(0, Joy.JMath.Fixed.One());
+                    unitY = Sloth.Math.Fixed.Sub(0, Sloth.Math.Fixed.One());
                     break;
             }
         }
 
         private static bool OverlapsBox(Enemy enemy, Fp left, Fp top, Fp width, Fp height)
         {
-            return left < Joy.JMath.Fixed.Add(enemy.X, enemy.Width) &&
-                   Joy.JMath.Fixed.Add(left, width) > enemy.X &&
-                   top < Joy.JMath.Fixed.Add(enemy.Y, enemy.Height) &&
-                   Joy.JMath.Fixed.Add(top, height) > enemy.Y;
+            return left < Sloth.Math.Fixed.Add(enemy.X, enemy.Width) &&
+                   Sloth.Math.Fixed.Add(left, width) > enemy.X &&
+                   top < Sloth.Math.Fixed.Add(enemy.Y, enemy.Height) &&
+                   Sloth.Math.Fixed.Add(top, height) > enemy.Y;
         }
 
         public void ApplyCommand(PlayerCommand command)
@@ -411,53 +411,53 @@ namespace JoyGame.Game
             {
                 Enemy a = _aliveEnemies[i];
                 Fp ax0 = a.X, ay0 = a.Y;
-                Fp ax1 = Joy.JMath.Fixed.Add(a.X, a.Width);
-                Fp ay1 = Joy.JMath.Fixed.Add(a.Y, a.Height);
+                Fp ax1 = Sloth.Math.Fixed.Add(a.X, a.Width);
+                Fp ay1 = Sloth.Math.Fixed.Add(a.Y, a.Height);
 
                 for (int j = i + 1; j < _aliveEnemies.Count; j++)
                 {
                     Enemy b = _aliveEnemies[j];
 
-                    Fp ox = Joy.JMath.Fixed.Sub(Joy.JMath.Fixed.Min(ax1, Joy.JMath.Fixed.Add(b.X, b.Width)), Joy.JMath.Fixed.Max(ax0, b.X));
+                    Fp ox = Sloth.Math.Fixed.Sub(Sloth.Math.Fixed.Min(ax1, Sloth.Math.Fixed.Add(b.X, b.Width)), Sloth.Math.Fixed.Max(ax0, b.X));
                     if (ox <= 0) continue;
-                    Fp oy = Joy.JMath.Fixed.Sub(Joy.JMath.Fixed.Min(ay1, Joy.JMath.Fixed.Add(b.Y, b.Height)), Joy.JMath.Fixed.Max(ay0, b.Y));
+                    Fp oy = Sloth.Math.Fixed.Sub(Sloth.Math.Fixed.Min(ay1, Sloth.Math.Fixed.Add(b.Y, b.Height)), Sloth.Math.Fixed.Max(ay0, b.Y));
                     if (oy <= 0) continue;
 
                     if (ox < oy)
                     {
-                        Fp half = Joy.JMath.Fixed.Div(ox, Two);
-                        Fp acx = Joy.JMath.Fixed.Add(ax0, Joy.JMath.Fixed.Div(a.Width, Two));
-                        Fp bcx = Joy.JMath.Fixed.Add(b.X, Joy.JMath.Fixed.Div(b.Width, Two));
+                        Fp half = Sloth.Math.Fixed.Div(ox, Two);
+                        Fp acx = Sloth.Math.Fixed.Add(ax0, Sloth.Math.Fixed.Div(a.Width, Two));
+                        Fp bcx = Sloth.Math.Fixed.Add(b.X, Sloth.Math.Fixed.Div(b.Width, Two));
                         if (bcx >= acx)
                         {
-                            a.X = Joy.JMath.Fixed.Sub(a.X, half);
-                            b.X = Joy.JMath.Fixed.Add(b.X, half);
+                            a.X = Sloth.Math.Fixed.Sub(a.X, half);
+                            b.X = Sloth.Math.Fixed.Add(b.X, half);
                         }
                         else
                         {
-                            a.X = Joy.JMath.Fixed.Add(a.X, half);
-                            b.X = Joy.JMath.Fixed.Sub(b.X, half);
+                            a.X = Sloth.Math.Fixed.Add(a.X, half);
+                            b.X = Sloth.Math.Fixed.Sub(b.X, half);
                         }
                         ax0 = a.X;
-                        ax1 = Joy.JMath.Fixed.Add(a.X, a.Width);
+                        ax1 = Sloth.Math.Fixed.Add(a.X, a.Width);
                     }
                     else
                     {
-                        Fp half = Joy.JMath.Fixed.Div(oy, Two);
-                        Fp acy = Joy.JMath.Fixed.Add(ay0, Joy.JMath.Fixed.Div(a.Height, Two));
-                        Fp bcy = Joy.JMath.Fixed.Add(b.Y, Joy.JMath.Fixed.Div(b.Height, Two));
+                        Fp half = Sloth.Math.Fixed.Div(oy, Two);
+                        Fp acy = Sloth.Math.Fixed.Add(ay0, Sloth.Math.Fixed.Div(a.Height, Two));
+                        Fp bcy = Sloth.Math.Fixed.Add(b.Y, Sloth.Math.Fixed.Div(b.Height, Two));
                         if (bcy >= acy)
                         {
-                            a.Y = Joy.JMath.Fixed.Sub(a.Y, half);
-                            b.Y = Joy.JMath.Fixed.Add(b.Y, half);
+                            a.Y = Sloth.Math.Fixed.Sub(a.Y, half);
+                            b.Y = Sloth.Math.Fixed.Add(b.Y, half);
                         }
                         else
                         {
-                            a.Y = Joy.JMath.Fixed.Add(a.Y, half);
-                            b.Y = Joy.JMath.Fixed.Sub(b.Y, half);
+                            a.Y = Sloth.Math.Fixed.Add(a.Y, half);
+                            b.Y = Sloth.Math.Fixed.Sub(b.Y, half);
                         }
                         ay0 = a.Y;
-                        ay1 = Joy.JMath.Fixed.Add(a.Y, a.Height);
+                        ay1 = Sloth.Math.Fixed.Add(a.Y, a.Height);
                     }
                 }
             }

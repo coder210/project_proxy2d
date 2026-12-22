@@ -1,6 +1,6 @@
 name: Build project_proxy2d for Android
 
-# 独立仓库：SDL 的 Android 工程位于 third_party/joy/SDL/android-project。
+# 独立仓库：SDL 的 Android 工程位于 third_party/slothlite/SDL/android-project。
 # 游戏根 CMakeLists 从 app/ 向上 5 层（app -> android-project -> SDL -> joy -> third_party -> 仓库根）。
 on:
   workflow_dispatch:
@@ -17,8 +17,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
-          # 引擎仓 joy 目前是私有：需要 SUBMODULE_TOKEN（对 joy 有 Contents:Read 的 PAT）。
-          # 引擎公开后这行可保留，会自动回落到 github.token。
+          # 引擎仓 slothlite 已公开：SUBMODULE_TOKEN 可省略，github.token 即可。
           token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
 
       - name: Set up JDK 17
@@ -55,16 +54,16 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('third_party/joy/SDL/android-project/**/*.gradle', 'third_party/joy/SDL/android-project/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('third_party/slothlite/SDL/android-project/**/*.gradle', 'third_party/slothlite/SDL/android-project/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             gradle-${{ runner.os }}-
 
       - name: Copy build.gradle to SDL project
-        run: cp build.gradle third_party/joy/SDL/android-project/app/
+        run: cp build.gradle third_party/slothlite/SDL/android-project/app/
 
       - name: Patch build.gradle for standalone layout
         run: |
-          cd third_party/joy/SDL/android-project/app/
+          cd third_party/slothlite/SDL/android-project/app/
 
           # 游戏根 CMakeLists（5 层）
           sed -i 's#\.\./\.\./\.\./CMakeLists.txt#../../../../../CMakeLists.txt#' build.gradle
@@ -73,7 +72,7 @@ jobs:
 
       - name: Add copyIcons task to build.gradle
         run: |
-          cd third_party/joy/SDL/android-project/app/
+          cd third_party/slothlite/SDL/android-project/app/
           cat >> build.gradle << 'EOF'
 
           task copyIcons {
@@ -116,7 +115,7 @@ jobs:
 
       - name: Inject android:roundIcon (MIUI/HyperOS 仅声明 android:icon 时会显示空白图标)
         run: |
-          cd third_party/joy/SDL/android-project/app/src/main/
+          cd third_party/slothlite/SDL/android-project/app/src/main/
           if ! grep -q 'android:roundIcon' AndroidManifest.xml; then
             sed -i 's#android:icon="@mipmap/ic_launcher"#android:icon="@mipmap/ic_launcher"\n        android:roundIcon="@mipmap/ic_launcher"#' AndroidManifest.xml
           fi
@@ -124,7 +123,7 @@ jobs:
 
       - name: Build APK
         run: |
-          cd third_party/joy/SDL/android-project/
+          cd third_party/slothlite/SDL/android-project/
           chmod +x gradlew
           ./gradlew assembleDebug -PtargetName=project_proxy2d -PappDisplayName="Project Proxy 2D"
 
@@ -132,19 +131,19 @@ jobs:
       # 这里直接校验产物内容，避免"构建成功但装上就闪退"。
       - name: Verify APK contents
         run: |
-          apk=third_party/joy/SDL/android-project/app/build/outputs/apk/debug/project_proxy2d-debug.apk
+          apk=third_party/slothlite/SDL/android-project/app/build/outputs/apk/debug/project_proxy2d-debug.apk
           echo "--- app/libs on disk ---"
-          ls -la third_party/joy/SDL/android-project/app/libs/arm64-v8a/ || true
+          ls -la third_party/slothlite/SDL/android-project/app/libs/arm64-v8a/ || true
           echo "--- lib/ ---"
           unzip -Z1 "$apk" | grep -E '^lib/.*\.so$' || true
           echo "--- assets (top) ---"
-          unzip -Z1 "$apk" | grep -E '^assets/(JoyGame\.dll|lib/Joy\.Bindings\.dll|lib/System\.Private\.CoreLib\.dll)$' || true
+          unzip -Z1 "$apk" | grep -E '^assets/(SlothGame\.dll|lib/Sloth\.dll|lib/System\.Private\.CoreLib\.dll)$' || true
           for f in \
             lib/arm64-v8a/libmain.so \
             lib/arm64-v8a/libmonosgen-2.0.so \
             lib/arm64-v8a/libSystem.Native.so \
-            assets/JoyGame.dll \
-            assets/lib/Joy.dll \
+            assets/SlothGame.dll \
+            assets/lib/Sloth.dll \
             assets/lib/System.Private.CoreLib.dll; do
             unzip -Z1 "$apk" | grep -qx "$f" \
               || { echo "::error::APK 缺少 $f（启动会直接闪退）"; exit 1; }
@@ -155,4 +154,4 @@ jobs:
         with:
           name: project_proxy2d-debug
           retention-days: 7
-          path: third_party/joy/SDL/android-project/app/build/outputs/apk/debug/project_proxy2d-debug.apk
+          path: third_party/slothlite/SDL/android-project/app/build/outputs/apk/debug/project_proxy2d-debug.apk

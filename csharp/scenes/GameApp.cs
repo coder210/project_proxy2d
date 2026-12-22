@@ -4,9 +4,9 @@ using JoyGame.Audio;
 using JoyGame.Config;
 using JoyGame.Input;
 using JoyGame.Render;
-using Window = Joy.Core.Window;
-using R2d = Joy.R2d.R2dRenderer;
-using SceneManager = Joy.Scene.SceneManager;
+using Window = Sloth.Core.Window;
+using R2d = Sloth.R2d.R2dRenderer;
+using SceneManager = Sloth.Scene.SceneManager;
 
 namespace JoyGame.Scenes
 {
@@ -65,10 +65,10 @@ namespace JoyGame.Scenes
             ApplyLaunchOverrides();
             // 模板 SDL_AppInit：设置读完后预热 UI 音效（提前开设备、解码，避免首声延迟）
             Audio.Initialize(Settings);
-            Window = Joy.Core.Window.Create("project_proxy2d", width, height);
-            R2d = Joy.R2d.R2dRenderer.Create(Window);
+            Window = Sloth.Core.Window.Create("project_proxy2d", width, height);
+            R2d = Sloth.R2d.R2dRenderer.Create(Window);
             // 模板 main.cpp:143：全局开启 BLEND，否则半透明阴影/HUD 会被画成不透明黑块
-            Joy.R2d.R2dRenderer.SetBlendMode(R2d, 1);   // JR2D_BLEND_BLEND
+            Sloth.R2d.R2dRenderer.SetBlendMode(R2d, 1);   // JR2D_BLEND_BLEND
             // 全屏不再持久化，启动时始终按窗口化模式创建
             ApplyAdaptivePresentation();
         }
@@ -107,8 +107,8 @@ namespace JoyGame.Scenes
         /// </summary>
         private void ApplyAdaptivePresentation()
         {
-            int outW = Joy.R2d.R2dRenderer.GetSizeW(R2d);
-            int outH = Joy.R2d.R2dRenderer.GetSizeH(R2d);
+            int outW = Sloth.R2d.R2dRenderer.GetSizeW(R2d);
+            int outH = Sloth.R2d.R2dRenderer.GetSizeH(R2d);
             if (outW <= 0 || outH <= 0) return;   // 窗口最小化/尚未就绪
 
             // 取偶数宽度，避免 0.5 像素造成的采样抖动
@@ -118,7 +118,7 @@ namespace JoyGame.Scenes
             if (logicalW == Width) return;
 
             Width = logicalW;
-            Joy.R2d.R2dRenderer.SetLogicalPresentationMode(R2d, Width, Height, 2);   // 2 = LETTERBOX
+            Sloth.R2d.R2dRenderer.SetLogicalPresentationMode(R2d, Width, Height, 2);   // 2 = LETTERBOX
         }
 
         /// <summary>模板 reset_context_for_mode 中的 ctx->mode = mode（本最小宿主暂无网络/ECS 可清）。</summary>
@@ -174,7 +174,7 @@ namespace JoyGame.Scenes
                             Scenes.RequestTransition(new SettingsScene(this));
                             break;
                         case Components.MenuComponent.MenuExit:
-                            Joy.Host.quit();
+                            Sloth.Host.quit();
                             break;
                     }
                 }
@@ -213,7 +213,7 @@ namespace JoyGame.Scenes
                         };
                     }
                     LastResult = null;
-                    Joy.Host.log("[game over] result event code=" + code +
+                    Sloth.Host.log("[game over] result event code=" + code +
                                  " kind=" + result.Kind + " level=" + result.LevelId);
                     Scenes.RequestTransition(new GameOverScene(this, result));
                 }
@@ -246,10 +246,10 @@ namespace JoyGame.Scenes
             Scenes.ProcessPending();
 
             // 模板 main.cpp 的清屏色是纯白，和纸片风 UI 统一。
-            Joy.R2d.R2dRenderer.SetColorf(R2d, 1f, 1f, 1f, 1f);
-            Joy.R2d.R2dRenderer.Begin(R2d);
+            Sloth.R2d.R2dRenderer.SetColorf(R2d, 1f, 1f, 1f, 1f);
+            Sloth.R2d.R2dRenderer.Begin(R2d);
             Scenes.Render();
-            Joy.R2d.R2dRenderer.End(R2d);
+            Sloth.R2d.R2dRenderer.End(R2d);
         }
 
         /// <summary>

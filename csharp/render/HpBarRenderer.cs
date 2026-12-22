@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using JoyGame.Config;
 using JoyGame.Game;
 using JoyGame.Scenes;
-using Image = Joy.R2d.Image;
+using Image = Sloth.R2d.Image;
 
 namespace JoyGame.Render
 {
@@ -45,10 +45,10 @@ namespace JoyGame.Render
 
         private Image TryLoad(string path)
         {
-            try { return Joy.R2d.Image.Create(_app.R2d, path); }
+            try { return Sloth.R2d.Image.Create(_app.R2d, path); }
             catch (InvalidOperationException)
             {
-                Joy.Host.log("[hpbar] missing texture: " + path);
+                Sloth.Host.log("[hpbar] missing texture: " + path);
                 return null;
             }
         }
@@ -117,7 +117,7 @@ namespace JoyGame.Render
             if (ratio < 0f) ratio = 0f;
             else if (ratio > 1f) ratio = 1f;
 
-            Joy.R2d.Image.DrawEx(track, 0f, 0f, texW + 2, texH + 2, cx, cy, rot,
+            Sloth.R2d.Image.DrawEx(track, 0f, 0f, texW + 2, texH + 2, cx, cy, rot,
                                  len / (texW + 2), thick / (texH + 2),
                                  (texW + 2) * 0.5f, (texH + 2) * 0.5f);
             if (ratio <= 0f || fill == null) return;
@@ -127,7 +127,7 @@ namespace JoyGame.Render
             float startY = cy - dy * len * 0.5f;
             float px = startX + dx * fillLen * 0.5f;
             float py = startY + dy * fillLen * 0.5f;
-            Joy.R2d.Image.DrawEx(fill, 0f, 0f, texW, texH, px, py, rot,
+            Sloth.R2d.Image.DrawEx(fill, 0f, 0f, texW, texH, px, py, rot,
                                  fillLen / texW, thick / texH, texW * 0.5f, texH * 0.5f);
         }
     }

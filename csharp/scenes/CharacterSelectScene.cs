@@ -6,13 +6,13 @@ using JoyGame.Config;
 using JoyGame.Audio;
 using JoyGame.Input;
 using JoyGame.Render;
-using Button = Joy.R2d.Button;
-using Font = Joy.R2d.Font;
-using Image = Joy.R2d.Image;
-using Inputbox = Joy.R2d.Inputbox;
-using R2d = Joy.R2d.R2dRenderer;
-using Scrollview = Joy.R2d.Scrollview;
-using Scene = Joy.Scene.Scene;
+using Button = Sloth.R2d.Button;
+using Font = Sloth.R2d.Font;
+using Image = Sloth.R2d.Image;
+using Inputbox = Sloth.R2d.Inputbox;
+using R2d = Sloth.R2d.R2dRenderer;
+using Scrollview = Sloth.R2d.Scrollview;
+using Scene = Sloth.Scene.Scene;
 
 namespace JoyGame.Scenes
 {
@@ -81,31 +81,31 @@ namespace JoyGame.Scenes
 
         public override void Load()
         {
-            Joy.Host.log("[character select scene] start...");
+            Sloth.Host.log("[character select scene] start...");
             Font font24 = App.Content.FontBig;
             _weaponRenderer = new HeldWeaponRenderer(App);
             int n = Math.Min(CharacterCatalog.All.Count, MaxCharacters);
             _layoutWidth = App.Width;
 
-            _cardView = Joy.R2d.Scrollview.Create(App.R2d, 0f, 0f, 1f, 1f);
+            _cardView = Sloth.R2d.Scrollview.Create(App.R2d, 0f, 0f, 1f, 1f);
 
             for (int i = 0; i < n; i++)
             {
-                _cards[i] = Joy.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
+                _cards[i] = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
                 ApplyPaperButton(_cards[i]);
             }
 
             _selected = App.SelectedCharId >= 0 && App.SelectedCharId < n ? App.SelectedCharId : 0;
 
-            _confirm = Joy.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
+            _confirm = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
             ApplyPaperButton(_confirm);
-            Joy.R2d.Button.SetTextOffset(_confirm, 0, 3f * Scale);
-            Joy.R2d.Button.SetTextx(_confirm, font24, "开始游戏", 0, 0, 0, 255);
+            Sloth.R2d.Button.SetTextOffset(_confirm, 0, 3f * Scale);
+            Sloth.R2d.Button.SetTextx(_confirm, font24, "开始游戏", 0, 0, 0, 255);
 
-            _back = Joy.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
+            _back = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
             ApplyPaperButton(_back);
-            Joy.R2d.Button.SetTextOffset(_back, 0, 3f * Scale);
-            Joy.R2d.Button.SetTextx(_back, font24, "返回", 0, 0, 0, 255);
+            Sloth.R2d.Button.SetTextOffset(_back, 0, 3f * Scale);
+            Sloth.R2d.Button.SetTextx(_back, font24, "返回", 0, 0, 0, 255);
 
             ApplyLayout(App.SelectedNickname, false);
         }
@@ -120,8 +120,8 @@ namespace JoyGame.Scenes
             bool focused = false;
             if (_nickname != null)
             {
-                nickname = Joy.R2d.Inputbox.GetText(_nickname) ?? nickname;
-                focused = Joy.R2d.Inputbox.IsFocused(_nickname);
+                nickname = Sloth.R2d.Inputbox.GetText(_nickname) ?? nickname;
+                focused = Sloth.R2d.Inputbox.IsFocused(_nickname);
             }
             ApplyLayout(nickname, focused);
             _nicknameFocused = focused;
@@ -138,36 +138,36 @@ namespace JoyGame.Scenes
 
             if (_cardView != null)
             {
-                Joy.R2d.Scrollview.SetViewPx(_cardView, ListX * s + App.UiOffsetX, ListY * s, ListW * s, ListH * s);
-                Joy.R2d.Scrollview.SetContent(_cardView, ListW * s,
+                Sloth.R2d.Scrollview.SetViewPx(_cardView, ListX * s + App.UiOffsetX, ListY * s, ListW * s, ListH * s);
+                Sloth.R2d.Scrollview.SetContent(_cardView, ListW * s,
                     (ListY + n * RowSpacing + 8f) * s);
             }
 
             for (int i = 0; i < n; i++)
             {
                 if (_cards[i] == null) continue;
-                Joy.R2d.Button.SetSize(_cards[i], ListW * s, RowH * s);
+                Sloth.R2d.Button.SetSize(_cards[i], ListW * s, RowH * s);
             }
 
             if (_nickname != null)
             {
-                Free(_nickname, Joy.R2d.Inputbox.Destroy);
+                Free(_nickname, Sloth.R2d.Inputbox.Destroy);
                 _nickname = null;
             }
             float ixPx = lw - 150f * s;
-            _nickname = Joy.R2d.Inputbox.Create(App.R2d, ixPx / lw, (8f * s) / lh,
+            _nickname = Sloth.R2d.Inputbox.Create(App.R2d, ixPx / lw, (8f * s) / lh,
                 (126f * s) / lw, (24f * s) / lh, font24);
-            Joy.R2d.Inputbox.SetText(_nickname, nickname ?? string.Empty);
-            if (nicknameFocused) Joy.R2d.Inputbox.Focus(_nickname);
+            Sloth.R2d.Inputbox.SetText(_nickname, nickname ?? string.Empty);
+            if (nicknameFocused) Sloth.R2d.Inputbox.Focus(_nickname);
 
-            Joy.R2d.Button.SetSize(_confirm, 116f * s, 32f * s);
-            Joy.R2d.Button.SetSize(_back, 96f * s, 32f * s);
+            Sloth.R2d.Button.SetSize(_confirm, 116f * s, 32f * s);
+            Sloth.R2d.Button.SetSize(_back, 96f * s, 32f * s);
 
             float confirmCx = lw - 82f * s;
-            Joy.R2d.Button.SetPosition(_confirm,
+            Sloth.R2d.Button.SetPosition(_confirm,
                 confirmCx - 116f * s * 0.5f, 286f * s - 32f * s * 0.5f);
             float backCx = 230f * s + App.UiOffsetX;
-            Joy.R2d.Button.SetPosition(_back,
+            Sloth.R2d.Button.SetPosition(_back,
                 backCx - 96f * s * 0.5f, 286f * s - 32f * s * 0.5f);
 
             ApplyCardScroll();
@@ -177,22 +177,22 @@ namespace JoyGame.Scenes
         private static void ApplyPaperButton(Button btn)
         {
             if (btn == null) return;
-            Joy.R2d.Button.SetNormalColor(btn, 255, 255, 255, 255);
-            Joy.R2d.Button.SetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 255);
-            Joy.R2d.Button.SetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
+            Sloth.R2d.Button.SetNormalColor(btn, 255, 255, 255, 255);
+            Sloth.R2d.Button.SetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 255);
+            Sloth.R2d.Button.SetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
         }
 
         private void ApplyCardScroll()
         {
             if (_cardView == null) return;
-            float off = Joy.R2d.Scrollview.GetOffsetY(_cardView);
+            float off = Sloth.R2d.Scrollview.GetOffsetY(_cardView);
             float s = Scale;
             int n = Math.Min(CharacterCatalog.All.Count, MaxCharacters);
             for (int i = 0; i < n; i++)
             {
                 _cardX[i] = ListX * s + App.UiOffsetX;
                 _cardY[i] = (ListY + i * RowSpacing) * s + off;
-                if (_cards[i] != null) Joy.R2d.Button.SetPosition(_cards[i], _cardX[i], _cardY[i]);
+                if (_cards[i] != null) Sloth.R2d.Button.SetPosition(_cards[i], _cardX[i], _cardY[i]);
             }
         }
 
@@ -203,15 +203,15 @@ namespace JoyGame.Scenes
             if (_selected < 0 || _selected >= n) return;
 
             float s = Scale;
-            float off = Joy.R2d.Scrollview.GetOffsetY(_cardView);
+            float off = Sloth.R2d.Scrollview.GetOffsetY(_cardView);
             float viewTop = ListY * s;
             float viewBot = (ListY + ListH) * s;
             float rowTop = (ListY + _selected * RowSpacing) * s + off;
             float rowBot = rowTop + RowH * s;
             if (rowTop < viewTop) off += viewTop - rowTop;
             else if (rowBot > viewBot) off -= rowBot - viewBot;
-            Joy.R2d.Scrollview.SetOffset(_cardView, 0f, off);
-            Joy.R2d.Scrollview.Clamp(_cardView);
+            Sloth.R2d.Scrollview.SetOffset(_cardView, 0f, off);
+            Sloth.R2d.Scrollview.Clamp(_cardView);
             ApplyCardScroll();
         }
 
@@ -230,23 +230,23 @@ namespace JoyGame.Scenes
                 _hovered = -1;
                 for (int i = 0; i < n; i++)
                 {
-                    if (_cards[i] != null && Joy.R2d.Button.IsHovered(_cards[i], input.WindowX, input.WindowY))
+                    if (_cards[i] != null && Sloth.R2d.Button.IsHovered(_cards[i], input.WindowX, input.WindowY))
                     {
                         _hovered = i;
                         _pressRow = i;
-                        Joy.R2d.Button.SetPressed(_cards[i], true);
+                        Sloth.R2d.Button.SetPressed(_cards[i], true);
                         break;
                     }
                 }
 
                 if (!_scrollConsumed && _confirm != null &&
-                    Joy.R2d.Button.IsHovered(_confirm, input.WindowX, input.WindowY))
+                    Sloth.R2d.Button.IsHovered(_confirm, input.WindowX, input.WindowY))
                 {
                     App.Audio.PlayUi(UiSoundKind.Click);
                     Confirm();
                 }
                 else if (!_scrollConsumed && _back != null &&
-                    Joy.R2d.Button.IsHovered(_back, input.WindowX, input.WindowY))
+                    Sloth.R2d.Button.IsHovered(_back, input.WindowX, input.WindowY))
                 {
                     App.Audio.PlayUi(UiSoundKind.Click);
                     GoBack();
@@ -258,7 +258,7 @@ namespace JoyGame.Scenes
                 if (!_scrollConsumed && _pressRow >= 0)
                 {
                     Button card = _cards[_pressRow];
-                    if (card != null && Joy.R2d.Button.IsHovered(card, input.WindowX, input.WindowY))
+                    if (card != null && Sloth.R2d.Button.IsHovered(card, input.WindowX, input.WindowY))
                     {
                         App.Audio.PlayUi(UiSoundKind.Click);
                         _selected = _pressRow;
@@ -266,9 +266,9 @@ namespace JoyGame.Scenes
                     }
                 }
                 _pressRow = -1;
-                for (int i = 0; i < n; i++) if (_cards[i] != null) Joy.R2d.Button.SetPressed(_cards[i], false);
-                if (_confirm != null) Joy.R2d.Button.SetPressed(_confirm, false);
-                if (_back != null) Joy.R2d.Button.SetPressed(_back, false);
+                for (int i = 0; i < n; i++) if (_cards[i] != null) Sloth.R2d.Button.SetPressed(_cards[i], false);
+                if (_confirm != null) Sloth.R2d.Button.SetPressed(_confirm, false);
+                if (_back != null) Sloth.R2d.Button.SetPressed(_back, false);
                 _scrollConsumed = false;
             }
 
@@ -276,10 +276,10 @@ namespace JoyGame.Scenes
             {
                 _hovered = -1;
                 for (int i = 0; i < n; i++)
-                    if (_cards[i] != null && Joy.R2d.Button.IsHovered(_cards[i], input.WindowX, input.WindowY))
+                    if (_cards[i] != null && Sloth.R2d.Button.IsHovered(_cards[i], input.WindowX, input.WindowY))
                         _hovered = i;
-                if (_confirm != null) Joy.R2d.Button.IsHovered(_confirm, input.WindowX, input.WindowY);
-                if (_back != null) Joy.R2d.Button.IsHovered(_back, input.WindowX, input.WindowY);
+                if (_confirm != null) Sloth.R2d.Button.IsHovered(_confirm, input.WindowX, input.WindowY);
+                if (_back != null) Sloth.R2d.Button.IsHovered(_back, input.WindowX, input.WindowY);
             }
             _prevMouseLeft = pressed;
         }
@@ -289,7 +289,7 @@ namespace JoyGame.Scenes
             if (_cardView == null) return;
             if (down)
             {
-                _scrollDragging = Joy.R2d.Scrollview.Hit(_cardView, input.WindowX, input.WindowY);
+                _scrollDragging = Sloth.R2d.Scrollview.Hit(_cardView, input.WindowX, input.WindowY);
                 _dragLastY = input.MouseY;
                 _dragMoved = 0f;
             }
@@ -297,9 +297,9 @@ namespace JoyGame.Scenes
             {
                 float dy = input.MouseY - _dragLastY;
                 _dragLastY = input.MouseY;
-                float off = Joy.R2d.Scrollview.GetOffsetY(_cardView) + dy;
-                Joy.R2d.Scrollview.SetOffset(_cardView, 0f, off);
-                Joy.R2d.Scrollview.Clamp(_cardView);
+                float off = Sloth.R2d.Scrollview.GetOffsetY(_cardView) + dy;
+                Sloth.R2d.Scrollview.SetOffset(_cardView, 0f, off);
+                Sloth.R2d.Scrollview.Clamp(_cardView);
                 _dragMoved += Math.Abs(dy);
                 ApplyCardScroll();
             }
@@ -315,18 +315,18 @@ namespace JoyGame.Scenes
             if (_nickname == null) return;
             if (down)
             {
-                _nicknameFocused = Joy.R2d.Inputbox.IsPressed(_nickname, input.WindowX, input.WindowY);
+                _nicknameFocused = Sloth.R2d.Inputbox.IsPressed(_nickname, input.WindowX, input.WindowY);
                 if (_nicknameFocused) input.ShowSoftKeyboard();
                 else
                 {
-                    Joy.R2d.Inputbox.Defocus(_nickname);
+                    Sloth.R2d.Inputbox.Defocus(_nickname);
                     input.HideSoftKeyboard();
                 }
             }
             if (!_nicknameFocused) return;
 
             if (input.GetKeyWasPressed(Scancodes.Backspace))
-                Joy.R2d.Inputbox.Backspace(_nickname);
+                Sloth.R2d.Inputbox.Backspace(_nickname);
 
             // 软键盘/IME：安卓没有可轮询的字符按键，只能读本帧提交的文字。
             string typed = input.TakeTypedText();
@@ -335,7 +335,7 @@ namespace JoyGame.Scenes
                 StringBuilder sb = new StringBuilder(typed.Length);
                 for (int i = 0; i < typed.Length; i++)
                     if (typed[i] >= ' ' && typed[i] != '\x7f') sb.Append(typed[i]);
-                if (sb.Length > 0) Joy.R2d.Inputbox.Insert(_nickname, sb.ToString());
+                if (sb.Length > 0) Sloth.R2d.Inputbox.Insert(_nickname, sb.ToString());
                 return;
             }
 
@@ -343,24 +343,24 @@ namespace JoyGame.Scenes
             {
                 if (!input.GetKeyWasPressed(sc)) continue;
                 string s = ((char)('a' + (sc - 4))).ToString();
-                Joy.R2d.Inputbox.Insert(_nickname, s);
+                Sloth.R2d.Inputbox.Insert(_nickname, s);
             }
             for (int d = 0; d <= 9; d++)
             {
                 // 注意：SDLK 数字键 1..9 对应 scancode 30..38，0 是 39，不能直接用 30+d。
                 if (!input.GetKeyWasPressed(Scancodes.DigitKey(d))) continue;
                 string s = ((char)('0' + d)).ToString();
-                Joy.R2d.Inputbox.Insert(_nickname, s);
+                Sloth.R2d.Inputbox.Insert(_nickname, s);
             }
             if (input.GetKeyWasPressed(Scancodes.Space))
-                Joy.R2d.Inputbox.Insert(_nickname, " ");
+                Sloth.R2d.Inputbox.Insert(_nickname, " ");
         }
 
         private void Confirm()
         {
             // 输入框里存的是 UTF-8 字节，必须整体按 UTF-8 解码；
             // 逐字节 (char) 转换会把中文拆成 U+00E7 之类，存回去再编码就成乱码。
-            string nick = (Joy.R2d.Inputbox.GetText(_nickname) ?? string.Empty).TrimStart(' ', '\t');
+            string nick = (Sloth.R2d.Inputbox.GetText(_nickname) ?? string.Empty).TrimStart(' ', '\t');
             if (nick.Length == 0) nick = "玩家";
             App.SelectedNickname = nick;
             App.SelectedCharId = _selected;
@@ -377,7 +377,7 @@ namespace JoyGame.Scenes
             if (_mode == GameModeKind.Single)
                 App.Scenes.RequestTransition(new MainScene(App));
             else
-                Joy.Host.log("[charselect] mode=" + _mode + " -> Online (no transition stub)");
+                Sloth.Host.log("[charselect] mode=" + _mode + " -> Online (no transition stub)");
         }
 
         public override void Render()
@@ -394,17 +394,17 @@ namespace JoyGame.Scenes
             DrawText(App.Content.FontBig, "选择角色", 16f * s, 6f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
             DrawText(App.Content.FontBig, "昵称", 278f * s, 8f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
 
-            if (_nickname != null) Joy.R2d.Inputbox.Draw(_nickname);
+            if (_nickname != null) Sloth.R2d.Inputbox.Draw(_nickname);
 
             ApplyCardScroll();
-            if (_cardView != null) Joy.R2d.Scrollview.Begin(_cardView);
+            if (_cardView != null) Sloth.R2d.Scrollview.Begin(_cardView);
             int n = Math.Min(CharacterCatalog.All.Count, MaxCharacters);
             for (int i = 0; i < n; i++) DrawCard(i);
-            if (_cardView != null) Joy.R2d.Scrollview.End(_cardView);
+            if (_cardView != null) Sloth.R2d.Scrollview.End(_cardView);
 
             DrawPreviewPanel(_selected);
-            if (_confirm != null) Joy.R2d.Button.Draw(_confirm);
-            if (_back != null) Joy.R2d.Button.Draw(_back);
+            if (_confirm != null) Sloth.R2d.Button.Draw(_confirm);
+            if (_back != null) Sloth.R2d.Button.Draw(_back);
         }
 
         private void DrawCard(int i)
@@ -514,11 +514,11 @@ namespace JoyGame.Scenes
             if (string.IsNullOrEmpty(path)) return;
             Image img = GetImage(path);
             if (img == null) return;
-            float ih = Joy.R2d.R2dRenderer.GetImageSizeH(img);
+            float ih = Sloth.R2d.R2dRenderer.GetImageSizeH(img);
             if (ih <= 0f) return;
             float baseScale = Scale;
             float scale = designH * baseScale / ih;
-            Joy.R2d.R2dRenderer.ImageDrawExScalar(img, 0f, 0f, ih, ih,
+            Sloth.R2d.R2dRenderer.ImageDrawExScalar(img, 0f, 0f, ih, ih,
                 cx, cy, 0f, scale, scale, ih * 0.5f, ih * 0.5f);
         }
 
@@ -536,7 +536,7 @@ namespace JoyGame.Scenes
             if (string.IsNullOrEmpty(path)) return;
             Image avatar = GetImage(path);
             if (avatar == null) return;
-            float ih = Joy.R2d.R2dRenderer.GetImageSizeH(avatar);
+            float ih = Sloth.R2d.R2dRenderer.GetImageSizeH(avatar);
             if (ih <= 0f) return;
 
             float scale = designH * Scale / ih;   // 与 DrawAvatar 同一换算
@@ -555,7 +555,7 @@ namespace JoyGame.Scenes
             Image img;
             if (!_images.TryGetValue(path, out img))
             {
-                try { img = Joy.R2d.Image.Create(App.R2d, path); }
+                try { img = Sloth.R2d.Image.Create(App.R2d, path); }
                 catch (InvalidOperationException) { img = null; }
                 _images[path] = img;
             }
@@ -565,7 +565,7 @@ namespace JoyGame.Scenes
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
         {
             if (font == null) return;
-            Joy.R2d.Text.Printx(App.R2d, font, text,
+            Sloth.R2d.Text.Printx(App.R2d, font, text,
                 (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 
@@ -577,12 +577,12 @@ namespace JoyGame.Scenes
                 _weaponRenderer.Destroy();
                 _weaponRenderer = null;
             }
-            Free(_cardView, Joy.R2d.Scrollview.Destroy);
-            Free(_nickname, Joy.R2d.Inputbox.Destroy);
-            Free(_confirm, Joy.R2d.Button.Destroy);
-            Free(_back, Joy.R2d.Button.Destroy);
-            for (int i = 0; i < MaxCharacters; i++) Free(_cards[i], Joy.R2d.Button.Destroy);
-            foreach (Image img in _images.Values) Free(img, Joy.R2d.Image.Destroy);
+            Free(_cardView, Sloth.R2d.Scrollview.Destroy);
+            Free(_nickname, Sloth.R2d.Inputbox.Destroy);
+            Free(_confirm, Sloth.R2d.Button.Destroy);
+            Free(_back, Sloth.R2d.Button.Destroy);
+            for (int i = 0; i < MaxCharacters; i++) Free(_cards[i], Sloth.R2d.Button.Destroy);
+            foreach (Image img in _images.Values) Free(img, Sloth.R2d.Image.Destroy);
             _images.Clear();
         }
 

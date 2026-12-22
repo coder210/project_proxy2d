@@ -4,11 +4,11 @@ using JoyGame.Config;
 using JoyGame.Net;
 using JoyGame.Render;
 using JoyGame.World;
-using Font = Joy.R2d.Font;
-using Image = Joy.R2d.Image;
-using R2d = Joy.R2d.R2dRenderer;
-using TilemapRender = Joy.Scene.TilemapRender;
-using Scene = Joy.Scene.Scene;
+using Font = Sloth.R2d.Font;
+using Image = Sloth.R2d.Image;
+using R2d = Sloth.R2d.R2dRenderer;
+using TilemapRender = Sloth.Scene.TilemapRender;
+using Scene = Sloth.Scene.Scene;
 
 namespace JoyGame.Scenes
 {
@@ -338,7 +338,7 @@ namespace JoyGame.Scenes
                         ? 0f
                         : (float)Math.Atan2(vy, vx) + (float)(Math.PI * 0.5);
                     float scale = cell / 64f;   // 箭贴图 1 米 = 1 格
-                    Joy.R2d.R2dRenderer.ImageDrawExScalar(arrow, 448f, 576f, 64f, 64f,
+                    Sloth.R2d.R2dRenderer.ImageDrawExScalar(arrow, 448f, 576f, 64f, 64f,
                         x1, y1, ang, scale, scale, 32f, 32f);
                 }
                 else
@@ -371,7 +371,7 @@ namespace JoyGame.Scenes
         {
             if (_arrowImageTried) return _arrowImage;
             _arrowImageTried = true;
-            try { _arrowImage = Joy.R2d.Image.Create(_app.R2d, "tilesheet.png"); }
+            try { _arrowImage = Sloth.R2d.Image.Create(_app.R2d, "tilesheet.png"); }
             catch (InvalidOperationException) { _arrowImage = null; }
             return _arrowImage;
         }
@@ -389,7 +389,7 @@ namespace JoyGame.Scenes
             {
                 try
                 {
-                    _tileRender = Joy.Scene.TilemapRender.Create(_app.R2d, AssetPaths.TileBase, null, null);
+                    _tileRender = Sloth.Scene.TilemapRender.Create(_app.R2d, AssetPaths.TileBase, null, null);
                 }
                 catch (InvalidOperationException)
                 {
@@ -399,8 +399,8 @@ namespace JoyGame.Scenes
             }
 
             // 每格画布像素随窗口缩放变化，逐帧同步；相机是画布像素偏移。
-            Joy.Scene.TilemapRender.SetTilePx(_tileRender, cell);
-            return Joy.Scene.TilemapRender.Layer(_tileRender, map.Tilemap, layerName,
+            Sloth.Scene.TilemapRender.SetTilePx(_tileRender, cell);
+            return Sloth.Scene.TilemapRender.Layer(_tileRender, map.Tilemap, layerName,
                                                 _camX, _camY, (uint)(_elapsedSeconds * 1000f));
         }
 
@@ -541,14 +541,14 @@ namespace JoyGame.Scenes
         {
             Font font = _app.Content.FontSmall;
             if (font == null || string.IsNullOrEmpty(text)) return;
-            Joy.R2d.Text.Printx(_app.R2d, font, text, 255u, 255u, 255u, 170u, x + 1f, y + 1f);
-            Joy.R2d.Text.Printx(_app.R2d, font, text, 60u, 60u, 70u, 235u, x, y);
+            Sloth.R2d.Text.Printx(_app.R2d, font, text, 255u, 255u, 255u, 170u, x + 1f, y + 1f);
+            Sloth.R2d.Text.Printx(_app.R2d, font, text, 60u, 60u, 70u, 235u, x, y);
         }
 
         private int TextWidth(Font font, string text)
         {
             if (font == null || string.IsNullOrEmpty(text)) return 0;
-            return Joy.R2d.R2dRenderer.TextMeasureW(_app.R2d, font, text);
+            return Sloth.R2d.R2dRenderer.TextMeasureW(_app.R2d, font, text);
         }
     }
 }

@@ -1,10 +1,10 @@
 using System;
 using JoyGame.Config;
 using JoyGame.Scenes;
-using Image = Joy.R2d.Image;
-using R2d = Joy.R2d.R2dRenderer;
-using Animator = Joy.Scene.Animator;
-using Scene = Joy.Scene.Scene;
+using Image = Sloth.R2d.Image;
+using R2d = Sloth.R2d.R2dRenderer;
+using Animator = Sloth.Scene.Animator;
+using Scene = Sloth.Scene.Scene;
 
 namespace JoyGame.Render
 {
@@ -48,7 +48,7 @@ namespace JoyGame.Render
         {
             _app = app;
             _def = def;
-            _anim = Joy.Scene.Animator.Create(app.R2d);
+            _anim = Sloth.Scene.Animator.Create(app.R2d);
             Build();
         }
 
@@ -56,7 +56,7 @@ namespace JoyGame.Render
         private void Build()
         {
             foreach (string name in new[] { "idle", "walk", "attack", "hit", "death", "knocked" })
-                Joy.Scene.Animator.AddState(_anim, name);
+                Sloth.Scene.Animator.AddState(_anim, name);
 
             int idleFrames = AddClips("idle", "idle");
             AddClips("walk", "walk");
@@ -66,33 +66,33 @@ namespace JoyGame.Render
             AddClips("knocked", "knocked");
 
             Available = idleFrames > 0;
-            Joy.Scene.Animator.SetDefaultState(_anim, "idle");
+            Sloth.Scene.Animator.SetDefaultState(_anim, "idle");
 
             // hit 状态已定义但当前没有触发源；knocked 由 Update 的 knockedTrigger 触发。
 
             // 任意态 → 死亡（bool dead）：放第一条，优先于攻击/击退；死亡态无出向过渡。
-            int t = Joy.Scene.Animator.AddAnyTransition(_anim, "death");
-            Joy.Scene.Animator.TransitionAddCond(_anim, t, "dead", CondIfTrue, 0f);
+            int t = Sloth.Scene.Animator.AddAnyTransition(_anim, "death");
+            Sloth.Scene.Animator.TransitionAddCond(_anim, t, "dead", CondIfTrue, 0f);
 
             // 任意态 → 攻击（trigger），但死亡时不触发；攻击播完 → idle
-            t = Joy.Scene.Animator.AddAnyTransition(_anim, "attack");
-            Joy.Scene.Animator.TransitionAddCond(_anim, t, "attack", CondTrigger, 0f);
-            Joy.Scene.Animator.TransitionAddCond(_anim, t, "alive", CondIfTrue, 0f);
-            t = Joy.Scene.Animator.AddTransition(_anim, "attack", "idle");
-            Joy.Scene.Animator.TransitionSetExitTime(_anim, t, GameConfig.AttackDuration * GameConfig.FixedTimestep);
+            t = Sloth.Scene.Animator.AddAnyTransition(_anim, "attack");
+            Sloth.Scene.Animator.TransitionAddCond(_anim, t, "attack", CondTrigger, 0f);
+            Sloth.Scene.Animator.TransitionAddCond(_anim, t, "alive", CondIfTrue, 0f);
+            t = Sloth.Scene.Animator.AddTransition(_anim, "attack", "idle");
+            Sloth.Scene.Animator.TransitionSetExitTime(_anim, t, GameConfig.AttackDuration * GameConfig.FixedTimestep);
 
             // 任意态 → 击退（trigger，死亡时不触发）；播完 → idle
-            t = Joy.Scene.Animator.AddAnyTransition(_anim, "knocked");
-            Joy.Scene.Animator.TransitionAddCond(_anim, t, "knocked", CondTrigger, 0f);
-            Joy.Scene.Animator.TransitionAddCond(_anim, t, "alive", CondIfTrue, 0f);
-            t = Joy.Scene.Animator.AddTransition(_anim, "knocked", "idle");
-            Joy.Scene.Animator.TransitionSetExitTime(_anim, t, GameConfig.KnockbackTicks * GameConfig.FixedTimestep);
+            t = Sloth.Scene.Animator.AddAnyTransition(_anim, "knocked");
+            Sloth.Scene.Animator.TransitionAddCond(_anim, t, "knocked", CondTrigger, 0f);
+            Sloth.Scene.Animator.TransitionAddCond(_anim, t, "alive", CondIfTrue, 0f);
+            t = Sloth.Scene.Animator.AddTransition(_anim, "knocked", "idle");
+            Sloth.Scene.Animator.TransitionSetExitTime(_anim, t, GameConfig.KnockbackTicks * GameConfig.FixedTimestep);
 
             // 静止 ↔ 步行（按 speed 参数）
-            t = Joy.Scene.Animator.AddTransition(_anim, "idle", "walk");
-            Joy.Scene.Animator.TransitionAddCond(_anim, t, "speed", CondGreater, 0f);
-            t = Joy.Scene.Animator.AddTransition(_anim, "walk", "idle");
-            Joy.Scene.Animator.TransitionAddCond(_anim, t, "speed", CondEquals, 0f);
+            t = Sloth.Scene.Animator.AddTransition(_anim, "idle", "walk");
+            Sloth.Scene.Animator.TransitionAddCond(_anim, t, "speed", CondGreater, 0f);
+            t = Sloth.Scene.Animator.AddTransition(_anim, "walk", "idle");
+            Sloth.Scene.Animator.TransitionAddCond(_anim, t, "speed", CondEquals, 0f);
         }
 
         /// <summary>
@@ -109,9 +109,9 @@ namespace JoyGame.Render
             int frames = 0;
             try
             {
-                img = Joy.R2d.Image.Create(_app.R2d, path);
-                float w = Joy.R2d.R2dRenderer.GetImageSizeW(img);
-                float h = Joy.R2d.R2dRenderer.GetImageSizeH(img);
+                img = Sloth.R2d.Image.Create(_app.R2d, path);
+                float w = Sloth.R2d.R2dRenderer.GetImageSizeW(img);
+                float h = Sloth.R2d.R2dRenderer.GetImageSizeH(img);
                 if (h <= 0f) return 0;
 
                 frames = (int)(w / h);
@@ -119,7 +119,7 @@ namespace JoyGame.Render
                 if (frames > MaxClips) frames = MaxClips;
 
                 for (int i = 0; i < frames; i++)
-                    Joy.Scene.Animator.StateAddClip(_anim, state, path, 1.0f / SpriteFps,
+                    Sloth.Scene.Animator.StateAddClip(_anim, state, path, 1.0f / SpriteFps,
                                                    (float)i * h, 0f, h, h);
                 if (state == "idle") _frameH = h;
                 return frames;
@@ -130,7 +130,7 @@ namespace JoyGame.Render
             }
             finally
             {
-                if (img != null) Joy.R2d.Image.Destroy(img);
+                if (img != null) Sloth.R2d.Image.Destroy(img);
             }
         }
 
@@ -141,22 +141,22 @@ namespace JoyGame.Render
         public void Update(float dt, bool moving, int dir, bool attackTrigger, bool knockedTrigger, bool dead)
         {
             bool alive = !dead;
-            Joy.Scene.Animator.SetFloat(_anim, "speed", alive && moving ? 1f : 0f);
-            Joy.Scene.Animator.SetBool(_anim, "alive", alive);
-            Joy.Scene.Animator.SetBool(_anim, "dead", dead);
-            if (alive && attackTrigger) Joy.Scene.Animator.SetTrigger(_anim, "attack");
-            if (alive && knockedTrigger) Joy.Scene.Animator.SetTrigger(_anim, "knocked");
+            Sloth.Scene.Animator.SetFloat(_anim, "speed", alive && moving ? 1f : 0f);
+            Sloth.Scene.Animator.SetBool(_anim, "alive", alive);
+            Sloth.Scene.Animator.SetBool(_anim, "dead", dead);
+            if (alive && attackTrigger) Sloth.Scene.Animator.SetTrigger(_anim, "attack");
+            if (alive && knockedTrigger) Sloth.Scene.Animator.SetTrigger(_anim, "knocked");
 
             // 复活时 joy 没有 set_state，用 set_default_state 强制切回 idle（内部会 enter_state）
-            if (alive && Joy.Scene.Animator.CurrentState(_anim) == "death")
-                Joy.Scene.Animator.SetDefaultState(_anim, "idle");
+            if (alive && Sloth.Scene.Animator.CurrentState(_anim) == "death")
+                Sloth.Scene.Animator.SetDefaultState(_anim, "idle");
 
             // 图集只有朝左的一套，向右走时需要水平翻转；上/下沿用上一次朝向
             if (dir == 2) _flipH = true;        // 右
             else if (dir == 1) _flipH = false;  // 左
-            Joy.Scene.Animator.SetFlipH(_anim, _flipH);
+            Sloth.Scene.Animator.SetFlipH(_anim, _flipH);
 
-            Joy.Scene.Animator.Update(_anim, dt);
+            Sloth.Scene.Animator.Update(_anim, dt);
         }
 
         /// <summary>
@@ -167,7 +167,7 @@ namespace JoyGame.Render
         {
             if (!Available) return;
             float scale = RoleScale(cell);
-            Joy.Scene.Animator.DrawEx(_anim, cx, cy, scale, scale,
+            Sloth.Scene.Animator.DrawEx(_anim, cx, cy, scale, scale,
                                      _frameH * 0.5f, _frameH * 0.5f);
         }
     }

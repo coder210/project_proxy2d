@@ -2,8 +2,8 @@ using System;
 using System.IO;
 using JoyGame.Config;
 using JoyGame.Render;
-using AudioBgm = Joy.Audio.AudioBgm;
-using AudioShot = Joy.Audio.AudioShot;
+using AudioBgm = Sloth.Audio.AudioBgm;
+using AudioShot = Sloth.Audio.AudioShot;
 
 namespace JoyGame.Audio
 {
@@ -92,7 +92,7 @@ namespace JoyGame.Audio
             _bgm = CreateBgm(BgmPath, _gameDev);
             if (_bgm == null)
             {
-                Joy.Host.log("[audio] bgm unavailable (path=" + BgmPath + "), muted");
+                Sloth.Host.log("[audio] bgm unavailable (path=" + BgmPath + "), muted");
                 return;
             }
             SetBgmGain(_bgm, _settings != null ? _settings.BgmVolume : 1f);
@@ -106,7 +106,7 @@ namespace JoyGame.Audio
             DestroyShot(ref _bow);
             if (_gameDev != 0)
             {
-                try { Joy.Audio.Engine.CloseDevice(_gameDev); } catch (Exception) { }
+                try { Sloth.Audio.Engine.CloseDevice(_gameDev); } catch (Exception) { }
                 _gameDev = 0;
             }
             _gameInited = false;
@@ -116,7 +116,7 @@ namespace JoyGame.Audio
         public void PlayBow()
         {
             if (!EnsureGame() || _bow == null) return;
-            try { Joy.Audio.Shot.Play(_bow); } catch (Exception) { }
+            try { Sloth.Audio.Shot.Play(_bow); } catch (Exception) { }
         }
 
         // ---------------- UI 音效 ----------------
@@ -144,7 +144,7 @@ namespace JoyGame.Audio
             if (i < 0 || i >= _uiShots.Length) return;
             AudioShot shot = _uiShots[i];
             if (shot == null) return;
-            try { Joy.Audio.Shot.Play(shot); } catch (Exception) { }
+            try { Sloth.Audio.Shot.Play(shot); } catch (Exception) { }
         }
 
         // ---------------- 设置页试听 ----------------
@@ -161,7 +161,7 @@ namespace JoyGame.Audio
             _previewBgm = CreateBgm(BgmPath, _previewDev);
             if (_previewBgm == null)
             {
-                try { Joy.Audio.Engine.CloseDevice(_previewDev); } catch (Exception) { }
+                try { Sloth.Audio.Engine.CloseDevice(_previewDev); } catch (Exception) { }
                 _previewDev = 0;
                 return;
             }
@@ -173,7 +173,7 @@ namespace JoyGame.Audio
             DestroyBgm(ref _previewBgm);
             if (_previewDev != 0)
             {
-                try { Joy.Audio.Engine.CloseDevice(_previewDev); } catch (Exception) { }
+                try { Sloth.Audio.Engine.CloseDevice(_previewDev); } catch (Exception) { }
                 _previewDev = 0;
             }
         }
@@ -203,7 +203,7 @@ namespace JoyGame.Audio
             for (int i = 0; i < _uiShots.Length; i++) DestroyShot(ref _uiShots[i]);
             if (_uiDev != 0)
             {
-                try { Joy.Audio.Engine.CloseDevice(_uiDev); } catch (Exception) { }
+                try { Sloth.Audio.Engine.CloseDevice(_uiDev); } catch (Exception) { }
                 _uiDev = 0;
             }
             _uiInited = false;
@@ -215,13 +215,13 @@ namespace JoyGame.Audio
         {
             try
             {
-                uint dev = Joy.Audio.Engine.OpenDevice();
-                if (dev == 0) Joy.Host.log("[audio] " + tag + " device unavailable, muted");
+                uint dev = Sloth.Audio.Engine.OpenDevice();
+                if (dev == 0) Sloth.Host.log("[audio] " + tag + " device unavailable, muted");
                 return dev;
             }
             catch (Exception ex)
             {
-                Joy.Host.log("[audio] " + tag + " device error: " + ex.Message);
+                Sloth.Host.log("[audio] " + tag + " device error: " + ex.Message);
                 return 0;
             }
         }
@@ -234,15 +234,15 @@ namespace JoyGame.Audio
             {
                 switch (Path.GetExtension(path).ToLowerInvariant())
                 {
-                    case ".ogg": return Joy.Audio.Shot.CreateOgg(path, device);
-                    case ".mp3": return Joy.Audio.Shot.CreateMp3(path, device);
-                    case ".flac": return Joy.Audio.Shot.CreateFlac(path, device);
-                    default: return Joy.Audio.Shot.Create(path, device);
+                    case ".ogg": return Sloth.Audio.Shot.CreateOgg(path, device);
+                    case ".mp3": return Sloth.Audio.Shot.CreateMp3(path, device);
+                    case ".flac": return Sloth.Audio.Shot.CreateFlac(path, device);
+                    default: return Sloth.Audio.Shot.Create(path, device);
                 }
             }
             catch (Exception)
             {
-                Joy.Host.log("[audio] shot unavailable: " + relative);
+                Sloth.Host.log("[audio] shot unavailable: " + relative);
                 return null;
             }
         }
@@ -254,15 +254,15 @@ namespace JoyGame.Audio
             {
                 switch (Path.GetExtension(path).ToLowerInvariant())
                 {
-                    case ".ogg": return Joy.Audio.Bgm.CreateOgg(path, device);
-                    case ".mp3": return Joy.Audio.Bgm.CreateMp3(path, device);
-                    case ".flac": return Joy.Audio.Bgm.CreateFlac(path, device);
-                    default: return Joy.Audio.Bgm.Create(path, device);
+                    case ".ogg": return Sloth.Audio.Bgm.CreateOgg(path, device);
+                    case ".mp3": return Sloth.Audio.Bgm.CreateMp3(path, device);
+                    case ".flac": return Sloth.Audio.Bgm.CreateFlac(path, device);
+                    default: return Sloth.Audio.Bgm.Create(path, device);
                 }
             }
             catch (Exception)
             {
-                Joy.Host.log("[audio] bgm unavailable: " + relative);
+                Sloth.Host.log("[audio] bgm unavailable: " + relative);
                 return null;
             }
         }
@@ -270,19 +270,19 @@ namespace JoyGame.Audio
         private static void SetShotGain(AudioShot shot, float gain)
         {
             if (shot == null) return;
-            try { Joy.Audio.Shot.SetGain(shot, gain); } catch (Exception) { }
+            try { Sloth.Audio.Shot.SetGain(shot, gain); } catch (Exception) { }
         }
 
         private static void SetBgmGain(AudioBgm bgm, float gain)
         {
             if (bgm == null) return;
-            try { Joy.Audio.Bgm.SetGain(bgm, gain); } catch (Exception) { }
+            try { Sloth.Audio.Bgm.SetGain(bgm, gain); } catch (Exception) { }
         }
 
         private static void DestroyShot(ref AudioShot shot)
         {
             if (shot == null) return;
-            try { Joy.Audio.Shot.Destroy(shot); } catch (Exception) { }
+            try { Sloth.Audio.Shot.Destroy(shot); } catch (Exception) { }
             GC.SuppressFinalize(shot);   // 已显式释放，避免终结器重复 Release
             shot = null;
         }
@@ -290,7 +290,7 @@ namespace JoyGame.Audio
         private static void DestroyBgm(ref AudioBgm bgm)
         {
             if (bgm == null) return;
-            try { Joy.Audio.Bgm.Destroy(bgm); } catch (Exception) { }
+            try { Sloth.Audio.Bgm.Destroy(bgm); } catch (Exception) { }
             GC.SuppressFinalize(bgm);
             bgm = null;
         }

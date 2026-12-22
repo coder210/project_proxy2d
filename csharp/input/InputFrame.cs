@@ -1,5 +1,5 @@
 using System;
-using R2d = Joy.R2d.R2dRenderer;
+using R2d = Sloth.R2d.R2dRenderer;
 
 namespace JoyGame.Input
 {
@@ -32,28 +32,28 @@ namespace JoyGame.Input
             AnyKeyDown = false;
             for (int i = 0; i < KeyCount; i++)
             {
-                if (Joy.Core.InputState.WasKeyPressed(i)) AnyKeyDown = true;
+                if (Sloth.Core.InputState.WasKeyPressed(i)) AnyKeyDown = true;
             }
             // 引擎控件内部会做 window→logical 换算，必须传原始窗口坐标
-            WindowX = Joy.Input.mouse_x();
-            WindowY = Joy.Input.mouse_y();
+            WindowX = Sloth.Input.mouse_x();
+            WindowY = Sloth.Input.mouse_y();
             // C# 自绘矩形按逻辑坐标比较
-            MouseX = Joy.R2d.R2dRenderer.WindowToLogicalX(r2d, WindowX, WindowY);
-            MouseY = Joy.R2d.R2dRenderer.WindowToLogicalY(r2d, WindowX, WindowY);
+            MouseX = Sloth.R2d.R2dRenderer.WindowToLogicalX(r2d, WindowX, WindowY);
+            MouseY = Sloth.R2d.R2dRenderer.WindowToLogicalY(r2d, WindowX, WindowY);
             _prevMouseLeft = MouseLeft;
-            MouseLeft = Joy.Input.mouse_button(1);
+            MouseLeft = Sloth.Input.mouse_button(1);
             MouseLeftDown = MouseLeft && !_prevMouseLeft;
         }
 
         public bool GetKey(int scancode)
         {
-            return scancode >= 0 && scancode < KeyCount && Joy.Input.key_down(scancode);
+            return scancode >= 0 && scancode < KeyCount && Sloth.Input.key_down(scancode);
         }
 
         public bool GetKeyDown(int scancode)
         {
             return scancode >= 0 && scancode < KeyCount &&
-                   Joy.Core.InputState.WasKeyPressed(scancode);
+                   Sloth.Core.InputState.WasKeyPressed(scancode);
         }
 
         /// <summary>
@@ -71,7 +71,7 @@ namespace JoyGame.Input
         /// <summary>本帧 IME 提交的文字；非安卓或本帧没输入时返回空串。</summary>
         public string TakeTypedText()
         {
-            return SoftKeyboard ? Joy.Input.text_input() : string.Empty;
+            return SoftKeyboard ? Sloth.Input.text_input() : string.Empty;
         }
 
         // 软键盘请求延后一帧、只执行最后一次：同帧内"点 A 失焦(收键盘) → 点 B 聚焦(弹键盘)"
@@ -92,20 +92,20 @@ namespace JoyGame.Input
         private void ApplyKeyboardRequest()
         {
             if (!SoftKeyboard || _keyboardRequest == KbNone) return;
-            if (_keyboardRequest == KbShow) Joy.Input.start_text_input();
-            else Joy.Input.stop_text_input();
+            if (_keyboardRequest == KbShow) Sloth.Input.start_text_input();
+            else Sloth.Input.stop_text_input();
             _keyboardRequest = KbNone;
         }
 
         /// <summary>冒烟驱动用：把按键喂给 joy 输入层，边沿与持续状态一起更新。</summary>
         public void SetSimulatedKey(int scancode, bool down)
         {
-            if (scancode >= 0 && scancode < KeyCount) Joy.Core.InputState.FeedKey(scancode, down);
+            if (scancode >= 0 && scancode < KeyCount) Sloth.Core.InputState.FeedKey(scancode, down);
         }
 
         public void ClearSimulatedKeys()
         {
-            for (int i = 0; i < KeyCount; i++) Joy.Core.InputState.FeedKey(i, false);
+            for (int i = 0; i < KeyCount; i++) Sloth.Core.InputState.FeedKey(i, false);
         }
     }
 }

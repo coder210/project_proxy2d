@@ -6,7 +6,7 @@ using JoyGame.Net;
 using JoyGame.World;
 using JoyGame.Input;
 using JoyGame.Render;
-using Scene = Joy.Scene.Scene;
+using Scene = Sloth.Scene.Scene;
 
 namespace JoyGame.Scenes
 {
@@ -66,7 +66,7 @@ namespace JoyGame.Scenes
 
         public override void Load()
         {
-            Joy.Host.log("[play scene] start level=" + App.SelectedLevel +
+            Sloth.Host.log("[play scene] start level=" + App.SelectedLevel +
                          " mode=" + App.Mode + " cfg=" + _cfg.LogTag);
             _battle = new MatchState(App.SelectedLevel, SeedForLevel(App.SelectedLevel));
             _map = _battle.Map;
@@ -147,7 +147,7 @@ namespace JoyGame.Scenes
             bool ok = LanDiscovery.Get().StartBeacon(
                 roomName, App.Settings.ServerPort, App.SelectedLevel, LanDiscovery.RoomMaxPlayers);
             _lanBeaconTimer = 0f;
-            Joy.Host.log("[lobby] beacon " + (ok ? "start" : "FAILED") +
+            Sloth.Host.log("[lobby] beacon " + (ok ? "start" : "FAILED") +
                          " name=" + roomName + " port=" + App.Settings.ServerPort +
                          " map=" + App.SelectedLevel);
         }

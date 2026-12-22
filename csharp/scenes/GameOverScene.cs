@@ -5,10 +5,10 @@ using JoyGame.Config;
 using JoyGame.Audio;
 using JoyGame.Input;
 using JoyGame.Render;
-using Button = Joy.R2d.Button;
-using Font = Joy.R2d.Font;
-using R2d = Joy.R2d.R2dRenderer;
-using Scene = Joy.Scene.Scene;
+using Button = Sloth.R2d.Button;
+using Font = Sloth.R2d.Font;
+using R2d = Sloth.R2d.R2dRenderer;
+using Scene = Sloth.Scene.Scene;
 
 namespace JoyGame.Scenes
 {
@@ -64,7 +64,7 @@ namespace JoyGame.Scenes
 
         public override void Load()
         {
-            Joy.Host.log("[game over scene] start kind=" + _result.Kind +
+            Sloth.Host.log("[game over scene] start kind=" + _result.Kind +
                          " level=" + _result.LevelId + " mode=" + _result.Mode);
 
             _layoutWidth = App.Width;
@@ -83,19 +83,19 @@ namespace JoyGame.Scenes
             float s = Scale;
             string retryLabel = _result.Kind == GameResultKind.Defeat ? "重试本关" : "再战一局";
             // 模板 victory_scene.cpp：底部两枚 160x50 纸白按钮，中心 (150,275) / (330,275)。
-            _retryButton = Joy.R2d.Button.Create(App.R2d,
+            _retryButton = Sloth.R2d.Button.Create(App.R2d,
                 ((150.0f * s) + App.UiOffsetX) / App.Width, (275.0f * s) / App.Height,
                 (160.0f * s) / App.Width, (50.0f * s) / App.Height);
             Painter.ApplyPaperButton(_retryButton);
-            Joy.R2d.Button.SetTextOffset(_retryButton, 0, 3.0f * s);
-            Joy.R2d.Button.SetTextx(_retryButton, App.Content.FontBig, retryLabel, 0, 0, 0, 255);
+            Sloth.R2d.Button.SetTextOffset(_retryButton, 0, 3.0f * s);
+            Sloth.R2d.Button.SetTextx(_retryButton, App.Content.FontBig, retryLabel, 0, 0, 0, 255);
 
-            _menuButton = Joy.R2d.Button.Create(App.R2d,
+            _menuButton = Sloth.R2d.Button.Create(App.R2d,
                 ((330.0f * s) + App.UiOffsetX) / App.Width, (275.0f * s) / App.Height,
                 (160.0f * s) / App.Width, (50.0f * s) / App.Height);
             Painter.ApplyPaperButton(_menuButton);
-            Joy.R2d.Button.SetTextOffset(_menuButton, 0, 3.0f * s);
-            Joy.R2d.Button.SetTextx(_menuButton, App.Content.FontBig, "回主菜单", 0, 0, 0, 255);
+            Sloth.R2d.Button.SetTextOffset(_menuButton, 0, 3.0f * s);
+            Sloth.R2d.Button.SetTextx(_menuButton, App.Content.FontBig, "回主菜单", 0, 0, 0, 255);
 
             ApplyButtonLayout();
         }
@@ -106,11 +106,11 @@ namespace JoyGame.Scenes
             float w = 160f * s;
             float h = 50f * s;
             float cy = 275f * s;
-            Joy.R2d.Button.SetSize(_retryButton, w, h);
-            Joy.R2d.Button.SetSize(_menuButton, w, h);
-            Joy.R2d.Button.SetPosition(_retryButton,
+            Sloth.R2d.Button.SetSize(_retryButton, w, h);
+            Sloth.R2d.Button.SetSize(_menuButton, w, h);
+            Sloth.R2d.Button.SetPosition(_retryButton,
                 150f * s + App.UiOffsetX - w * 0.5f, cy - h * 0.5f);
-            Joy.R2d.Button.SetPosition(_menuButton,
+            Sloth.R2d.Button.SetPosition(_menuButton,
                 330f * s + App.UiOffsetX - w * 0.5f, cy - h * 0.5f);
         }
 
@@ -125,14 +125,14 @@ namespace JoyGame.Scenes
 
             if (click)
             {
-                if (Joy.R2d.Button.IsPressed(_retryButton, mx, my))
+                if (Sloth.R2d.Button.IsPressed(_retryButton, mx, my))
                 {
                     App.Audio.PlayUi(UiSoundKind.Click);
                     App.Scenes.RequestTransition(new LevelSelectScene(App, _result.Mode));
                     _prevMouseLeft = held;
                     return;
                 }
-                if (Joy.R2d.Button.IsPressed(_menuButton, mx, my))
+                if (Sloth.R2d.Button.IsPressed(_menuButton, mx, my))
                 {
                     App.Audio.PlayUi(UiSoundKind.Click);
                     App.Scenes.RequestTransition(new MainScene(App));
@@ -143,11 +143,11 @@ namespace JoyGame.Scenes
 
             if (released)
             {
-                Joy.R2d.Button.SetPressed(_retryButton, false);
-                Joy.R2d.Button.SetPressed(_menuButton, false);
+                Sloth.R2d.Button.SetPressed(_retryButton, false);
+                Sloth.R2d.Button.SetPressed(_menuButton, false);
             }
-            Joy.R2d.Button.IsHovered(_retryButton, mx, my);
-            Joy.R2d.Button.IsHovered(_menuButton, mx, my);
+            Sloth.R2d.Button.IsHovered(_retryButton, mx, my);
+            Sloth.R2d.Button.IsHovered(_menuButton, mx, my);
 
             if (input.GetKeyDown(Scancodes.Escape))
                 App.Scenes.RequestTransition(new MainScene(App));
@@ -180,14 +180,14 @@ namespace JoyGame.Scenes
             DrawCentered(App.Content.FontBig, tip, 168.0f * s,
                          UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
 
-            Joy.R2d.Button.Draw(_retryButton);
-            Joy.R2d.Button.Draw(_menuButton);
+            Sloth.R2d.Button.Draw(_retryButton);
+            Sloth.R2d.Button.Draw(_menuButton);
         }
 
         public override void Destroy()
         {
-            Free(_retryButton, Joy.R2d.Button.Destroy);
-            Free(_menuButton, Joy.R2d.Button.Destroy);
+            Free(_retryButton, Sloth.R2d.Button.Destroy);
+            Free(_menuButton, Sloth.R2d.Button.Destroy);
             _retryButton = null;
             _menuButton = null;
         }
@@ -195,9 +195,9 @@ namespace JoyGame.Scenes
         private void DrawCentered(Font font, string text, float y, int r, int g, int b)
         {
             if (font == null || string.IsNullOrEmpty(text)) return;
-            int tw = Joy.R2d.R2dRenderer.TextMeasureW(App.R2d, font, text);
-            int th = Joy.R2d.R2dRenderer.TextMeasureH(App.R2d, font, text);
-            Joy.R2d.Text.Printx(App.R2d, font, text,
+            int tw = Sloth.R2d.R2dRenderer.TextMeasureW(App.R2d, font, text);
+            int th = Sloth.R2d.R2dRenderer.TextMeasureH(App.R2d, font, text);
+            Sloth.R2d.Text.Printx(App.R2d, font, text,
                                  (uint)r, (uint)g, (uint)b, 255u,
                                  (App.Width - tw) * 0.5f, y - th * 0.5f);
         }

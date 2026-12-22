@@ -22,7 +22,7 @@
 | --- | --- |
 | `e:\c++\project_proxy2d` | 主仓（C++ 宿主 + C# 游戏） |
 | `csharp/` | 全部 C# 代码，工程 `csharp/JoyGame.csproj` |
-| `third_party/joy` | joy 引擎子模块（**有未提交改动，见 §3.5**） |
+| `third_party/slothlite` | slothlite 引擎子模块（**有未提交改动，见 §3.5**） |
 | `levels/levelN.tmj` | Tiled 地图，目前只有 1、6、7、8 |
 | `assets/data/*.json` | 角色/武器/资源数据 |
 | `build/Debug/project_proxy2d.exe` | 本地构建产物 |
@@ -121,7 +121,7 @@ UI 组件：`csharp/components/MenuComponent.cs`、`PauseComponent.cs`、`TouchC
 | `StateChecksum.cs` | `ChecksumEntry`、`ChecksumRecord`、`Compute`、`EntriesString`、`ServerInputFingerprint`、`ClientInputFingerprint` |
 | `NetMode.cs` | `NetTransport`、`NetConfig`、`NetModeConfig.ForMode(int)`（照抄模板 `kModeConfigs`，索引与 `GameModeKind` 一致） |
 
-msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy_codec_msgpack_*` 由 `api/tools/gen_bindings.js` 生成 thunk / vtable / C# 包装；旧的 `msgpack_bridge.cpp` 已删除，`clr_host.cpp` 不再注册 `Joy.MsgPack::*` internal calls。`D:\github\joy_topdown_template` 未改动。
+msgpack 已统一走 joy IDL 生成链：`third_party/slothlite/src/jcodec.h` 的 `joy_codec_msgpack_*` 由 `api/tools/gen_bindings.js` 生成 thunk / vtable / C# 包装；旧的 `msgpack_bridge.cpp` 已删除，`clr_host.cpp` 不再注册 `Joy.MsgPack::*` internal calls。`D:\github\joy_topdown_template` 未改动。
 
 自检：`csharp/smoke/NetSmokeCheck.cs`，覆盖 msgpack 往返、C++ 原生向量与 C# 协议字节一致性、协议三类消息往返、指纹已知向量、真实 WebSocket 回环。
 
@@ -273,7 +273,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/joy/src/jcodec.h` 的 `joy
 2. **中文字宽**：`Joy.R2d.Text.Printx` 的 `len` 是 UTF-8 字节数；居中用 `Joy.R2d.R2d.TextMeasureW` 或 `Painter.TextWidth`，不要用字符数估算（模板有 `jtext_measurex`）。
 3. **图片**：用 `ImageDrawRect` / `JoyR2dImageDrawExScalar`（全标量），不要用 `jrect_t*` 版本。
 4. **场景切换**：场景内用 `App.Scenes.RequestTransition(...)`（延迟到本帧事件结束），不要在 `Render` 里直接 `Change`。
-5. **两仓检查**：提交前分别执行 `git diff --check`（主仓与 `third_party/joy`）。joy 的改动要先在子模块提交，再更新主仓 gitlink。
+5. **两仓检查**：提交前分别执行 `git diff --check`（主仓与 `third_party/slothlite`）。joy 的改动要先在子模块提交，再更新主仓 gitlink。
 6. **不要删 `.codebuddy`**（工程数据，不是缓存）。
 7. **新增 C++ 文件**需要重新 configure（CMake GLOB）；新增 `.cs` 只要在 csproj 的 glob 范围内即可。
 8. **定点数**：玩法逻辑统一用 `long`（Q32.32），不要引入 float 参与跨端逻辑；渲染才转 float。

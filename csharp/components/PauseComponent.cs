@@ -5,10 +5,10 @@ using JoyGame.Scenes;
 using JoyGame.Audio;
 using JoyGame.Input;
 using JoyGame.Render;
-using Button = Joy.R2d.Button;
-using Font = Joy.R2d.Font;
-using R2d = Joy.R2d.R2dRenderer;
-using Slider = Joy.R2d.Slider;
+using Button = Sloth.R2d.Button;
+using Font = Sloth.R2d.Font;
+using R2d = Sloth.R2d.R2dRenderer;
+using Slider = Sloth.R2d.Slider;
 
 namespace JoyGame.Components
 {
@@ -162,7 +162,7 @@ namespace JoyGame.Components
                             _app.Audio.PlayUi(UiSoundKind.Click);
                             if (_confirmAction == ConfirmAction.Quit)
                             {
-                                Joy.Host.quit();
+                                Sloth.Host.quit();
                             }
                             else
                             {
@@ -249,13 +249,13 @@ namespace JoyGame.Components
 
         private Button CreateButton(UiRect rect, string text, bool danger)
         {
-            Button button = Joy.R2d.Button.Create(_app.R2d,
+            Button button = Sloth.R2d.Button.Create(_app.R2d,
                 (rect.X + rect.W * 0.5f) / _app.Width,
                 (rect.Y + rect.H * 0.5f) / _app.Height,
                 rect.W / _app.Width,
                 rect.H / _app.Height);
             Painter.ApplyPaperButton(button);
-            Joy.R2d.Button.SetTextx(button, _app.Content.FontBig, text,
+            Sloth.R2d.Button.SetTextx(button, _app.Content.FontBig, text,
                                     danger ? 170u : 0u,
                                     danger ? 40u : 0u,
                                     danger ? 40u : 0u,
@@ -266,14 +266,14 @@ namespace JoyGame.Components
 
         private Slider CreateSlider(UiRect rect, float initial)
         {
-            Slider slider = Joy.R2d.Slider.Create(_app.R2d,
+            Slider slider = Sloth.R2d.Slider.Create(_app.R2d,
                 rect.X / _app.Width, rect.Y / _app.Height,
                 rect.W / _app.Width, rect.H / _app.Height,
                 0f, 1f, initial);
-            Joy.R2d.Slider.SetColorU32(slider, 0, Rgba(UiPalette.LineR, UiPalette.LineG, UiPalette.LineB));
-            Joy.R2d.Slider.SetColorU32(slider, 1, Rgba(UiPalette.InkR, UiPalette.InkG, UiPalette.InkB));
-            Joy.R2d.Slider.SetColorU32(slider, 2, Rgba(UiPalette.CardR, UiPalette.CardG, UiPalette.CardB));
-            Joy.R2d.Slider.SetColorU32(slider, 3, Rgba(UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB));
+            Sloth.R2d.Slider.SetColorU32(slider, 0, Rgba(UiPalette.LineR, UiPalette.LineG, UiPalette.LineB));
+            Sloth.R2d.Slider.SetColorU32(slider, 1, Rgba(UiPalette.InkR, UiPalette.InkG, UiPalette.InkB));
+            Sloth.R2d.Slider.SetColorU32(slider, 2, Rgba(UiPalette.CardR, UiPalette.CardG, UiPalette.CardB));
+            Sloth.R2d.Slider.SetColorU32(slider, 3, Rgba(UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB));
             SyncSlider(slider, rect);
             return slider;
         }
@@ -295,40 +295,40 @@ namespace JoyGame.Components
         private void SyncButton(Button button, UiRect rect)
         {
             if (button == null) return;
-            Joy.R2d.Button.SetPosition(button, rect.X, rect.Y);
-            Joy.R2d.Button.SetSize(button, rect.W, rect.H);
-            Joy.R2d.Button.SetTextOffset(button, 0f, 2f * Scale);
+            Sloth.R2d.Button.SetPosition(button, rect.X, rect.Y);
+            Sloth.R2d.Button.SetSize(button, rect.W, rect.H);
+            Sloth.R2d.Button.SetTextOffset(button, 0f, 2f * Scale);
         }
 
         private static void SyncSlider(Slider slider, UiRect rect)
         {
             if (slider == null) return;
-            Joy.R2d.Slider.SetRect(slider, rect.X, rect.Y, rect.W, rect.H);
+            Sloth.R2d.Slider.SetRect(slider, rect.X, rect.Y, rect.W, rect.H);
         }
 
         private static bool ButtonPressed(Button button, float mx, float my)
         {
-            return button != null && Joy.R2d.Button.IsPressed(button, mx, my);
+            return button != null && Sloth.R2d.Button.IsPressed(button, mx, my);
         }
 
         private static void ButtonHover(Button button, float mx, float my)
         {
-            if (button != null) Joy.R2d.Button.IsHovered(button, mx, my);
+            if (button != null) Sloth.R2d.Button.IsHovered(button, mx, my);
         }
 
         private void HandleSlider(Slider slider, float mx, float my, bool click, bool held)
         {
             if (slider == null) return;
-            Joy.R2d.Slider.IsHovered(slider, mx, my);
-            if (click) Joy.R2d.Slider.IsPressed(slider, mx, my);
-            if (held) Joy.R2d.Slider.DragMove(slider, mx, my);
+            Sloth.R2d.Slider.IsHovered(slider, mx, my);
+            if (click) Sloth.R2d.Slider.IsPressed(slider, mx, my);
+            if (held) Sloth.R2d.Slider.DragMove(slider, mx, my);
         }
 
         private void SyncSettingsFromSliders()
         {
             if (_bgmSlider != null)
             {
-                float v = Joy.R2d.Slider.GetValue(_bgmSlider);
+                float v = Sloth.R2d.Slider.GetValue(_bgmSlider);
                 if (Math.Abs(v - _app.Settings.BgmVolume) >= 0.001f)
                 {
                     _app.Settings.BgmVolume = v;
@@ -339,7 +339,7 @@ namespace JoyGame.Components
 
             if (_sfxSlider != null)
             {
-                float v = Joy.R2d.Slider.GetValue(_sfxSlider);
+                float v = Sloth.R2d.Slider.GetValue(_sfxSlider);
                 if (Math.Abs(v - _app.Settings.SfxVolume) >= 0.001f)
                 {
                     _app.Settings.SfxVolume = v;
@@ -365,12 +365,12 @@ namespace JoyGame.Components
 
         private static void ButtonSetPressed(Button button, bool pressed)
         {
-            if (button != null) Joy.R2d.Button.SetPressed(button, pressed);
+            if (button != null) Sloth.R2d.Button.SetPressed(button, pressed);
         }
 
         private static void SliderSetPressed(Slider slider, bool pressed)
         {
-            if (slider != null) Joy.R2d.Slider.SetPressed(slider, pressed);
+            if (slider != null) Sloth.R2d.Slider.SetPressed(slider, pressed);
         }
 
         private static uint Rgba(int r, int g, int b)
@@ -394,10 +394,10 @@ namespace JoyGame.Components
                 DrawTextCentered(_app.Content.FontBig, "暂 停",
                                  panel.X + panel.W * 0.5f, panel.Y + 18f * s,
                                  InkR, InkG, InkB);
-                Joy.R2d.Button.Draw(_resumeButton);
-                Joy.R2d.Button.Draw(_settingsButton);
-                Joy.R2d.Button.Draw(_mainMenuButton);
-                Joy.R2d.Button.Draw(_quitButton);
+                Sloth.R2d.Button.Draw(_resumeButton);
+                Sloth.R2d.Button.Draw(_settingsButton);
+                Sloth.R2d.Button.Draw(_mainMenuButton);
+                Sloth.R2d.Button.Draw(_quitButton);
                 return;
             }
 
@@ -413,8 +413,8 @@ namespace JoyGame.Components
                 DrawTextCentered(_app.Content.FontBig, sub,
                                  panel.X + panel.W * 0.5f, panel.Y + 56f * s,
                                  90, 90, 98);
-                Joy.R2d.Button.Draw(_confirmCancelButton);
-                Joy.R2d.Button.Draw(_confirmOkButton);
+                Sloth.R2d.Button.Draw(_confirmCancelButton);
+                Sloth.R2d.Button.Draw(_confirmOkButton);
                 return;
             }
 
@@ -429,11 +429,11 @@ namespace JoyGame.Components
                          InkR, InkG, InkB);
                 DrawText(_app.Content.FontBig, "音效", panel.X + 22f * s, panel.Y + 112f * s,
                          InkR, InkG, InkB);
-                Joy.R2d.Slider.Draw(_bgmSlider);
-                Joy.R2d.Slider.Draw(_sfxSlider);
+                Sloth.R2d.Slider.Draw(_bgmSlider);
+                Sloth.R2d.Slider.Draw(_sfxSlider);
                 UpdateDebugButtonText();
-                Joy.R2d.Button.Draw(_debugButton);
-                Joy.R2d.Button.Draw(_settingsBackButton);
+                Sloth.R2d.Button.Draw(_debugButton);
+                Sloth.R2d.Button.Draw(_settingsBackButton);
             }
         }
 
@@ -526,7 +526,7 @@ namespace JoyGame.Components
         private void UpdateDebugButtonText()
         {
             if (_debugButton == null || _app.Content.FontBig == null) return;
-            Joy.R2d.Button.SetTextx(_debugButton, _app.Content.FontBig, DebugText(),
+            Sloth.R2d.Button.SetTextx(_debugButton, _app.Content.FontBig, DebugText(),
                                     0u, 0u, 0u, 255u);
         }
 
@@ -541,13 +541,13 @@ namespace JoyGame.Components
         private int TextWidth(Font font, string text)
         {
             if (font == null || string.IsNullOrEmpty(text)) return 0;
-            return Joy.R2d.R2dRenderer.TextMeasureW(_app.R2d, font, text);
+            return Sloth.R2d.R2dRenderer.TextMeasureW(_app.R2d, font, text);
         }
 
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
         {
             if (font == null || string.IsNullOrEmpty(text)) return;
-            Joy.R2d.Text.Printx(_app.R2d, font, text,
+            Sloth.R2d.Text.Printx(_app.R2d, font, text,
                                  (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 
@@ -560,16 +560,16 @@ namespace JoyGame.Components
         {
             SaveSettingsIfDirty();
             _page = Page.None;
-            Free(_resumeButton, Joy.R2d.Button.Destroy);
-            Free(_settingsButton, Joy.R2d.Button.Destroy);
-            Free(_mainMenuButton, Joy.R2d.Button.Destroy);
-            Free(_quitButton, Joy.R2d.Button.Destroy);
-            Free(_confirmCancelButton, Joy.R2d.Button.Destroy);
-            Free(_confirmOkButton, Joy.R2d.Button.Destroy);
-            Free(_settingsBackButton, Joy.R2d.Button.Destroy);
-            Free(_debugButton, Joy.R2d.Button.Destroy);
-            Free(_bgmSlider, Joy.R2d.Slider.Destroy);
-            Free(_sfxSlider, Joy.R2d.Slider.Destroy);
+            Free(_resumeButton, Sloth.R2d.Button.Destroy);
+            Free(_settingsButton, Sloth.R2d.Button.Destroy);
+            Free(_mainMenuButton, Sloth.R2d.Button.Destroy);
+            Free(_quitButton, Sloth.R2d.Button.Destroy);
+            Free(_confirmCancelButton, Sloth.R2d.Button.Destroy);
+            Free(_confirmOkButton, Sloth.R2d.Button.Destroy);
+            Free(_settingsBackButton, Sloth.R2d.Button.Destroy);
+            Free(_debugButton, Sloth.R2d.Button.Destroy);
+            Free(_bgmSlider, Sloth.R2d.Slider.Destroy);
+            Free(_sfxSlider, Sloth.R2d.Slider.Destroy);
             _resumeButton = null;
             _settingsButton = null;
             _mainMenuButton = null;

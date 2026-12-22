@@ -40,7 +40,7 @@ namespace JoyGame.Config
             }
             catch (Exception ex)
             {
-                Joy.Host.log("[settings] save failed: " + ex.Message);
+                Sloth.Host.log("[settings] save failed: " + ex.Message);
             }
         }
 
@@ -83,7 +83,7 @@ namespace JoyGame.Config
             }
             catch (Exception ex)
             {
-                Joy.Host.log("[settings] load failed: " + ex.Message);
+                Sloth.Host.log("[settings] load failed: " + ex.Message);
             }
         }
     }

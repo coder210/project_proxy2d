@@ -1,12 +1,12 @@
 using System;
-using Font = Joy.R2d.Font;
-using Image = Joy.R2d.Image;
-using R2d = Joy.R2d.R2dRenderer;
+using Font = Sloth.R2d.Font;
+using Image = Sloth.R2d.Image;
+using R2d = Sloth.R2d.R2dRenderer;
 
 namespace JoyGame.Render
 {
     /// <summary>
-    /// 运行期资源句柄，全部走生成链路（Joy.<域>.<类>.<方法> → 强句柄）。
+    /// 运行期资源句柄，全部走生成链路（Sloth.<域>.<类>.<方法> → 强句柄）。
     /// 图片改用全标量版 ImageCreate / ImageDrawRect：绕开 joy_rect_t* 无法进
     /// joy_value 的 L3 限制；图片缺失时 Painter.Sprite 退回同尺寸色块。
     /// </summary>
@@ -31,7 +31,7 @@ namespace JoyGame.Render
         // 贴图缺失时返回 null，让 Painter.Sprite 走色块而不是中断游戏。
         private static Image TryImage(R2d r2d, string path)
         {
-            try { return Joy.R2d.Image.Create(r2d, path); }
+            try { return Sloth.R2d.Image.Create(r2d, path); }
             catch (InvalidOperationException) { return null; }
         }
 
@@ -56,10 +56,10 @@ namespace JoyGame.Render
                 try
                 {
                     // 模板 display_config.h DISPLAY_SCALE=1：small=14px，main=24px，large=28px
-                    Font small = Joy.R2d.Font.Create(path, 14);
+                    Font small = Sloth.R2d.Font.Create(path, 14);
                     FontSmall = small;
-                    FontBig = Joy.R2d.Font.Create(path, 24);
-                    FontTitle = Joy.R2d.Font.Create(path, 28);
+                    FontBig = Sloth.R2d.Font.Create(path, 24);
+                    FontTitle = Sloth.R2d.Font.Create(path, 28);
                     HasCjkFont = true;
                     break;
                 }
@@ -73,7 +73,7 @@ namespace JoyGame.Render
             PlayerImage = TryImage(r2d, "sprites/player.png");
             EnemyImage = TryImage(r2d, "sprites/enemy.png");
 
-            if (FontSmall == null) Joy.Host.log("[warn] no usable font, HUD text disabled");
+            if (FontSmall == null) Sloth.Host.log("[warn] no usable font, HUD text disabled");
         }
     }
 }

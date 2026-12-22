@@ -13,7 +13,7 @@ namespace JoyGame.Smoke
     ///   2) 协议 C2S / S2C loading / command 的打包解包往返；
     ///   3) 状态指纹与模板公式逐字节一致；
     ///   4) 真实 WebSocket 回环：客户端连服务端、收 CONNECTED、互发消息；
-    ///   5) joy sys UDP 回环：bind / sendto / Joy.Sys.Socket.Recvfrom（局域网发现用的同一套 API）。
+    ///   5) joy sys UDP 回环：bind / sendto / Sloth.Sys.Socket.Recvfrom（局域网发现用的同一套 API）。
     /// </summary>
     internal static class NetSmokeCheck
     {
@@ -47,7 +47,7 @@ namespace JoyGame.Smoke
                 Detail = "msgpack=" + mpDetail + " proto=" + protoDetail +
                          " sum=" + sumDetail + " loopback=" + loopDetail +
                          " lan=" + lanDetail;
-                Joy.Host.log("[net-smoke] PASS " + Detail);
+                Sloth.Host.log("[net-smoke] PASS " + Detail);
             }
             catch (Exception ex)
             {
@@ -59,8 +59,8 @@ namespace JoyGame.Smoke
         {
             Passed = false;
             Detail = stage + ": " + detail;
-            Joy.Host.log("[net-smoke] FAIL " + Detail);
-            Joy.Host.set_exit_code(1);
+            Sloth.Host.log("[net-smoke] FAIL " + Detail);
+            Sloth.Host.set_exit_code(1);
         }
 
         // ============================================================
@@ -340,29 +340,29 @@ namespace JoyGame.Smoke
                 int port = 0;
                 for (int p = 32140; p <= 32144 && port == 0; p++)
                 {
-                    listen = Joy.Sys.Socket.Udp();
+                    listen = Sloth.Sys.Socket.Udp();
                     if (listen < 0) { detail = "udp socket failed"; return false; }
-                    Joy.Sys.Socket.SetSockReuseaddr(listen);
-                    if (Joy.Sys.Socket.Bind(listen, "127.0.0.1", p)) port = p;
-                    else { Joy.Sys.Socket.Closesocket(listen); listen = -1; }
+                    Sloth.Sys.Socket.SetSockReuseaddr(listen);
+                    if (Sloth.Sys.Socket.Bind(listen, "127.0.0.1", p)) port = p;
+                    else { Sloth.Sys.Socket.Closesocket(listen); listen = -1; }
                 }
                 if (port == 0) { detail = "bind failed"; return false; }
 
                 // 与模板一致：1ms 收超时，保证 recvfrom 不会阻塞主线程。
-                Joy.Sys.Socket.SetSockRcvtimeo(listen, 1);
-                Joy.Sys.Socket.SetSockAccpettimeo(listen, 1);
+                Sloth.Sys.Socket.SetSockRcvtimeo(listen, 1);
+                Sloth.Sys.Socket.SetSockAccpettimeo(listen, 1);
 
-                tx = Joy.Sys.Socket.Udp();
+                tx = Sloth.Sys.Socket.Udp();
                 if (tx < 0) { detail = "udp tx socket failed"; return false; }
 
                 int len = System.Text.Encoding.UTF8.GetByteCount(text);
-                int sent = Joy.Sys.Socket.Sendto(tx, text, len, "127.0.0.1", port);
+                int sent = Sloth.Sys.Socket.Sendto(tx, text, len, "127.0.0.1", port);
                 if (sent != len) { detail = "sendto=" + sent; return false; }
 
-                long deadline = (long)Joy.Core.App.GetTicks() + 500;
-                while ((long)Joy.Core.App.GetTicks() <= deadline)
+                long deadline = (long)Sloth.Core.App.GetTicks() + 500;
+                while ((long)Sloth.Core.App.GetTicks() <= deadline)
                 {
-                    var recv = Joy.Sys.Socket.Recvfrom(listen, 1024, 128);
+                    var recv = Sloth.Sys.Socket.Recvfrom(listen, 1024, 128);
                     int n = recv.Ret;
                     if (n <= 0) continue;
                     string got = System.Text.Encoding.UTF8.GetString(recv.Buf, 0, n);
@@ -375,8 +375,8 @@ namespace JoyGame.Smoke
             }
             finally
             {
-                if (tx >= 0) Joy.Sys.Socket.Closesocket(tx);
-                if (listen >= 0) Joy.Sys.Socket.Closesocket(listen);
+                if (tx >= 0) Sloth.Sys.Socket.Closesocket(tx);
+                if (listen >= 0) Sloth.Sys.Socket.Closesocket(listen);
             }
         }
     }

@@ -7,11 +7,11 @@ using JoyGame.World;
 using JoyGame.Audio;
 using JoyGame.Input;
 using JoyGame.Render;
-using Button = Joy.R2d.Button;
-using Font = Joy.R2d.Font;
-using R2d = Joy.R2d.R2dRenderer;
-using Scrollview = Joy.R2d.Scrollview;
-using Scene = Joy.Scene.Scene;
+using Button = Sloth.R2d.Button;
+using Font = Sloth.R2d.Font;
+using R2d = Sloth.R2d.R2dRenderer;
+using Scrollview = Sloth.R2d.Scrollview;
+using Scene = Sloth.Scene.Scene;
 
 namespace JoyGame.Scenes
 {
@@ -101,7 +101,7 @@ namespace JoyGame.Scenes
 
         public override void Load()
         {
-            Joy.Host.log("[level select scene] start...");
+            Sloth.Host.log("[level select scene] start...");
 
             _layoutWidth = App.Width;
             _selected = App.SelectedLevel >= 1 && App.SelectedLevel <= MetaCount
@@ -135,25 +135,25 @@ namespace JoyGame.Scenes
             }
 
             float s = Scale;
-            _view = Joy.R2d.Scrollview.Create(App.R2d, 0f, 0f, 1f, 1f);
+            _view = Sloth.R2d.Scrollview.Create(App.R2d, 0f, 0f, 1f, 1f);
 
             for (int i = 0; i < MetaCount; i++)
             {
                 _baseY[i] = ListY + i * RowSpacing;
-                _buttons[i] = Joy.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
+                _buttons[i] = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
                 ApplyPaperButton(_buttons[i]);
             }
 
-            _confirm = Joy.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
+            _confirm = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
             ApplyPaperButton(_confirm);
-            Joy.R2d.Button.SetTextOffset(_confirm, 0, 2f);
-            Joy.R2d.Button.SetTextx(_confirm, App.Content.FontBig, "开始",
+            Sloth.R2d.Button.SetTextOffset(_confirm, 0, 2f);
+            Sloth.R2d.Button.SetTextx(_confirm, App.Content.FontBig, "开始",
                 0, 0, 0, 255);
 
-            _back = Joy.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
+            _back = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
             ApplyPaperButton(_back);
-            Joy.R2d.Button.SetTextOffset(_back, 0, 2f);
-            Joy.R2d.Button.SetTextx(_back, App.Content.FontBig, "返回",
+            Sloth.R2d.Button.SetTextOffset(_back, 0, 2f);
+            Sloth.R2d.Button.SetTextx(_back, App.Content.FontBig, "返回",
                 0, 0, 0, 255);
 
             ApplyLayout();
@@ -177,29 +177,29 @@ namespace JoyGame.Scenes
 
             if (_view != null)
             {
-                Joy.R2d.Scrollview.SetViewPx(_view, ListX * s + App.UiOffsetX, ListY * s, ListW * s, ListH * s);
-                Joy.R2d.Scrollview.SetContent(_view, ListW * s,
+                Sloth.R2d.Scrollview.SetViewPx(_view, ListX * s + App.UiOffsetX, ListY * s, ListW * s, ListH * s);
+                Sloth.R2d.Scrollview.SetContent(_view, ListW * s,
                     (ListY + MetaCount * RowSpacing + 8f) * s);
             }
 
             for (int i = 0; i < MetaCount; i++)
             {
                 if (_buttons[i] == null) continue;
-                Joy.R2d.Button.SetSize(_buttons[i], ListW * s, RowH * s);
+                Sloth.R2d.Button.SetSize(_buttons[i], ListW * s, RowH * s);
             }
 
-            Joy.R2d.Button.SetSize(_confirm, 116f * s, 32f * s);
-            Joy.R2d.Button.SetSize(_back, 96f * s, 32f * s);
+            Sloth.R2d.Button.SetSize(_confirm, 116f * s, 32f * s);
+            Sloth.R2d.Button.SetSize(_back, 96f * s, 32f * s);
 
             // Button.Create 创建时给的是归一化中心；SetPosition 收的是左上角像素坐标。
             float confirmCx = App.Width - 82f * s;
             float confirmCy = 286f * s;
-            Joy.R2d.Button.SetPosition(_confirm,
+            Sloth.R2d.Button.SetPosition(_confirm,
                 confirmCx - 116f * s * 0.5f, confirmCy - 32f * s * 0.5f);
 
             float backCx = 280f * s + App.UiOffsetX;
             float backCy = 286f * s;
-            Joy.R2d.Button.SetPosition(_back,
+            Sloth.R2d.Button.SetPosition(_back,
                 backCx - 96f * s * 0.5f, backCy - 32f * s * 0.5f);
 
             ApplyLevelScroll();
@@ -210,32 +210,32 @@ namespace JoyGame.Scenes
         {
             if (btn == null) return;
             // 模板 UIStyle::applyPaperButton：常态纯白，悬停/按下为浅灰蓝。
-            Joy.R2d.Button.SetNormalColor(btn, 255, 255, 255, 255);
-            Joy.R2d.Button.SetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 255);
-            Joy.R2d.Button.SetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
+            Sloth.R2d.Button.SetNormalColor(btn, 255, 255, 255, 255);
+            Sloth.R2d.Button.SetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 255);
+            Sloth.R2d.Button.SetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
         }
 
         private void ApplyLevelScroll()
         {
             if (_view == null) return;
-            float off = Joy.R2d.Scrollview.GetOffsetY(_view);
+            float off = Sloth.R2d.Scrollview.GetOffsetY(_view);
             for (int i = 0; i < MetaCount; i++)
                 if (_buttons[i] != null)
-                    Joy.R2d.Button.SetPosition(_buttons[i], ListX * Scale + App.UiOffsetX, _baseY[i] * Scale + off);
+                    Sloth.R2d.Button.SetPosition(_buttons[i], ListX * Scale + App.UiOffsetX, _baseY[i] * Scale + off);
         }
 
         private void EnsureSelectedVisible()
         {
             if (_view == null || _selected < 0 || _selected >= MetaCount) return;
             float s = Scale;
-            float off = Joy.R2d.Scrollview.GetOffsetY(_view);
+            float off = Sloth.R2d.Scrollview.GetOffsetY(_view);
             float viewTop = ListY * s;
             float viewBot = (ListY + ListH) * s;
             float rowTop = _baseY[_selected] * s + off;
             float rowBot = rowTop + RowH * s;
             if (rowTop < viewTop) off += viewTop - rowTop;
             else if (rowBot > viewBot) off -= rowBot - viewBot;
-            Joy.R2d.Scrollview.SetOffset(_view, Joy.R2d.Scrollview.GetOffsetX(_view), off);
+            Sloth.R2d.Scrollview.SetOffset(_view, Sloth.R2d.Scrollview.GetOffsetX(_view), off);
             ApplyLevelScroll();
         }
 
@@ -290,23 +290,23 @@ namespace JoyGame.Scenes
                 _hovered = -1;
                 for (int i = 0; i < MetaCount; i++)
                 {
-                    if (_buttons[i] != null && Joy.R2d.Button.IsHovered(_buttons[i], input.WindowX, input.WindowY))
+                    if (_buttons[i] != null && Sloth.R2d.Button.IsHovered(_buttons[i], input.WindowX, input.WindowY))
                     {
                         _pressRow = i;
                         _hovered = i;
-                        Joy.R2d.Button.SetPressed(_buttons[i], true);
+                        Sloth.R2d.Button.SetPressed(_buttons[i], true);
                         break;
                     }
                 }
 
                 if (!_scrollConsumed && _confirm != null &&
-                    Joy.R2d.Button.IsHovered(_confirm, input.WindowX, input.WindowY))
+                    Sloth.R2d.Button.IsHovered(_confirm, input.WindowX, input.WindowY))
                 {
                     App.Audio.PlayUi(UiSoundKind.Click);
                     Confirm();
                 }
                 else if (!_scrollConsumed && _back != null &&
-                    Joy.R2d.Button.IsHovered(_back, input.WindowX, input.WindowY))
+                    Sloth.R2d.Button.IsHovered(_back, input.WindowX, input.WindowY))
                 {
                     App.Audio.PlayUi(UiSoundKind.Click);
                     GoBack();
@@ -316,10 +316,10 @@ namespace JoyGame.Scenes
             {
                 _hovered = -1;
                 for (int i = 0; i < MetaCount; i++)
-                    if (_buttons[i] != null && Joy.R2d.Button.IsHovered(_buttons[i], input.WindowX, input.WindowY))
+                    if (_buttons[i] != null && Sloth.R2d.Button.IsHovered(_buttons[i], input.WindowX, input.WindowY))
                         _hovered = i;
-                if (_confirm != null) Joy.R2d.Button.IsHovered(_confirm, input.WindowX, input.WindowY);
-                if (_back != null) Joy.R2d.Button.IsHovered(_back, input.WindowX, input.WindowY);
+                if (_confirm != null) Sloth.R2d.Button.IsHovered(_confirm, input.WindowX, input.WindowY);
+                if (_back != null) Sloth.R2d.Button.IsHovered(_back, input.WindowX, input.WindowY);
             }
 
             if (released)
@@ -327,16 +327,16 @@ namespace JoyGame.Scenes
                 if (!_scrollConsumed && _pressRow >= 0)
                 {
                     Button row = _buttons[_pressRow];
-                    if (row != null && Joy.R2d.Button.IsHovered(row, input.WindowX, input.WindowY))
+                    if (row != null && Sloth.R2d.Button.IsHovered(row, input.WindowX, input.WindowY))
                     {
                         App.Audio.PlayUi(UiSoundKind.Click);
                         _selected = _pressRow;
                     }
                 }
                 _pressRow = -1;
-                for (int i = 0; i < MetaCount; i++) if (_buttons[i] != null) Joy.R2d.Button.SetPressed(_buttons[i], false);
-                if (_confirm != null) Joy.R2d.Button.SetPressed(_confirm, false);
-                if (_back != null) Joy.R2d.Button.SetPressed(_back, false);
+                for (int i = 0; i < MetaCount; i++) if (_buttons[i] != null) Sloth.R2d.Button.SetPressed(_buttons[i], false);
+                if (_confirm != null) Sloth.R2d.Button.SetPressed(_confirm, false);
+                if (_back != null) Sloth.R2d.Button.SetPressed(_back, false);
                 _scrollConsumed = false;
             }
             _prevMouseLeft = pressed;
@@ -347,7 +347,7 @@ namespace JoyGame.Scenes
             if (_view == null) return;
             if (down)
             {
-                _dragging = Joy.R2d.Scrollview.Hit(_view, input.WindowX, input.WindowY);
+                _dragging = Sloth.R2d.Scrollview.Hit(_view, input.WindowX, input.WindowY);
                 _dragLastY = input.MouseY;
                 _dragMoved = 0f;
             }
@@ -355,10 +355,10 @@ namespace JoyGame.Scenes
             {
                 float dy = input.MouseY - _dragLastY;
                 _dragLastY = input.MouseY;
-                Joy.R2d.Scrollview.SetOffset(_view,
-                    Joy.R2d.Scrollview.GetOffsetX(_view),
-                    Joy.R2d.Scrollview.GetOffsetY(_view) + dy);
-                Joy.R2d.Scrollview.Clamp(_view);
+                Sloth.R2d.Scrollview.SetOffset(_view,
+                    Sloth.R2d.Scrollview.GetOffsetX(_view),
+                    Sloth.R2d.Scrollview.GetOffsetY(_view) + dy);
+                Sloth.R2d.Scrollview.Clamp(_view);
                 _dragMoved += Math.Abs(dy);
                 ApplyLevelScroll();
             }
@@ -398,19 +398,19 @@ namespace JoyGame.Scenes
             DrawText(App.Content.FontBig, "选择关卡", 16f * s, 6f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
 
             string charText = "当前角色：" + CharacterCatalog.Get(App.SelectedCharId).Name;
-            int charW = Joy.R2d.R2dRenderer.TextMeasureW(App.R2d, App.Content.FontSmall, charText);
+            int charW = Sloth.R2d.R2dRenderer.TextMeasureW(App.R2d, App.Content.FontSmall, charText);
             DrawText(App.Content.FontSmall, charText,
                 App.Width - charW - 16f * s, 11f * s,
                 200, 200, 208);
 
             ApplyLevelScroll();
-            if (_view != null) Joy.R2d.Scrollview.Begin(_view);
+            if (_view != null) Sloth.R2d.Scrollview.Begin(_view);
             for (int i = 0; i < MetaCount; i++) DrawLevel(i);
-            if (_view != null) Joy.R2d.Scrollview.End(_view);
+            if (_view != null) Sloth.R2d.Scrollview.End(_view);
 
             DrawPreviewPanel(_selected);
-            if (_confirm != null) Joy.R2d.Button.Draw(_confirm);
-            if (_back != null) Joy.R2d.Button.Draw(_back);
+            if (_confirm != null) Sloth.R2d.Button.Draw(_confirm);
+            if (_back != null) Sloth.R2d.Button.Draw(_back);
             if (_tipActive) DrawTip();
         }
 
@@ -421,7 +421,7 @@ namespace JoyGame.Scenes
             bool ready = _ready[i];
             float s = Scale;
             float x = ListX * s + App.UiOffsetX;
-            float y = _baseY[i] * s + (_view != null ? Joy.R2d.Scrollview.GetOffsetY(_view) : 0f);
+            float y = _baseY[i] * s + (_view != null ? Sloth.R2d.Scrollview.GetOffsetY(_view) : 0f);
             float w = ListW * s;
             float h = RowH * s;
 
@@ -596,16 +596,16 @@ namespace JoyGame.Scenes
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
         {
             if (font == null) return;
-            Joy.R2d.Text.Printx(App.R2d, font, text,
+            Sloth.R2d.Text.Printx(App.R2d, font, text,
                 (uint)r, (uint)g, (uint)b, 255u, x, y);
         }
 
         public override void Destroy()
         {
-            Free(_view, Joy.R2d.Scrollview.Destroy);
-            Free(_confirm, Joy.R2d.Button.Destroy);
-            Free(_back, Joy.R2d.Button.Destroy);
-            for (int i = 0; i < MetaCount; i++) Free(_buttons[i], Joy.R2d.Button.Destroy);
+            Free(_view, Sloth.R2d.Scrollview.Destroy);
+            Free(_confirm, Sloth.R2d.Button.Destroy);
+            Free(_back, Sloth.R2d.Button.Destroy);
+            for (int i = 0; i < MetaCount; i++) Free(_buttons[i], Sloth.R2d.Button.Destroy);
         }
 
         private static void Free<T>(T obj, Action<T> destroy)

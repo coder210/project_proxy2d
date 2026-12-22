@@ -1,4 +1,4 @@
-using LcgNum = Joy.Core.LcgNum;
+using LcgNum = Sloth.Core.LcgNum;
 
 namespace JoyGame.Numerics
 {
@@ -12,21 +12,21 @@ namespace JoyGame.Numerics
 
         public Lcg(ulong seed)
         {
-            _native = Joy.Core.Lcg.RandomCreate(seed);
+            _native = Sloth.Core.Lcg.RandomCreate(seed);
         }
 
         public ulong State
         {
-            get => Joy.Core.Lcg.RandomGetState(_native);
-            set => Joy.Core.Lcg.RandomSetState(_native, value);
+            get => Sloth.Core.Lcg.RandomGetState(_native);
+            set => Sloth.Core.Lcg.RandomSetState(_native, value);
         }
 
-        public uint Next() => Joy.Core.Lcg.RandomNext(_native);
+        public uint Next() => Sloth.Core.Lcg.RandomNext(_native);
 
         public void Dispose()
         {
             if (_native == null) return;
-            Joy.Core.Lcg.RandomDestroy(_native);
+            Sloth.Core.Lcg.RandomDestroy(_native);
             _native = null;
         }
     }

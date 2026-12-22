@@ -1,7 +1,7 @@
 using JoyGame.Config;
 using JoyGame.Render;
-using Image = Joy.R2d.Image;
-using Scene = Joy.Scene.Scene;
+using Image = Sloth.R2d.Image;
+using Scene = Sloth.Scene.Scene;
 
 namespace JoyGame.Scenes
 {
@@ -24,13 +24,13 @@ namespace JoyGame.Scenes
             try
             {
                 // 模板 AssetManager::kPathBrandingLogo = "branding/logo.png"
-                _logo = Joy.R2d.Image.Create(App.R2d, "branding/logo.png");
+                _logo = Sloth.R2d.Image.Create(App.R2d, "branding/logo.png");
             }
             catch (System.InvalidOperationException)
             {
                 _logo = null;
             }
-            Joy.Host.log("[splash scene] start");
+            Sloth.Host.log("[splash scene] start");
         }
 
         public override void Update(float dt)
@@ -70,7 +70,7 @@ namespace JoyGame.Scenes
             if (_logo != null)
             {
                 float side = 96.0f * s;
-                Joy.R2d.Image.DrawRect(App.R2d, _logo,
+                Sloth.R2d.Image.DrawRect(App.R2d, _logo,
                     (w - side) * 0.5f, 48.0f * s, side, side);
             }
 
@@ -88,7 +88,7 @@ namespace JoyGame.Scenes
         {
             if (_logo != null)
             {
-                Joy.R2d.Image.Destroy(_logo);
+                Sloth.R2d.Image.Destroy(_logo);
                 _logo = null;
             }
         }

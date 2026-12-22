@@ -1,9 +1,9 @@
 # ============================================================
-# project_proxy2d —— 以 joy 的 examples/csharp（example_csharp）为模版的 2D 游戏工程
+# project_proxy2d —— 以 slothlite 的 examples/csharp_host（example_csharp_host）为模版的 2D 游戏工程
 #
 # native 侧只有瘦宿主（main.cpp / clr_host.cpp）：窗口、r2d 渲染、玩法与场景
-# 全部在 csharp/JoyGame.csproj 产出的 JoyGame.dll 里。
-# 引擎以 submodule 形式位于 third_party/joy（内含 joy/ SDL/ msgpack/ spine/）。
+# 全部在 csharp/JoyGame.csproj 产出的 SlothGame.dll 里。
+# 引擎以 submodule 形式位于 third_party/slothlite（内含 joy/ SDL/ msgpack/ spine/）。
 # ============================================================
 cmake_minimum_required(VERSION 3.16)
 project(project_proxy2d C CXX)
@@ -27,47 +27,47 @@ if(MSVC)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
-set(JOY_REPO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/joy")
-if(NOT EXISTS "${JOY_REPO_DIR}/joy_add.cmake")
+set(SLOTH_REPO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/slothlite")
+if(NOT EXISTS "${SLOTH_REPO_DIR}/sloth_add.cmake")
     message(FATAL_ERROR
-        "未找到 ${JOY_REPO_DIR}/joy_add.cmake，请先执行：\n"
+        "未找到 ${SLOTH_REPO_DIR}/sloth_add.cmake，请先执行：\n"
         "  git submodule update --init --recursive")
 endif()
 
-add_subdirectory("${JOY_REPO_DIR}/msgpack" "${CMAKE_BINARY_DIR}/msgpack")
-add_subdirectory("${JOY_REPO_DIR}/spine"   "${CMAKE_BINARY_DIR}/spine")
-add_subdirectory("${JOY_REPO_DIR}/SDL"     "${CMAKE_BINARY_DIR}/SDL")
+add_subdirectory("${SLOTH_REPO_DIR}/msgpack" "${CMAKE_BINARY_DIR}/msgpack")
+add_subdirectory("${SLOTH_REPO_DIR}/spine"   "${CMAKE_BINARY_DIR}/spine")
+add_subdirectory("${SLOTH_REPO_DIR}/SDL"     "${CMAKE_BINARY_DIR}/SDL")
 
 # ---------- 启用 joy 的 C# 脚本模块（与 examples/csharp_host 同构） ----------
-# 必须在 include(joy_add.cmake) 之前完成 CLR 探测并设置全局属性：
-# joy_add_sources() 内部 include JoyTargets，模块在那一步读 JOY_REQUESTED_MODULES
+# 必须在 include(sloth_add.cmake) 之前完成 CLR 探测并设置全局属性：
+# sloth_add_sources() 内部 include SlothTargets，模块在那一步读 SLOTH_REQUESTED_MODULES
 # 决定编真胶水还是空桩。本项目不走 joy 主 CMake，故在这里独立完成探测。
 if(NOT EMSCRIPTEN)
-    set(JOY_CLR_ROOT "${JOY_REPO_DIR}/runtimes")
-    if(NOT JOY_CLR_PLATFORM)
+    set(SLOTH_CLR_ROOT "${SLOTH_REPO_DIR}/runtimes")
+    if(NOT SLOTH_CLR_PLATFORM)
         if(WIN32)
-            set(JOY_CLR_PLATFORM "windows-x64")
+            set(SLOTH_CLR_PLATFORM "windows-x64")
         elseif(ANDROID)
             if(ANDROID_ABI STREQUAL "arm64-v8a")
-                set(JOY_CLR_PLATFORM "android-arm64")
+                set(SLOTH_CLR_PLATFORM "android-arm64")
             elseif(ANDROID_ABI STREQUAL "armeabi-v7a")
-                set(JOY_CLR_PLATFORM "android-armv7")
+                set(SLOTH_CLR_PLATFORM "android-armv7")
             elseif(ANDROID_ABI STREQUAL "x86_64")
-                set(JOY_CLR_PLATFORM "android-x64")
+                set(SLOTH_CLR_PLATFORM "android-x64")
             else()
-                set(JOY_CLR_PLATFORM "android-${ANDROID_ABI}")
+                set(SLOTH_CLR_PLATFORM "android-${ANDROID_ABI}")
             endif()
         elseif(APPLE)
-            set(JOY_CLR_PLATFORM "macos-arm64")
+            set(SLOTH_CLR_PLATFORM "macos-arm64")
         else()
-            set(JOY_CLR_PLATFORM "linux-x64")
+            set(SLOTH_CLR_PLATFORM "linux-x64")
         endif()
     endif()
-    set(_clr_plat "${JOY_CLR_ROOT}/${JOY_CLR_PLATFORM}")
+    set(_clr_plat "${SLOTH_CLR_ROOT}/${SLOTH_CLR_PLATFORM}")
 
     if(NOT MONO_INCLUDE_DIR)
-        if(EXISTS "${JOY_CLR_ROOT}/include/mono-2.0")
-            set(MONO_INCLUDE_DIR "${JOY_CLR_ROOT}/include/mono-2.0")
+        if(EXISTS "${SLOTH_CLR_ROOT}/include/mono-2.0")
+            set(MONO_INCLUDE_DIR "${SLOTH_CLR_ROOT}/include/mono-2.0")
         elseif(EXISTS "${_clr_plat}/include/mono-2.0")
             set(MONO_INCLUDE_DIR "${_clr_plat}/include/mono-2.0")
         endif()
@@ -90,31 +90,31 @@ if(NOT EMSCRIPTEN)
 
     # Android：MonoVM 运行时从 runtimes/nupkg 解包暂存，与桌面用同一套来源。
     if(ANDROID)
-        include("${JOY_REPO_DIR}/cmake/JoyMonoVm.cmake")
-        joy_monovm_stage(_joy_monovm_stage)
-        set(MONO_LIBRARIES "${_joy_monovm_stage}/libmonosgen-2.0.so")
+        include("${SLOTH_REPO_DIR}/cmake/SlothMonoVm.cmake")
+        sloth_monovm_stage(_sloth_monovm_stage)
+        set(MONO_LIBRARIES "${_sloth_monovm_stage}/libmonosgen-2.0.so")
     endif()
 
     # CoreCLR 桌面宿主经 hostfxr 动态加载（Android 走 libmonosgen 的 coreclr_*，不需要）。
     if(WIN32 AND NOT ANDROID)
-        if(NOT JOY_HOSTFXR_DLL)
+        if(NOT SLOTH_HOSTFXR_DLL)
             file(GLOB _hostfxr_candidates
                 "C:/Program Files/dotnet/host/fxr/*/hostfxr.dll"
                 "$ENV{DOTNET_ROOT}/host/fxr/*/hostfxr.dll"
                 "${_clr_plat}/hostfxr.dll")
             if(_hostfxr_candidates)
-                list(GET _hostfxr_candidates -1 JOY_HOSTFXR_DLL)
+                list(GET _hostfxr_candidates -1 SLOTH_HOSTFXR_DLL)
             endif()
         endif()
         # dotnet root = hostfxr.dll 所在目录往上三级（<root>/host/fxr/<ver>/hostfxr.dll）。
-        if(JOY_HOSTFXR_DLL)
-            get_filename_component(_fxr_dir "${JOY_HOSTFXR_DLL}" DIRECTORY)
+        if(SLOTH_HOSTFXR_DLL)
+            get_filename_component(_fxr_dir "${SLOTH_HOSTFXR_DLL}" DIRECTORY)
             get_filename_component(_fxr_host "${_fxr_dir}" DIRECTORY)
             get_filename_component(_fxr_host2 "${_fxr_host}" DIRECTORY)
-            get_filename_component(JOY_DOTNET_ROOT "${_fxr_host2}" DIRECTORY)
+            get_filename_component(SLOTH_DOTNET_ROOT "${_fxr_host2}" DIRECTORY)
         endif()
     elseif(APPLE)
-        if(NOT JOY_HOSTFXR_DLL)
+        if(NOT SLOTH_HOSTFXR_DLL)
             file(GLOB _hostfxr_candidates
                 "/usr/local/share/dotnet/host/fxr/*/libhostfxr.dylib"
                 "/usr/share/dotnet/host/fxr/*/libhostfxr.dylib"
@@ -122,39 +122,39 @@ if(NOT EMSCRIPTEN)
                 "$ENV{HOME}/.dotnet/host/fxr/*/libhostfxr.dylib"
                 "${_clr_plat}/libhostfxr.dylib")
             if(_hostfxr_candidates)
-                list(GET _hostfxr_candidates -1 JOY_HOSTFXR_DLL)
+                list(GET _hostfxr_candidates -1 SLOTH_HOSTFXR_DLL)
             endif()
         endif()
     elseif(UNIX AND NOT ANDROID)
-        if(NOT JOY_HOSTFXR_DLL)
+        if(NOT SLOTH_HOSTFXR_DLL)
             file(GLOB _hostfxr_candidates
                 "/usr/share/dotnet/host/fxr/*/libhostfxr.so"
                 "/usr/lib/dotnet/host/fxr/*/libhostfxr.so"
                 "$ENV{DOTNET_ROOT}/host/fxr/*/libhostfxr.so"
                 "${_clr_plat}/libhostfxr.so")
             if(_hostfxr_candidates)
-                list(GET _hostfxr_candidates -1 JOY_HOSTFXR_DLL)
+                list(GET _hostfxr_candidates -1 SLOTH_HOSTFXR_DLL)
             endif()
         endif()
     endif()
 
     # 桌面不再要求 MONO_LIBRARIES 哨兵：jcsx.c 动态加载 hostfxr，运行时与 BCL
-    # 由 cmake/JoySelfContained.cmake 自包含部署。Android 必须有 libmonosgen 主库。
+    # 由 cmake/SlothSelfContained.cmake 自包含部署。Android 必须有 libmonosgen 主库。
     if(MONO_INCLUDE_DIR AND EXISTS "${MONO_INCLUDE_DIR}" AND (NOT ANDROID OR MONO_LIBRARIES))
-        set(JOY_MODULE_CS ON CACHE BOOL "C# 脚本模块" FORCE)
-        set_property(GLOBAL PROPERTY JOY_REQUESTED_MODULES cs)
-        message(STATUS "project_proxy2d: 启用 joy C# 模块 (${JOY_CLR_PLATFORM})")
+        set(SLOTH_MODULE_CS ON CACHE BOOL "C# 脚本模块" FORCE)
+        set_property(GLOBAL PROPERTY SLOTH_REQUESTED_MODULES cs)
+        message(STATUS "project_proxy2d: 启用 slothlite C# 模块 (${SLOTH_CLR_PLATFORM})")
         if(NOT ANDROID)
-            if(JOY_HOSTFXR_DLL)
-                message(STATUS "project_proxy2d: hostfxr = ${JOY_HOSTFXR_DLL}")
+            if(SLOTH_HOSTFXR_DLL)
+                message(STATUS "project_proxy2d: hostfxr = ${SLOTH_HOSTFXR_DLL}")
             else()
                 message(WARNING "project_proxy2d: 未找到 hostfxr，桌面 CoreCLR 宿主将无法启动")
             endif()
         endif()
     else()
         message(WARNING
-            "project_proxy2d: 未找到 CLR 开发包（${JOY_CLR_ROOT}/include/mono-2.0），"
-            "C# 模块跳过（只编空桩）。请确认 joy 子模块已完整 checkout。")
+            "project_proxy2d: 未找到 CLR 开发包（${SLOTH_CLR_ROOT}/include/mono-2.0），"
+            "C# 模块跳过（只编空桩）。请确认 slothlite 子模块已完整 checkout。")
     endif()
 endif()
 
@@ -172,11 +172,11 @@ if(ANDROID)
                 "arguments 里传 -DMOBILE_ASSETS_DIR=<app/src/main/assets>")
         endif()
     endif()
-    # joy_monovm_stage() 只解包 arm64 的 runtime pack，构建其它 ABI 会把 arm64 的
+    # sloth_monovm_stage() 只解包 arm64 的 runtime pack，构建其它 ABI 会把 arm64 的
     # libmonosgen/libSystem 塞进对应目录，运行期 dlopen 必然失败（启动即闪退）。
     if(NOT ANDROID_ABI STREQUAL "arm64-v8a")
         message(FATAL_ERROR
-            "当前 joy 的 Android MonoVM 仅暂存 arm64-v8a（见 cmake/JoyMonoVm.cmake），"
+            "当前 joy 的 Android MonoVM 仅暂存 arm64-v8a（见 cmake/SlothMonoVm.cmake），"
             "请在 build.gradle 里设置 abiFilters 'arm64-v8a'。当前 ANDROID_ABI=${ANDROID_ABI}")
     endif()
     message(STATUS "MOBILE_ASSETS_DIR = '${MOBILE_ASSETS_DIR}'")
@@ -206,28 +206,28 @@ if(MSVC)
 endif()
 
 # 引入 joy 框架源码（纯文件注入，joy 的 .c 与本项目源码同 target 编译）
-include("${JOY_REPO_DIR}/joy_add.cmake")
-joy_add_sources(${EXECUTABLE_NAME})
+include("${SLOTH_REPO_DIR}/sloth_add.cmake")
+sloth_add_sources(${EXECUTABLE_NAME})
 
-# 项目根目录（clr_host.cpp 里 third_party/joy/... 的相对包含）
+# 项目根目录（clr_host.cpp 里 third_party/slothlite/... 的相对包含）
 target_include_directories(${EXECUTABLE_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 
 # Android 启动闪退诊断：打开后每个启动阶段弹系统对话框（默认关闭）。
-option(JOY_BOOT_PROBE "Android 启动闪退诊断：逐阶段弹窗" OFF)
-if(JOY_BOOT_PROBE AND ANDROID)
-    target_compile_definitions(${EXECUTABLE_NAME} PRIVATE JOY_ENABLE_BOOT_PROBE)
+option(SLOTH_BOOT_PROBE "Android 启动闪退诊断：逐阶段弹窗" OFF)
+if(SLOTH_BOOT_PROBE AND ANDROID)
+    target_compile_definitions(${EXECUTABLE_NAME} PRIVATE SLOTH_ENABLE_BOOT_PROBE)
 endif()
 
 # CoreCLR 桌面宿主：把系统 dotnet root / hostfxr 路径传给 jcsx.c。
-if(JOY_MODULE_CS AND NOT ANDROID)
-    if(JOY_DOTNET_ROOT)
+if(SLOTH_MODULE_CS AND NOT ANDROID)
+    if(SLOTH_DOTNET_ROOT)
         target_compile_definitions(${EXECUTABLE_NAME} PRIVATE
-            "JOY_DOTNET_ROOT=\"${JOY_DOTNET_ROOT}\"")
+            "SLOTH_DOTNET_ROOT=\"${SLOTH_DOTNET_ROOT}\"")
     endif()
-    if(JOY_HOSTFXR_DLL)
-        string(REPLACE "\\" "/" _hostfxr_cmake "${JOY_HOSTFXR_DLL}")
+    if(SLOTH_HOSTFXR_DLL)
+        string(REPLACE "\\" "/" _hostfxr_cmake "${SLOTH_HOSTFXR_DLL}")
         target_compile_definitions(${EXECUTABLE_NAME} PRIVATE
-            "JOY_HOSTFXR_PATH_MACRO=\"${_hostfxr_cmake}\"")
+            "SLOTH_HOSTFXR_PATH_MACRO=\"${_hostfxr_cmake}\"")
     endif()
     if(APPLE)
         set_target_properties(${EXECUTABLE_NAME} PROPERTIES
@@ -288,32 +288,33 @@ set_target_properties(${EXECUTABLE_NAME} PROPERTIES
     RESOURCE "${RESOURCE_FILES}"
 )
 
-# ---------- C# 程序集：dotnet build 产出 JoyGame.dll + Joy.dll ----------
-if(JOY_MODULE_CS AND TARGET joy_module_cs AND NOT EMSCRIPTEN)
-    joy_ide_source_groups()
+# ---------- C# 程序集：dotnet build 产出 SlothGame.dll + Sloth.dll ----------
+if(SLOTH_MODULE_CS AND TARGET sloth_module_cs AND NOT EMSCRIPTEN)
+    sloth_ide_source_groups()
 
     set(_cs_proj "${CMAKE_CURRENT_SOURCE_DIR}/csharp/JoyGame.csproj")
     set(_cs_out  "${CMAKE_BINARY_DIR}/csharp")
+    set(SLOTH_BINDINGS_CSPROJ "${SLOTH_REPO_DIR}/modules/cs/Sloth.csproj")
 
     # VS 的 MSBuild 跑在 .NET Framework 上，按系统 ANSI 代码页（中文环境为 936）解码
     # 子进程 stdout；而 dotnet CLI 在 Windows 上输出 UTF-8，于是“正在确定要还原的项目…”
     # 这类中文在 VS「输出」窗口必然变成乱码（终端里反而正常）。让 dotnet 只说 ASCII
     # 英文即可根除，且随仓库生效，不依赖本机环境变量。
     set(_cs_dotnet "${CMAKE_COMMAND}" -E env DOTNET_CLI_UI_LANGUAGE=en dotnet)
-    # 同一个语言设置传给 joy 的 self-contained publish 目标（见 JoySelfContained.cmake）。
-    set(JOY_DOTNET_UI_LANGUAGE "en")
+    # 同一个语言设置传给 slothlite 的 self-contained publish 目标（见 SlothSelfContained.cmake）。
+    set(SLOTH_DOTNET_UI_LANGUAGE "en")
 
     # 干净 checkout 没有 obj/：命令行 MSBuild 不隐式 restore，显式还原并串进依赖链。
     add_custom_target(project_proxy2d_cs_restore
         COMMAND ${_cs_dotnet} restore "${_cs_proj}"
-        COMMENT "dotnet restore csharp (+ Joy)"
+        COMMENT "dotnet restore csharp (+ Sloth)"
         VERBATIM)
     add_custom_target(project_proxy2d_cs_managed
         COMMAND ${_cs_dotnet} build "${_cs_proj}" -c $<IF:$<CONFIG:Debug>,Debug,Release> -o "${_cs_out}"
         BYPRODUCTS
-            "${_cs_out}/JoyGame.dll"
-            "${_cs_out}/Joy.dll"
-        COMMENT "dotnet build csharp -> JoyGame.dll"
+            "${_cs_out}/SlothGame.dll"
+            "${_cs_out}/Sloth.dll"
+        COMMENT "dotnet build csharp -> SlothGame.dll"
         VERBATIM)
     add_dependencies(project_proxy2d_cs_managed project_proxy2d_cs_restore)
 
@@ -323,11 +324,11 @@ if(JOY_MODULE_CS AND TARGET joy_module_cs AND NOT EMSCRIPTEN)
         add_custom_target(project_proxy2d_cs_deploy
             COMMAND ${CMAKE_COMMAND} -E make_directory "${_cs_runtime_dir}"
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${_cs_out}/JoyGame.dll" "${_cs_runtime_dir}/JoyGame.dll"
+                    "${_cs_out}/SlothGame.dll" "${_cs_runtime_dir}/SlothGame.dll"
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${_cs_out}/JoyGame.pdb" "${_cs_runtime_dir}/JoyGame.pdb"
+                    "${_cs_out}/SlothGame.pdb" "${_cs_runtime_dir}/SlothGame.pdb"
             DEPENDS project_proxy2d_cs_managed
-            COMMENT "Syncing JoyGame.dll/pdb to Android assets")
+            COMMENT "Syncing SlothGame.dll/pdb to Android assets")
         add_dependencies(${EXECUTABLE_NAME} project_proxy2d_cs_deploy)
 
         get_filename_component(_clr_bin "${MONO_LIBRARIES}" DIRECTORY)
@@ -342,8 +343,8 @@ if(JOY_MODULE_CS AND TARGET joy_module_cs AND NOT EMSCRIPTEN)
             COMMAND ${CMAKE_COMMAND} -E make_directory "${_cs_runtime_dir}/lib"
             ${_copy_lib_cmds}
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${_cs_out}/Joy.dll" "${_cs_runtime_dir}/lib/Joy.dll"
-            COMMENT "Deploying Android BCL + Joy.dll")
+                    "${_cs_out}/Sloth.dll" "${_cs_runtime_dir}/lib/Sloth.dll"
+            COMMENT "Deploying Android BCL + Sloth.dll")
 
         # MonoVM 主库 + libSystem.* shim 必须进 APK 的 lib/<abi>（assets 里的 .so 不可 dlopen）。
         file(GLOB _clr_shims "${_clr_bin}/libSystem.*.so")
@@ -369,7 +370,7 @@ if(JOY_MODULE_CS AND TARGET joy_module_cs AND NOT EMSCRIPTEN)
                 COMMENT "Deploying MonoVM + CoreLib shims into ${_apk_lib}")
         endforeach()
     else()
-        # ---- 桌面自包含运行时（与 joy example_csharp 同一套部署方式）----
+        # ---- 桌面自包含运行时（与 slothlite example_csharp_host 同一套部署方式）----
         # 部署到可执行文件同目录：macOS 的 .app 里即 Contents/MacOS，
         # hostfxr 的“自包含探测”按 CWD 找 libhostfxr.dylib，必须同目录。
         # 这里手算路径而不用 $<TARGET_FILE_DIR>：自定义 target 的依赖图里
@@ -380,10 +381,10 @@ if(JOY_MODULE_CS AND TARGET joy_module_cs AND NOT EMSCRIPTEN)
         else()
             set(_runtime_dir "${CMAKE_BINARY_DIR}/$<CONFIGURATION>")
         endif()
-        include("${JOY_REPO_DIR}/cmake/JoySelfContained.cmake")
-        joy_deploy_selfcontained(${EXECUTABLE_NAME} "${_cs_proj}" "${_cs_out}"
+        include("${SLOTH_REPO_DIR}/cmake/SlothSelfContained.cmake")
+        sloth_deploy_selfcontained(${EXECUTABLE_NAME} "${_cs_proj}" "${_cs_out}"
                                  "${_runtime_dir}" "$<IF:$<CONFIG:Debug>,Debug,Release>")
-        # publish 也会编译 Joy.dll / JoyGame，必须排在 restore + dotnet build 之后，
+        # publish 也会编译 Sloth.dll / SlothGame，必须排在 restore + dotnet build 之后，
         # 否则与 managed 并行时会抢写同一 csproj 的 obj/（NETSDK1004 / CS2012）。
         add_dependencies(${EXECUTABLE_NAME}_sc_publish project_proxy2d_cs_managed)
         add_dependencies(${EXECUTABLE_NAME}_sc_deploy project_proxy2d_cs_managed)
@@ -392,32 +393,32 @@ if(JOY_MODULE_CS AND TARGET joy_module_cs AND NOT EMSCRIPTEN)
         add_dependencies(project_proxy2d_cs_deploy ${EXECUTABLE_NAME}_sc_deploy)
         add_dependencies(${EXECUTABLE_NAME} project_proxy2d_cs_deploy)
 
-        # Joy.dll 必须与 JoyGame 同目录（同一 AssemblyLoadContext 解析依赖）。
+        # Sloth.dll 必须与 SlothGame 同目录（同一 AssemblyLoadContext 解析依赖）。
         add_custom_command(TARGET ${EXECUTABLE_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${_cs_out}/Joy.dll" "${_runtime_dir}/Joy.dll"
-            COMMENT "Deploying Joy.dll")
+                    "${_cs_out}/Sloth.dll" "${_runtime_dir}/Sloth.dll"
+            COMMENT "Deploying Sloth.dll")
         # 自包含 runtimeconfig.json（无 framework 节点）与 exe 同目录。
         add_custom_command(TARGET ${EXECUTABLE_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${CMAKE_CURRENT_SOURCE_DIR}/csharp/JoyGame.runtimeconfig.json"
-                    "${_runtime_dir}/JoyGame.runtimeconfig.json"
-            COMMENT "Deploying self-contained JoyGame.runtimeconfig.json")
+                    "${CMAKE_CURRENT_SOURCE_DIR}/csharp/SlothGame.runtimeconfig.json"
+                    "${_runtime_dir}/SlothGame.runtimeconfig.json"
+            COMMENT "Deploying self-contained SlothGame.runtimeconfig.json")
     endif()
 
     # VS 解决方案挂入两个 C# 工程（否则 IDE 里看不到 .cs，且 NuGet restore
     # 缺引用项目信息会报 NU1105）。三个构建点串成链，避免 VS 与 dotnet build
     # 同时写同一 csproj 的 obj/。
     if(CMAKE_GENERATOR MATCHES "Visual Studio")
-        include_external_msproject(JoyBindings "${JOY_BINDINGS_CSPROJ}" PLATFORM "Any CPU")
-        include_external_msproject(JoyGame "${_cs_proj}" PLATFORM "Any CPU")
-        add_dependencies(JoyBindings project_proxy2d_cs_restore)
-        add_dependencies(JoyGame JoyBindings)
-        add_dependencies(project_proxy2d_cs_managed JoyGame)
+        include_external_msproject(SlothBindings "${SLOTH_BINDINGS_CSPROJ}" PLATFORM "Any CPU")
+        include_external_msproject(SlothGame "${_cs_proj}" PLATFORM "Any CPU")
+        add_dependencies(SlothBindings project_proxy2d_cs_restore)
+        add_dependencies(SlothGame SlothBindings)
+        add_dependencies(project_proxy2d_cs_managed SlothGame)
     endif()
 endif()
 
-# ---------- VS 调试：混合(.NET Core) 模式才能绑定 JoyGame.dll 断点 ----------
+# ---------- VS 调试：混合(.NET Core) 模式才能绑定 SlothGame.dll 断点 ----------
 if(MSVC)
     set_target_properties(${EXECUTABLE_NAME} PROPERTIES
         VS_DEBUGGER_WORKING_DIRECTORY "$<TARGET_FILE_DIR:${EXECUTABLE_NAME}>"

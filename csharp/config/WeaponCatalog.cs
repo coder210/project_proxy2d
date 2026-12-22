@@ -122,7 +122,7 @@ namespace JoyGame.Config
             }
             catch (Exception ex)
             {
-                Joy.Host.log("[weapon] parse failed: " + ex.Message);
+                Sloth.Host.log("[weapon] parse failed: " + ex.Message);
             }
         }
     }

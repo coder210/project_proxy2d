@@ -7,7 +7,7 @@ namespace JoyGame.Game
     /// <summary>
     /// 敌人：AI 状态机 + A* 追击 + 近战攻击。
     /// 碰撞盒尺寸沿用模板 spawn_enemy_system.h 的可见贴图 bbox。
-    /// 定点运算统一用 Joy.JMath.Fixed（C 层唯一实现，绑定为直连调用）。
+    /// 定点运算统一用 Sloth.Math.Fixed（C 层唯一实现，绑定为直连调用）。
     /// </summary>
     internal sealed class Enemy : Actor
     {
@@ -15,8 +15,8 @@ namespace JoyGame.Game
         private const float HitH = 0.46875f;
         private const float HitOffY = -0.078125f;
 
-        private static readonly Fp ArriveThreshold = Joy.JMath.Fixed.FromFloat(GameConfig.AiArriveThreshold);
-        private static readonly Fp Two = Joy.JMath.Fixed.FromInt(2);
+        private static readonly Fp ArriveThreshold = Sloth.Math.Fixed.FromFloat(GameConfig.AiArriveThreshold);
+        private static readonly Fp Two = Sloth.Math.Fixed.FromInt(2);
 
         // ---- 构造期配置（来自 SpawnDef / GameConfig，只读） ----
         public readonly int SpawnIdx;      // 对应 LevelMap 的出生点下标，快照用 AiType 字段携带
@@ -50,14 +50,14 @@ namespace JoyGame.Game
         {
             Id = id;
             SpawnIdx = spawnIdx;
-            Width = Joy.JMath.Fixed.FromFloat(HitW);
-            Height = Joy.JMath.Fixed.FromFloat(HitH);
+            Width = Sloth.Math.Fixed.FromFloat(HitW);
+            Height = Sloth.Math.Fixed.FromFloat(HitH);
             SpawnCenterX = def.X;
             SpawnCenterY = def.Y;
 
-            X = Joy.JMath.Fixed.Sub(def.X, Joy.JMath.Fixed.Mul(Width, Half));
-            Y = Joy.JMath.Fixed.Sub(Joy.JMath.Fixed.Add(def.Y, Joy.JMath.Fixed.FromFloat(HitOffY)),
-                                    Joy.JMath.Fixed.Mul(Height, Half));
+            X = Sloth.Math.Fixed.Sub(def.X, Sloth.Math.Fixed.Mul(Width, Half));
+            Y = Sloth.Math.Fixed.Sub(Sloth.Math.Fixed.Add(def.Y, Sloth.Math.Fixed.FromFloat(HitOffY)),
+                                    Sloth.Math.Fixed.Mul(Height, Half));
             PrevX = X;
             PrevY = Y;
 
@@ -66,13 +66,13 @@ namespace JoyGame.Game
             PatrolRadius = def.PatrolRadius;
             DetectRadius = def.DetectRadius;
             AttackRadius = def.AttackRadius;
-            DetectRadiusSq = Joy.JMath.Fixed.Mul(def.DetectRadius, def.DetectRadius);
-            AttackRadiusSq = Joy.JMath.Fixed.Mul(def.AttackRadius, def.AttackRadius);
+            DetectRadiusSq = Sloth.Math.Fixed.Mul(def.DetectRadius, def.DetectRadius);
+            AttackRadiusSq = Sloth.Math.Fixed.Mul(def.AttackRadius, def.AttackRadius);
             TargetX = def.X;
             TargetY = def.Y;
             AiTimer = GameConfig.AiPatrolTimer;
-            MoveStep = Joy.JMath.Fixed.Mul(Joy.JMath.Fixed.FromFloat(GameConfig.PfStep),
-                                           Joy.JMath.Fixed.FromFloat(GameConfig.FixedTimestep));
+            MoveStep = Sloth.Math.Fixed.Mul(Sloth.Math.Fixed.FromFloat(GameConfig.PfStep),
+                                           Sloth.Math.Fixed.FromFloat(GameConfig.FixedTimestep));
         }
 
         /// <summary>
@@ -133,7 +133,7 @@ namespace JoyGame.Game
                 AiState = 1;
                 AiTimer = 0;
                 FaceTowards(target);
-                MarkPath(Joy.JMath.Fixed.FloorToInt(target.X), Joy.JMath.Fixed.FloorToInt(target.Y));
+                MarkPath(Sloth.Math.Fixed.FloorToInt(target.X), Sloth.Math.Fixed.FloorToInt(target.Y));
             }
             else
             {
@@ -172,20 +172,20 @@ namespace JoyGame.Game
             {
                 uint r1 = world.Rng.Next();
                 uint r2 = world.Rng.Next();
-                Fp fx = Joy.JMath.Fixed.Sub(Joy.JMath.Fixed.Mul(Joy.JMath.Fixed.FromFraction(r1), Two),
-                                             Joy.JMath.Fixed.One());
-                Fp fy = Joy.JMath.Fixed.Sub(Joy.JMath.Fixed.Mul(Joy.JMath.Fixed.FromFraction(r2), Two),
-                                             Joy.JMath.Fixed.One());
-                TargetX = Joy.JMath.Fixed.Add(SpawnCenterX, Joy.JMath.Fixed.Mul(PatrolRadius, fx));
-                TargetY = Joy.JMath.Fixed.Add(SpawnCenterY, Joy.JMath.Fixed.Mul(PatrolRadius, fy));
+                Fp fx = Sloth.Math.Fixed.Sub(Sloth.Math.Fixed.Mul(Sloth.Math.Fixed.FromFraction(r1), Two),
+                                             Sloth.Math.Fixed.One());
+                Fp fy = Sloth.Math.Fixed.Sub(Sloth.Math.Fixed.Mul(Sloth.Math.Fixed.FromFraction(r2), Two),
+                                             Sloth.Math.Fixed.One());
+                TargetX = Sloth.Math.Fixed.Add(SpawnCenterX, Sloth.Math.Fixed.Mul(PatrolRadius, fx));
+                TargetY = Sloth.Math.Fixed.Add(SpawnCenterY, Sloth.Math.Fixed.Mul(PatrolRadius, fy));
                 AiTimer = GameConfig.AiPatrolTimer;
             }
 
-            Fp dx = Joy.JMath.Fixed.Sub(TargetX, X);
-            Fp dy = Joy.JMath.Fixed.Sub(TargetY, Y);
+            Fp dx = Sloth.Math.Fixed.Sub(TargetX, X);
+            Fp dy = Sloth.Math.Fixed.Sub(TargetY, Y);
 
-            if (Joy.JMath.Fixed.Abs(dx) > ArriveThreshold || Joy.JMath.Fixed.Abs(dy) > ArriveThreshold)
-                MarkPath(Joy.JMath.Fixed.FloorToInt(TargetX), Joy.JMath.Fixed.FloorToInt(TargetY));
+            if (Sloth.Math.Fixed.Abs(dx) > ArriveThreshold || Sloth.Math.Fixed.Abs(dy) > ArriveThreshold)
+                MarkPath(Sloth.Math.Fixed.FloorToInt(TargetX), Sloth.Math.Fixed.FloorToInt(TargetY));
             else
                 Path.Clear();
 
@@ -209,7 +209,7 @@ namespace JoyGame.Game
                     RepathCooldown = GameConfig.PfRecomputeInterval;
                     Path.Clear();
                     Path.AddRange(PathFinder.Find(map,
-                        Joy.JMath.Fixed.FloorToInt(X), Joy.JMath.Fixed.FloorToInt(Y), TargetGx, TargetGy));
+                        Sloth.Math.Fixed.FloorToInt(X), Sloth.Math.Fixed.FloorToInt(Y), TargetGx, TargetGy));
                     PathIndex = 0;
                 }
                 else
@@ -223,13 +223,13 @@ namespace JoyGame.Game
             int node = Path[PathIndex];
             int gx = node % map.Width;
             int gy = node / map.Width;
-            Fp tx = Joy.JMath.Fixed.FromInt(gx);
-            Fp ty = Joy.JMath.Fixed.FromInt(gy);
-            Fp dx = Joy.JMath.Fixed.Sub(tx, X);
-            Fp dy = Joy.JMath.Fixed.Sub(ty, Y);
+            Fp tx = Sloth.Math.Fixed.FromInt(gx);
+            Fp ty = Sloth.Math.Fixed.FromInt(gy);
+            Fp dx = Sloth.Math.Fixed.Sub(tx, X);
+            Fp dy = Sloth.Math.Fixed.Sub(ty, Y);
 
-            Fp adx = Joy.JMath.Fixed.Abs(dx);
-            Fp ady = Joy.JMath.Fixed.Abs(dy);
+            Fp adx = Sloth.Math.Fixed.Abs(dx);
+            Fp ady = Sloth.Math.Fixed.Abs(dy);
             if (adx <= MoveStep && ady <= MoveStep)
             {
                 X = tx;
@@ -238,22 +238,22 @@ namespace JoyGame.Game
             }
             else if (adx > ady)
             {
-                X = dx > 0 ? Joy.JMath.Fixed.Add(X, MoveStep) : Joy.JMath.Fixed.Sub(X, MoveStep);
+                X = dx > 0 ? Sloth.Math.Fixed.Add(X, MoveStep) : Sloth.Math.Fixed.Sub(X, MoveStep);
             }
             else
             {
-                Y = dy > 0 ? Joy.JMath.Fixed.Add(Y, MoveStep) : Joy.JMath.Fixed.Sub(Y, MoveStep);
+                Y = dy > 0 ? Sloth.Math.Fixed.Add(Y, MoveStep) : Sloth.Math.Fixed.Sub(Y, MoveStep);
             }
         }
 
         private void FaceTowards(Actor target)
         {
-            FaceDirection(Joy.JMath.Fixed.Sub(target.X, X), Joy.JMath.Fixed.Sub(target.Y, Y));
+            FaceDirection(Sloth.Math.Fixed.Sub(target.X, X), Sloth.Math.Fixed.Sub(target.Y, Y));
         }
 
         private void FaceDirection(Fp dx, Fp dy)
         {
-            FaceDir = Joy.JMath.Fixed.Abs(dx) > Joy.JMath.Fixed.Abs(dy)
+            FaceDir = Sloth.Math.Fixed.Abs(dx) > Sloth.Math.Fixed.Abs(dy)
                 ? (dx > 0 ? 2 : 1)
                 : (dy > 0 ? 0 : 3);
         }
