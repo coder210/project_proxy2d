@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
-using JoyGame.Render;
+using Proxy2D.Render;
 
-namespace JoyGame.Config
+namespace Proxy2D.Config
 {
     /// <summary>攻击形态：近战、远程投射物、治疗、处决（秒杀单体）、盾撞（前冲+击退）。</summary>
     internal enum CombatMode

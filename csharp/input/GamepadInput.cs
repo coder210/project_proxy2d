@@ -1,6 +1,6 @@
 using System;
 
-namespace JoyGame.Input
+namespace Proxy2D.Input
 {
     /// <summary>一帧的手柄快照。轴值与 SDL_GamepadAxis 编码一致，已归一化到 [-1,1]。</summary>
     internal struct GamepadSnapshot
@@ -24,7 +24,7 @@ namespace JoyGame.Input
     }
 
     /// <summary>SDL_GamepadAxis / SDL_GamepadButton 在 SDL3 里的固定编码。</summary>
-    internal sealed class JoyGamepadSource : IGamepadSource
+    internal sealed class Proxy2DpadSource : IGamepadSource
     {
         public const int AxisLeftX = 0;
         public const int AxisLeftY = 1;
@@ -62,7 +62,7 @@ namespace JoyGame.Input
 
     internal static class GamepadInput
     {
-        public static IGamepadSource Source { get; set; } = new JoyGamepadSource();
+        public static IGamepadSource Source { get; set; } = new Proxy2DpadSource();
 
         public static GamepadSnapshot Read(int index = 0)
         {

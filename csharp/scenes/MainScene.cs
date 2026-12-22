@@ -1,11 +1,11 @@
 using System;
-using JoyGame.Config;
-using JoyGame.Components;
-using JoyGame.Input;
-using JoyGame.Render;
+using Proxy2D.Config;
+using Proxy2D.Components;
+using Proxy2D.Input;
+using Proxy2D.Render;
 using Scene = Sloth.Scene.Scene;
 
-namespace JoyGame.Scenes
+namespace Proxy2D.Scenes
 {
     /// <summary>
     /// 模板 scenes/main_scene.cpp 的 1:1 移植：

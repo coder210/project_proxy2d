@@ -1,14 +1,14 @@
 using System;
-using JoyGame.Config;
-using JoyGame.Game;
-using JoyGame.Components;
-using JoyGame.Net;
-using JoyGame.World;
-using JoyGame.Input;
-using JoyGame.Render;
+using Proxy2D.Config;
+using Proxy2D.Game;
+using Proxy2D.Components;
+using Proxy2D.Net;
+using Proxy2D.World;
+using Proxy2D.Input;
+using Proxy2D.Render;
 using Scene = Sloth.Scene.Scene;
 
-namespace JoyGame.Scenes
+namespace Proxy2D.Scenes
 {
     /// <summary>
     /// 游戏场景的调度层：把输入、网络、固定步长模拟、渲染和结算按固定顺序串起来。

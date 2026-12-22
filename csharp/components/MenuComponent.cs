@@ -1,11 +1,11 @@
 using System;
-using JoyGame.Audio;
-using JoyGame.Input;
-using JoyGame.Render;
-using JoyGame.Scenes;
+using Proxy2D.Audio;
+using Proxy2D.Input;
+using Proxy2D.Render;
+using Proxy2D.Scenes;
 using Button = Sloth.R2d.Button;
 
-namespace JoyGame.Components
+namespace Proxy2D.Components
 {
     /// <summary>
     /// 模板 layers/menu_layer.cpp 的移植：

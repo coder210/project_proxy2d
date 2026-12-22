@@ -1,14 +1,14 @@
 using System;
 using System.IO;
 using System.Reflection;
-using JoyGame.Config;
-using JoyGame.Input;
-using JoyGame.Render;
-using JoyGame.Scenes;
+using Proxy2D.Config;
+using Proxy2D.Input;
+using Proxy2D.Render;
+using Proxy2D.Scenes;
 using ComboboxInput = Sloth.R2d.ComboboxInput;
 using Inputbox = Sloth.R2d.Inputbox;
 
-namespace JoyGame.Smoke
+namespace Proxy2D.Smoke
 {
     /// <summary>
     /// 设置页输入回归（只在 PROXY2D_SETTINGS_SMOKE=1 下运行）：

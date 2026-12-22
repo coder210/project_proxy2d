@@ -1,11 +1,11 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using JoyGame.Smoke;
-using JoyGame.Scenes;
+using Proxy2D.Smoke;
+using Proxy2D.Scenes;
 using Env = Sloth.Core.Env;
 
-namespace JoyGame
+namespace Proxy2D
 {
     /// <summary>
     /// native 宿主与 C# 之间的唯一入口边界。
@@ -15,7 +15,7 @@ namespace JoyGame
     /// native 侧只认 OnInit/OnUpdate/OnShutdown；脚本侧生命周期统一走
     /// Initialize/Update/Shutdown（GameApp 上的方法同名），这里只有一份实现。
     /// </summary>
-    public static class JoyEntry
+    public static class GameEntry
     {
         private static GameApp _app;
 

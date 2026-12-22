@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using JoyGame.Render;
+using Proxy2D.Render;
 using Tilemap = Sloth.Scene.Tilemap;
 using TilemapObjectLayer = Sloth.Scene.TilemapObjectLayer;
 using Scene = Sloth.Scene.Scene;
 
-namespace JoyGame.World
+namespace Proxy2D.World
 {
     /// <summary>
     /// 模板 systems/map_def.h + spawn_def.h 的 C# 移植：

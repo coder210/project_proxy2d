@@ -2,7 +2,7 @@
 # project_proxy2d —— 以 slothlite 的 examples/csharp_host（example_csharp_host）为模版的 2D 游戏工程
 #
 # native 侧只有瘦宿主（main.cpp / clr_host.cpp）：窗口、r2d 渲染、玩法与场景
-# 全部在 csharp/JoyGame.csproj 产出的 SlothGame.dll 里。
+# 全部在 csharp/Proxy2D.csproj 产出的 SlothGame.dll 里。
 # 引擎以 submodule 形式位于 third_party/slothlite（内含 joy/ SDL/ msgpack/ spine/）。
 # ============================================================
 cmake_minimum_required(VERSION 3.16)
@@ -292,7 +292,7 @@ set_target_properties(${EXECUTABLE_NAME} PROPERTIES
 if(SLOTH_MODULE_CS AND TARGET sloth_module_cs AND NOT EMSCRIPTEN)
     sloth_ide_source_groups()
 
-    set(_cs_proj "${CMAKE_CURRENT_SOURCE_DIR}/csharp/JoyGame.csproj")
+    set(_cs_proj "${CMAKE_CURRENT_SOURCE_DIR}/csharp/Proxy2D.csproj")
     set(_cs_out  "${CMAKE_BINARY_DIR}/csharp")
     set(SLOTH_BINDINGS_CSPROJ "${SLOTH_REPO_DIR}/modules/cs/Sloth.csproj")
 
@@ -411,10 +411,10 @@ if(SLOTH_MODULE_CS AND TARGET sloth_module_cs AND NOT EMSCRIPTEN)
     # 同时写同一 csproj 的 obj/。
     if(CMAKE_GENERATOR MATCHES "Visual Studio")
         include_external_msproject(SlothBindings "${SLOTH_BINDINGS_CSPROJ}" PLATFORM "Any CPU")
-        include_external_msproject(SlothGame "${_cs_proj}" PLATFORM "Any CPU")
+        include_external_msproject(Proxy2D "${_cs_proj}" PLATFORM "Any CPU")
         add_dependencies(SlothBindings project_proxy2d_cs_restore)
-        add_dependencies(SlothGame SlothBindings)
-        add_dependencies(project_proxy2d_cs_managed SlothGame)
+        add_dependencies(Proxy2D SlothBindings)
+        add_dependencies(project_proxy2d_cs_managed Proxy2D)
     endif()
 endif()
 

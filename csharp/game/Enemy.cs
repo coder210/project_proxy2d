@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using JoyGame.Config;
-using JoyGame.World;
+using Proxy2D.Config;
+using Proxy2D.World;
 
-namespace JoyGame.Game
+namespace Proxy2D.Game
 {
     /// <summary>
     /// 敌人：AI 状态机 + A* 追击 + 近战攻击。

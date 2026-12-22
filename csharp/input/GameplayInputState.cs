@@ -1,6 +1,6 @@
-using JoyGame.Net;
+using Proxy2D.Net;
 
-namespace JoyGame.Input
+namespace Proxy2D.Input
 {
     /// <summary>
     /// PlayScene 本地玩家的输入状态。键盘、屏幕摇杆、攻击键分别记录，

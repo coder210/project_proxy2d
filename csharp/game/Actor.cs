@@ -1,8 +1,8 @@
 using System;
-using JoyGame.Config;
-using JoyGame.World;
+using Proxy2D.Config;
+using Proxy2D.World;
 
-namespace JoyGame.Game
+namespace Proxy2D.Game
 {
     /// <summary>
     /// 取代模板的 LogicPosition + LogicRect + Health 三件套。

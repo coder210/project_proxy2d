@@ -1,12 +1,12 @@
 using System;
-using JoyGame.Config;
-using JoyGame.Scenes;
+using Proxy2D.Config;
+using Proxy2D.Scenes;
 using Image = Sloth.R2d.Image;
 using R2d = Sloth.R2d.R2dRenderer;
 using Animator = Sloth.Scene.Animator;
 using Scene = Sloth.Scene.Scene;
 
-namespace JoyGame.Render
+namespace Proxy2D.Render
 {
     /// <summary>
     /// 模板 passes/draw_player_pass.h 的动画部分：状态机与帧推进现在直接用 joy 的

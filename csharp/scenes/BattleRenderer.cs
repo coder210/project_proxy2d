@@ -1,16 +1,16 @@
 using System;
 using System.Collections.Generic;
-using JoyGame.Config;
-using JoyGame.Net;
-using JoyGame.Render;
-using JoyGame.World;
+using Proxy2D.Config;
+using Proxy2D.Net;
+using Proxy2D.Render;
+using Proxy2D.World;
 using Font = Sloth.R2d.Font;
 using Image = Sloth.R2d.Image;
 using R2d = Sloth.R2d.R2dRenderer;
 using TilemapRender = Sloth.Scene.TilemapRender;
 using Scene = Sloth.Scene.Scene;
 
-namespace JoyGame.Scenes
+namespace Proxy2D.Scenes
 {
     /// <summary>
     /// PlayScene 的战场绘制与相机（模板 draw_map_pass / draw_player_pass / draw_enemy_pass /

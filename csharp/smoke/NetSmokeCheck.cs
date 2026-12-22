@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 
-using JoyGame.Net;
+using Proxy2D.Net;
 
-namespace JoyGame.Smoke
+namespace Proxy2D.Smoke
 {
     /// <summary>
     /// 网络底层自检（只在 --net-smoke 下运行）：

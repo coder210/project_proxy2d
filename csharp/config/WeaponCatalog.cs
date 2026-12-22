@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
-using JoyGame.Render;
+using Proxy2D.Render;
 
-namespace JoyGame.Config
+namespace Proxy2D.Config
 {
     /// <summary>模板 systems/weapon_catalog.h 的 C# 移植：武器合图 + 每把武器的持握表现。</summary>
     internal sealed class WeaponDef

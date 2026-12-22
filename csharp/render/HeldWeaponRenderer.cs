@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
-using JoyGame.Config;
-using JoyGame.Game;
-using JoyGame.Net;
-using JoyGame.Scenes;
+using Proxy2D.Config;
+using Proxy2D.Game;
+using Proxy2D.Net;
+using Proxy2D.Scenes;
 using Image = Sloth.R2d.Image;
 using R2d = Sloth.R2d.R2dRenderer;
 
-namespace JoyGame.Render
+namespace Proxy2D.Render
 {
     /// <summary>
     /// 模板 passes/draw_player_pass.h 的 draw_held_weapon() 移植：

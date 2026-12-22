@@ -1,14 +1,14 @@
 using System;
-using JoyGame.Scenes;
-using JoyGame.Audio;
-using JoyGame.Config;
-using JoyGame.Input;
-using JoyGame.Render;
+using Proxy2D.Scenes;
+using Proxy2D.Audio;
+using Proxy2D.Config;
+using Proxy2D.Input;
+using Proxy2D.Render;
 using Window = Sloth.Core.Window;
 using R2d = Sloth.R2d.R2dRenderer;
 using SceneManager = Sloth.Scene.SceneManager;
 
-namespace JoyGame.Scenes
+namespace Proxy2D.Scenes
 {
     /// <summary>
     /// 最小宿主：只持有窗口/渲染句柄、资源、输入与 SceneManager。
@@ -38,7 +38,7 @@ namespace JoyGame.Scenes
         public SettingsStore Settings { get; } = new SettingsStore();
         /// <summary>音频：游戏内音效/BGM、UI 音效与设置页试听统一入口。</summary>
         public AudioManager Audio { get; } = new AudioManager();
-        public JoyGame.Scenes.SceneManager Scenes { get; } = new JoyGame.Scenes.SceneManager();
+        public Proxy2D.Scenes.SceneManager Scenes { get; } = new Proxy2D.Scenes.SceneManager();
 
         /// <summary>模板 Context::selected_char_id / selected_nickname。</summary>
         public int SelectedCharId { get; set; }

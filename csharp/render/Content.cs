@@ -3,7 +3,7 @@ using Font = Sloth.R2d.Font;
 using Image = Sloth.R2d.Image;
 using R2d = Sloth.R2d.R2dRenderer;
 
-namespace JoyGame.Render
+namespace Proxy2D.Render
 {
     /// <summary>
     /// 运行期资源句柄，全部走生成链路（Sloth.<域>.<类>.<方法> → 强句柄）。

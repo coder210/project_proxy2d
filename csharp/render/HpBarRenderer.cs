@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using JoyGame.Config;
-using JoyGame.Game;
-using JoyGame.Scenes;
+using Proxy2D.Config;
+using Proxy2D.Game;
+using Proxy2D.Scenes;
 using Image = Sloth.R2d.Image;
 
-namespace JoyGame.Render
+namespace Proxy2D.Render
 {
     /// <summary>
     /// 模板 passes/hpbar.h 的移植：玩家/敌人共用的胶囊血条。

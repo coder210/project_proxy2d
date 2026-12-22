@@ -3,7 +3,7 @@
 #include <SDL3/SDL.h>
 
 /// <summary>
-/// C# 瘦宿主：创建 CoreCLR、加载 JoyGame.dll、反射调用 JoyGame.JoyEntry 的
+/// C# 瘦宿主：创建 CoreCLR、加载 SlothGame.dll、反射调用 SlothGame.SlothEntry 的
 /// OnInit / OnUpdate / OnShutdown，并把 SDL 事件写进 cs 模块的输入桥。
 /// 窗口与 r2d 渲染器由 C# 侧的 GameApp 自建。
 /// </summary>

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace JoyGame.Net
+namespace Proxy2D.Net
 {
     /// <summary>状态指纹条目：所有带 Id + LogicPosition 的实体（玩家/敌人/子弹）。</summary>
     public readonly struct ChecksumEntry

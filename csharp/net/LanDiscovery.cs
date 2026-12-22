@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace JoyGame.Net
+namespace Proxy2D.Net
 {
     /// <summary>模板 network/room_info.h 的 RoomInfo。</summary>
     internal sealed class RoomInfo

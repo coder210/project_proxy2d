@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using JoyGame.Input;
+using Proxy2D.Input;
 using Scene = Sloth.Scene.Scene;
 
-namespace JoyGame.Scenes
+namespace Proxy2D.Scenes
 {
     /// <summary>
     /// 模板 scenes/scene_manager.cpp 的 C# 移植：

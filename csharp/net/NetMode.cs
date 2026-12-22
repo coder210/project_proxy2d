@@ -1,4 +1,4 @@
-namespace JoyGame.Net
+namespace Proxy2D.Net
 {
     /// <summary>传输角色：决定建链方式与收发/转发行为（模板 game_scene_common.h 的 Transport）。</summary>
     public enum NetTransport
@@ -11,7 +11,7 @@ namespace JoyGame.Net
     /// <summary>
     /// 运行模式的能力配置（纯数据，移植模板 kModeConfigs）：
     /// 4 种模式是 authoritative / localPlayer / transport / verifyChecksum 的开关组合。
-    /// 索引与 JoyGame.Scenes.GameModeKind（Single=0, Host=1, Client=2, Server=3）一致。
+    /// 索引与 Proxy2D.Scenes.GameModeKind（Single=0, Host=1, Client=2, Server=3）一致。
     /// </summary>
     public sealed class NetModeConfig
     {

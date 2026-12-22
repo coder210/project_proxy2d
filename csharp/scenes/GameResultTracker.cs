@@ -1,8 +1,8 @@
-using JoyGame.Config;
-using JoyGame.Game;
-using JoyGame.World;
+using Proxy2D.Config;
+using Proxy2D.Game;
+using Proxy2D.World;
 
-namespace JoyGame.Scenes
+namespace Proxy2D.Scenes
 {
     /// <summary>
     /// 一局结算的观察与延迟上报（从 PlayScene 拆出）：

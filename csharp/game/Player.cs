@@ -1,7 +1,7 @@
-using JoyGame.Config;
-using JoyGame.World;
+using Proxy2D.Config;
+using Proxy2D.World;
 
-namespace JoyGame.Game
+namespace Proxy2D.Game
 {
     /// <summary>一帧玩家输入；单机与联机共用同一条命令管道。</summary>
     internal readonly struct PlayerCommand
@@ -244,10 +244,10 @@ namespace JoyGame.Game
         /// <summary>模板 protocol.h 的 input_to_dir：0=下 1=左 2=右 3=上。</summary>
         private static int InputToDir(uint bits)
         {
-            if ((bits & (uint)JoyGame.Net.Protocol.InputDown) != 0) return 0;
-            if ((bits & (uint)JoyGame.Net.Protocol.InputLeft) != 0) return 1;
-            if ((bits & (uint)JoyGame.Net.Protocol.InputRight) != 0) return 2;
-            if ((bits & (uint)JoyGame.Net.Protocol.InputUp) != 0) return 3;
+            if ((bits & (uint)Proxy2D.Net.Protocol.InputDown) != 0) return 0;
+            if ((bits & (uint)Proxy2D.Net.Protocol.InputLeft) != 0) return 1;
+            if ((bits & (uint)Proxy2D.Net.Protocol.InputRight) != 0) return 2;
+            if ((bits & (uint)Proxy2D.Net.Protocol.InputUp) != 0) return 3;
             return 0;
         }
 

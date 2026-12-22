@@ -8,7 +8,7 @@
      * 函数指针表绑定需要 unsafe。 -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>SlothGame</AssemblyName>
-    <RootNamespace>JoyGame</RootNamespace>
+    <RootNamespace>Proxy2D</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Deterministic>true</Deterministic>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
@@ -29,7 +29,7 @@
     <ProjectReference Include="$(SlothCSharpDir)/Sloth.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- 应用入口 JoyEntry 位于 csharp 根目录 -->
+    <!-- 应用入口 GameEntry 位于 csharp 根目录 -->
     <Compile Include="*.cs" />
     <Compile Include="input\**\*.cs" />
     <Compile Include="audio\**\*.cs" />

@@ -1,16 +1,16 @@
 using System;
 using System.Text;
-using JoyGame.Config;
-using JoyGame.Scenes;
-using JoyGame.Audio;
-using JoyGame.Input;
-using JoyGame.Render;
+using Proxy2D.Config;
+using Proxy2D.Scenes;
+using Proxy2D.Audio;
+using Proxy2D.Input;
+using Proxy2D.Render;
 using Button = Sloth.R2d.Button;
 using Font = Sloth.R2d.Font;
 using R2d = Sloth.R2d.R2dRenderer;
 using Slider = Sloth.R2d.Slider;
 
-namespace JoyGame.Components
+namespace Proxy2D.Components
 {
     /// <summary>
     /// 模板 layers/pause_menu_layer.cpp 的 C# 层移植：

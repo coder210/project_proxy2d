@@ -1,4 +1,4 @@
-namespace JoyGame.Config
+namespace Proxy2D.Config
 {
     /// <summary>
     /// 模板玩法常量（components/health_component.h、action_state_component.h、

@@ -1,11 +1,11 @@
 using System;
 using System.IO;
-using JoyGame.Config;
-using JoyGame.Render;
+using Proxy2D.Config;
+using Proxy2D.Render;
 using AudioBgm = Sloth.Audio.AudioBgm;
 using AudioShot = Sloth.Audio.AudioShot;
 
-namespace JoyGame.Audio
+namespace Proxy2D.Audio
 {
     /// <summary>UI 音效的三条用途（模板 ui_sfx.h）。</summary>
     internal enum UiSoundKind

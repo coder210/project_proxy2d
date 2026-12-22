@@ -1,10 +1,10 @@
 using System.Collections.Generic;
-using JoyGame.Config;
-using JoyGame.Net;
-using JoyGame.World;
-using JoyGame.Numerics;
+using Proxy2D.Config;
+using Proxy2D.Net;
+using Proxy2D.World;
+using Proxy2D.Numerics;
 
-namespace JoyGame.Game
+namespace Proxy2D.Game
 {
     internal enum BattleResult
     {

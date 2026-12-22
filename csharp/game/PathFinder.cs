@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using JoyGame.World;
+using Proxy2D.World;
 
-namespace JoyGame.Game
+namespace Proxy2D.Game
 {
     /// <summary>
     /// 模板 pathfind_astar 的移植：4 方向、二叉堆、固定邻居顺序 {右,左,下,上}。

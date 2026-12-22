@@ -4,7 +4,7 @@ using System.Text;
 
 using SlothMsgpackPacker = Sloth.Codec.SlothMsgpackPacker;
 
-namespace JoyGame.Net
+namespace Proxy2D.Net
 {
     /// <summary>
     /// Cross-language test vector helper. The msgpack protocol itself now goes

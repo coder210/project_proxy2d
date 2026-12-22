@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using JoyGame.Config;
-using JoyGame.Game;
-using JoyGame.World;
+using Proxy2D.Config;
+using Proxy2D.Game;
+using Proxy2D.World;
 
-namespace JoyGame.Render
+namespace Proxy2D.Render
 {
     /// <summary>
     /// 逻辑世界到渲染层的单向视图。这里只存 float / int / 配置引用，

@@ -1,7 +1,7 @@
 using System;
 using R2d = Sloth.R2d.R2dRenderer;
 
-namespace JoyGame.Input
+namespace Proxy2D.Input
 {
     /// <summary>
     /// 帧输入快照：键盘状态与按下边沿直接读 joy 的帧级输入，

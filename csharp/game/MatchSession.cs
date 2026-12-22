@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
-using JoyGame.Config;
-using JoyGame.Net;
-using JoyGame.World;
-using JoyGame.Numerics;
-using JoyGame.Scenes;
+using Proxy2D.Config;
+using Proxy2D.Net;
+using Proxy2D.World;
+using Proxy2D.Numerics;
+using Proxy2D.Scenes;
 
-namespace JoyGame.Game
+namespace Proxy2D.Game
 {
     /// <summary>
     /// 模板 network_manager + game_scene_common 的联机实现（按 game_scene.cpp 的帧序移植）：

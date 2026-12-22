@@ -3,7 +3,7 @@
 #include <SDL3/SDL.h>
 #include "clr_host.h"
 
-// 纯 C# 2D 瘦入口：窗口 / r2d 渲染 / 玩法 / 场景全部在 JoyGame.dll 中，
+// 纯 C# 2D 瘦入口：窗口 / r2d 渲染 / 玩法 / 场景全部在 SlothGame.dll 中，
 // 本宿主只负责 CoreCLR 启动、SDL 事件转发与帧回调。
 extern "C" SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
     (void)appstate;
