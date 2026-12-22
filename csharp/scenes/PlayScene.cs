@@ -5,6 +5,7 @@ using JoyGame.Components;
 using JoyGame.Net;
 using JoyGame.World;
 using JoyGame.Input;
+using JoyGame.Render;
 using Scene = Joy.Scene.Scene;
 
 namespace JoyGame.Scenes
@@ -25,11 +26,8 @@ namespace JoyGame.Scenes
         public const int VictoryEvent = GameResultEvent;
         public const int VictoryTriggered = GameResultTriggered;
 
+        // 模式配置是唯一事实来源；分支直接读 _cfg，不再复制派生字段。
         private readonly NetModeConfig _cfg;
-        // 模式差异分散在：世界与本地玩家的进入（BeginMatch）、局域网广播（StartLanBeacon）、
-        // 本地输入/暂停层（CreateLocalUi）、暂停是否冻结模拟（Update / AdvanceLogicFrame）。
-        private readonly bool _hasLocalInput;
-        private readonly bool _pauseSimOnOpen;
         private LevelMap _map;
         private MatchState _battle;
         private Player _player;
@@ -58,13 +56,12 @@ namespace JoyGame.Scenes
         private GameplayInputState _inputState;
         private PauseComponent _pauseLayer;
         private TouchControls _gcl;
+        private readonly RenderView _view = new RenderView();
+        private readonly RenderEffectQueue _effects = new RenderEffectQueue();
 
         public PlayScene(GameApp app) : base(app, "game")
         {
             _cfg = NetModeConfig.ForMode((int)App.Mode);
-            _hasLocalInput = _cfg.LocalPlayer;
-            // 联机暂停不能冻结模拟，否则双端帧号发散；只有单机停表。
-            _pauseSimOnOpen = _cfg.Transport == NetTransport.None;
         }
 
         public override void Load()
@@ -81,7 +78,7 @@ namespace JoyGame.Scenes
             _renderAlpha = 1f;
             _renderer = new BattleRenderer(App);
             _renderer.Reset();
-            _results = new GameResultTracker(App, _hasLocalInput, _cfg.EndOnLocalDeath);
+            _results = new GameResultTracker(App, _cfg.LocalPlayer, _cfg.EndOnLocalDeath);
 
             // 权威端先铺初始敌人；单机直接建本地玩家，房主/专用服通过 join 命令
             // 在第一个逻辑帧创建；客户端不 spawn，等 loading 快照重建世界后再回 join。
@@ -101,7 +98,10 @@ namespace JoyGame.Scenes
             // 模板 init()：只有 cfg.localPlayer 才建暂停层与操作层。
             CreateLocalUi();
             // 首帧直接对齐到当前逻辑帧，避免从上一帧位置滑入。
-            _renderer.UpdateCamera(_map, _battle, _player, _renderAlpha);
+            _effects.Clear();
+            ViewBuilder.Build(_view, _battle, _player, _renderAlpha, _logicTicks, _logicFps,
+                              App.SelectedLevel, _effects);
+            _renderer.UpdateCamera(_view);
 
             // 冒烟夹具：跳过战斗直接验证事件 → GameOverScene → 按钮路由。
             GameResultKind forced = ReadForcedResult();
@@ -124,7 +124,7 @@ namespace JoyGame.Scenes
             if (!_cfg.Authoritative) return;
 
             _battle.Start();
-            if (!_hasLocalInput) return;
+            if (!_cfg.LocalPlayer) return;
 
             if (_cfg.Transport == NetTransport.None)
             {
@@ -155,10 +155,12 @@ namespace JoyGame.Scenes
         /// <summary>模式差异③：只有本地玩家才建输入、暂停与触屏操作层。</summary>
         private void CreateLocalUi()
         {
-            if (!_hasLocalInput) return;
+            if (!_cfg.LocalPlayer) return;
 
             _inputState = new GameplayInputState();
-            _pauseLayer = new PauseComponent(App, _inputState, _pauseSimOnOpen, _renderer);
+            // 联机暂停不能冻结模拟，否则双端帧号发散；只有单机停表。
+            _pauseLayer = new PauseComponent(App, _inputState,
+                                             _cfg.Transport == NetTransport.None, _renderer);
             _gcl = new TouchControls(App, _inputState, () => _pauseLayer.Open());
         }
 
@@ -230,12 +232,6 @@ namespace JoyGame.Scenes
             if (simPaused) _accumulator = 0f;
             else _accumulator += dt;
 
-            if (!simPaused)
-            {
-                _renderer.UpdateAnimation(dt, _battle, _player,
-                                          _inputState != null ? _inputState.Mask : 0);
-            }
-
             int guard = 0;
             while (_accumulator >= GameConfig.FixedTimestep && guard++ < 8)
             {
@@ -252,11 +248,21 @@ namespace JoyGame.Scenes
                 _logicFpsTimer = 0f;
             }
 
-            // 逻辑跑完后按累加器余量算插值系数，再让相机跟随插值后的玩家。
+            // 逻辑跑完后按累加器余量算插值系数，再构建只读渲染视图。
             // 暂停时余量被清零，强制取 1 冻结在当前逻辑帧，避免画面回退一帧。
             _renderAlpha = simPaused ? 1f
                 : Clamp(_accumulator / GameConfig.FixedTimestep, 0f, 1f);
-            _renderer.UpdateCamera(_map, _battle, _player, _renderAlpha);
+            // 特效生命周期属于渲染侧；单机暂停时与旧逻辑一样冻结。
+            if (!simPaused) _effects.Advance(dt);
+            if (_battle != null) _effects.Consume(_battle.OutgoingHealBursts);
+            ViewBuilder.Build(_view, _battle, _player, _renderAlpha, _logicTicks, _logicFps,
+                              App.SelectedLevel, _effects);
+            if (!simPaused)
+            {
+                _renderer.UpdateAnimation(dt, _view,
+                                          _inputState != null ? _inputState.Mask : 0);
+            }
+            _renderer.UpdateCamera(_view);
         }
 
         /// <summary>
@@ -371,7 +377,7 @@ namespace JoyGame.Scenes
 
         public override void Render()
         {
-            _renderer.Render(_map, _battle, _player, _renderAlpha, _logicTicks, _logicFps);
+            if (_view != null) _renderer.Render(_view);
             // 暂停菜单打开时不再画右上角「||」，避免和模板一样在菜单后残留一个暂停按钮。
             if (_gcl != null) _gcl.Render(_pauseLayer == null || !_pauseLayer.IsOpen);
             if (_pauseLayer != null) _pauseLayer.Render();   // 暂停菜单在最上层

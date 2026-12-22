@@ -17,19 +17,24 @@ namespace JoyGame.Game
         private static readonly Fp KnockbackDt = Joy.JMath.Fixed.FromFloat(GameConfig.FixedTimestep);
         private static readonly Fp KnockbackDecay = Joy.JMath.Fixed.FromFloat(GameConfig.KnockbackDecay);
 
-        public int Id;
-        public Fp X;
+        // ---- 身份与坐标 ----
+        public int Id;                 // NextEntityId 分配的实体 ID；快照/校验和按它关联
+        public Fp X;                   // 碰撞盒左上角，Q32.32 定点
         public Fp Y;
-        public Fp PrevX;
+        public Fp PrevX;               // 上一逻辑帧坐标，供 30Hz → 渲染帧插值
         public Fp PrevY;
-        public Fp Width;
+        public Fp Width;               // 碰撞盒尺寸
         public Fp Height;
+
+        // ---- 生命与状态 ----
         public int Hp;
         public int MaxHp;
-        public int FaceDir = 1;      // 0=下 1=左 2=右 3=上
-        public int InvulnTicks;
-        public int KnockbackTicks;
-        public Fp KnockbackVx;
+        public int FaceDir = 1;        // 0=下 1=左 2=右 3=上
+        public int InvulnTicks;        // 出生/受击无敌剩余 tick
+
+        // ---- 击退 ----
+        public int KnockbackTicks;     // 剩余击退 tick；>0 时每帧按速度位移并衰减
+        public Fp KnockbackVx;         // 击退速度，单位：格/秒
         public Fp KnockbackVy;
 
         public bool Dead => Hp <= 0;

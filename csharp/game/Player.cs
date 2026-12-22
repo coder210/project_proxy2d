@@ -27,8 +27,11 @@ namespace JoyGame.Game
     {
         // 与当前 PlayScene / input_consume_join_system 一致：0.8 格碰撞盒。
         private const float SizeCells = 0.8f;
+        // Dash 分步的格长；逻辑内只用 Fp，配置里的 float 在调用侧转换。
+        private static readonly Fp DashStepCells = Joy.JMath.Fixed.FromFloat(0.25f);
 
-        public readonly Fp SpawnX;
+        // ---- 构造期配置（来自 CharacterDef / WeaponCatalog，只读） ----
+        public readonly Fp SpawnX;     // 地图出生点中心；碰撞盒左上角由它减去半宽得到
         public readonly Fp SpawnY;
         public readonly string Weapon;
         public readonly WeaponDef WeaponInfo;
@@ -37,26 +40,29 @@ namespace JoyGame.Game
         public readonly CombatProfile Primary;
         /// <summary>技能档案（J/X）：来自角色配置的 secondary 块。</summary>
         public readonly CombatProfile Secondary;
-        public readonly Fp MoveStep;
-        public readonly Fp DiagonalStep;
+        public readonly Fp MoveStep;      // 每逻辑帧移动距离，格/帧
+        public readonly Fp DiagonalStep;  // 斜向移动距离，已乘对角系数
 
         /// <summary>本地玩家槽位（单机/房主为 1），命令帧按此槽位绑定输入。</summary>
         public int Slot;
         /// <summary>角色配置下标；快照下发与远端玩家渲染用。</summary>
         public readonly int CharId;
 
-        public uint MoveBits;
-        public int AimYaw = -1;
-        public bool AttackPressed;
-        public bool SkillPressed;
-        public int AttackTimer;
-        public int AttackDir;         // 攻击爆发时锁定的 4 向（0=下 1=左 2=右 3=上）
+        // ---- 每逻辑帧命令：由 MatchState.ApplyNetworkInputs / SetCommand 写入 ----
+        public uint MoveBits;          // 低 4 位方向掩码，见 Protocol.InputUp/Down/Left/Right
+        public int AimYaw = -1;        // 量化瞄准角 0..255；-1 表示尚未锁定
+        public bool AttackPressed;     // 本帧普攻沿，Tick 后清零
+        public bool SkillPressed;      // 本帧技能沿，Tick 后清零
+
+        // ---- 攻击与生存计时 ----
+        public int AttackTimer;        // 攻击动作剩余 tick
+        public int AttackDir;          // 攻击爆发时锁定的 4 向（0=下 1=左 2=右 3=上）
         /// <summary>本次攻击用的是哪一档：0=普攻 1=技能（纯表现，供武器动画区分）。</summary>
         public int AttackSkill;
-        public int ArrowGoneTicks;    // 弓：空弦帧剩余 tick（纯表现，供持握渲染）
-        public int PrimaryCooldown;   // 普攻冷却
-        public int SkillCooldown;     // 技能冷却
-        public int DeathTimer;
+        public int ArrowGoneTicks;     // 弓：空弦帧剩余 tick（纯表现，供持握渲染）
+        public int PrimaryCooldown;    // 普攻冷却剩余 tick
+        public int SkillCooldown;      // 技能冷却剩余 tick
+        public int DeathTimer;         // 死亡到复活的倒计时
         /// <summary>本逻辑帧发射的弹种：-1=没发射 0=箭 1=魔法弹（纯表现，供音效/渲染）。</summary>
         public int FiredKind = -1;
 
@@ -181,7 +187,7 @@ namespace JoyGame.Game
                     break;
 
                 case CombatMode.Bash:
-                    Dash(world.Map, AttackDir, combat.Dash);
+                    Dash(world.Map, AttackDir, Joy.JMath.Fixed.FromFloat(combat.Dash));
                     world.PlayerBash(this, AttackDir, combat);
                     break;
 
@@ -219,16 +225,17 @@ namespace JoyGame.Game
         }
 
         /// <summary>盾撞前冲：分小步调用 Move，避免一次跨过墙体/穿过敌人。</summary>
-        public void Dash(LevelMap map, int dir, float cells)
+        public void Dash(LevelMap map, int dir, Fp cells)
         {
-            if (map == null || cells <= 0f) return;
+            if (map == null || cells <= 0) return;
 
-            const float stepCells = 0.25f;
-            int steps = (int)System.Math.Ceiling(cells / stepCells);
+            int steps = Joy.JMath.Fixed.FloorToInt(
+                Joy.JMath.Fixed.Div(cells, DashStepCells));
+            if (Joy.JMath.Fixed.Mul(Joy.JMath.Fixed.FromInt(steps), DashStepCells) < cells)
+                steps++;
             if (steps < 1) steps = 1;
 
-            Fp stepLen = Joy.JMath.Fixed.Div(Joy.JMath.Fixed.FromFloat(cells),
-                                             Joy.JMath.Fixed.FromInt(steps));
+            Fp stepLen = Joy.JMath.Fixed.Div(cells, Joy.JMath.Fixed.FromInt(steps));
             FaceVector(dir, out Fp ux, out Fp uy);
             for (int i = 0; i < steps; i++)
                 Move(map, Joy.JMath.Fixed.Mul(ux, stepLen), Joy.JMath.Fixed.Mul(uy, stepLen));

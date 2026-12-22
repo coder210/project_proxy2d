@@ -33,7 +33,10 @@ namespace JoyGame.Game
         private const int MaxLeaves = 32;
         private const int MaxInputs = 64;
         private const int MaxFramesPerForward = 8;
-        /// <summary>客户端断线后重试间隔（秒）。</summary>
+        /// <summary>
+        /// 客户端断线后重试间隔（秒）。重连/超时是挂钟时间，不参与锁步，
+        /// 因此用 float 而非 Fp；逻辑世界本身不保存 float 状态。
+        /// </summary>
         private const float ReconnectInterval = 1.0f;
         /// <summary>单次建链超时（秒）：超时未收到 Connected 就销毁重试。</summary>
         private const float ConnectTimeout = 5.0f;

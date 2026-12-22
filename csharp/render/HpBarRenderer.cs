@@ -57,7 +57,7 @@ namespace JoyGame.Render
         /// 玩家血条：与敌人一致，水平悬浮在精灵正上方，避免贴住武器/身体；
         /// 填充色取角色主色（characters.json 的 color），不随血量变色。
         /// </summary>
-        public void DrawPlayer(Player player, float sx, float sy, float cell, float spriteHeightPx)
+        public void DrawPlayer(ViewPlayer player, float sx, float sy, float cell, float spriteHeightPx)
         {
             if (player == null || player.Dead) return;
             float ratio = player.MaxHp > 0 ? (float)player.Hp / player.MaxHp : 0f;
@@ -77,7 +77,7 @@ namespace JoyGame.Render
         }
 
         /// <summary>敌人血条：水平悬浮在精灵正上方，固定朱砂红。</summary>
-        public void DrawEnemy(Enemy enemy, float sx, float sy, float cell, float spriteHeightPx)
+        public void DrawEnemy(ViewEnemy enemy, float sx, float sy, float cell, float spriteHeightPx)
         {
             if (enemy == null) return;
             float ratio = enemy.MaxHp > 0 ? (float)enemy.Hp / enemy.MaxHp : 0f;

@@ -18,30 +18,33 @@ namespace JoyGame.Game
         private static readonly Fp ArriveThreshold = Joy.JMath.Fixed.FromFloat(GameConfig.AiArriveThreshold);
         private static readonly Fp Two = Joy.JMath.Fixed.FromInt(2);
 
-        public readonly int SpawnIdx;
-        public readonly Fp SpawnCenterX;
+        // ---- 构造期配置（来自 SpawnDef / GameConfig，只读） ----
+        public readonly int SpawnIdx;      // 对应 LevelMap 的出生点下标，快照用 AiType 字段携带
+        public readonly Fp SpawnCenterX;   // 出生点中心；碰撞盒左上角由它减去半宽/半高得到
         public readonly Fp SpawnCenterY;
-        public readonly Fp PatrolRadius;
-        public readonly Fp DetectRadius;
-        public readonly Fp AttackRadius;
+        public readonly Fp PatrolRadius;   // 巡逻半径
+        public readonly Fp DetectRadius;   // 发现玩家半径
+        public readonly Fp AttackRadius;   // 进入近战半径
         /// <summary>半径平方在构造时算好：Tick 每帧都要比较距离，省掉两次乘法。</summary>
         public readonly Fp DetectRadiusSq;
         public readonly Fp AttackRadiusSq;
-        public readonly Fp MoveStep;
+        public readonly Fp MoveStep;       // 每逻辑帧移动距离，格/帧
 
+        // ---- AI 运行时状态 ----
         // 0=巡逻 1=追击 2=攻击
         public int AiState;
-        public int AiTimer;
-        public int AttackTimer;
-        public Fp TargetX;
+        public int AiTimer;                // 巡逻点切换计时
+        public int AttackTimer;            // 近战攻击冷却剩余 tick
+        public Fp TargetX;                 // 当前目标点（定点坐标）
         public Fp TargetY;
-        public int TargetGx;
+        public int TargetGx;               // 当前目标格坐标，供 A* 使用
         public int TargetGy;
 
-        public readonly List<int> Path = new List<int>();
-        public int PathIndex;
-        public bool PathDirty;
-        public int RepathCooldown;
+        // ---- 寻路状态：必须随快照恢复，否则客户端 loading 后会永久偏移 ----
+        public readonly List<int> Path = new List<int>();  // A* 路径格索引
+        public int PathIndex;              // 当前走到路径的第几个点
+        public bool PathDirty;             // 需要重新寻路
+        public int RepathCooldown;         // 重新寻路冷却，避免每帧重算
 
         public Enemy(int id, LevelMap.SpawnDef def, int spawnIdx)
         {

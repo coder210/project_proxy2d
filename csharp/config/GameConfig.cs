@@ -4,6 +4,7 @@ namespace JoyGame.Config
     /// 模板玩法常量（components/health_component.h、action_state_component.h、
     /// systems/ai_system.h、spawn_def.h、player_shoot_system.h、bullet_component.h）。
     /// 逻辑坐标单位与模板一致：1 格 = fp One；渲染时 1 格 = PixelsPerCell 像素。
+    /// 本类的 float 都是作者配置/秒数；进入逻辑实体时统一 FromFloat 转 Fp，逻辑状态本身不保存 float。
     /// </summary>
     internal static class GameConfig
     {

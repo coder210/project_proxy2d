@@ -26,8 +26,8 @@ namespace JoyGame.Game
         public readonly List<Player> Players = new List<Player>();
         public readonly List<Enemy> Enemies = new List<Enemy>();
         public readonly List<Bullet> Bullets = new List<Bullet>();
-        /// <summary>治疗波特效（纯表现，不参与校验和）：随逻辑帧衰减。</summary>
-        public readonly List<HealBurst> HealBursts = new List<HealBurst>();
+        /// <summary>治疗波表现事件出站队列：逻辑只发 Fp 数据，不保存特效状态。</summary>
+        public readonly List<HealBurstEvent> OutgoingHealBursts = new List<HealBurstEvent>();
         public Lcg Rng;
 
         public int RandomSeed;
@@ -192,7 +192,7 @@ namespace JoyGame.Game
             Players.Clear();
             Enemies.Clear();
             Bullets.Clear();
-            HealBursts.Clear();
+            OutgoingHealBursts.Clear();
             Kills = 0;
             FrameId = 0;
             Result = BattleResult.None;
@@ -292,14 +292,8 @@ namespace JoyGame.Game
                 p.Hp = System.Math.Min(p.MaxHp, p.Hp + combat.HealAmount);
             }
 
-            HealBursts.Add(new HealBurst
-            {
-                X = caster.CenterX,
-                Y = caster.CenterY,
-                Radius = combat.HealRadius,
-                Ticks = HealBurstLifeTicks,
-                Life = HealBurstLifeTicks,
-            });
+            OutgoingHealBursts.Add(new HealBurstEvent(
+                caster.CenterX, caster.CenterY, radius, HealBurstLifeTicks));
         }
 
         private const int HealBurstLifeTicks = 15;
@@ -485,10 +479,6 @@ namespace JoyGame.Game
                 if (Bullets[i].Removed) Bullets.RemoveAt(i);
             }
 
-            for (int i = HealBursts.Count - 1; i >= 0; i--)
-            {
-                if (--HealBursts[i].Ticks <= 0) HealBursts.RemoveAt(i);
-            }
         }
 
         private void EvaluateResult()
@@ -501,13 +491,23 @@ namespace JoyGame.Game
         }
     }
 
-    /// <summary>治疗波的扩散特效：只用于渲染，逻辑上按期数衰减。</summary>
-    internal sealed class HealBurst
+    /// <summary>
+    /// 逻辑 → 渲染的治疗波表现事件。只携带 Fp 坐标/半径和逻辑期数，
+    /// 生命周期与 float 进度由渲染侧的 RenderEffectQueue 管理。
+    /// </summary>
+    internal readonly struct HealBurstEvent
     {
-        public Fp X;
-        public Fp Y;
-        public float Radius;
-        public int Ticks;
-        public int Life;
+        public readonly Fp X;
+        public readonly Fp Y;
+        public readonly Fp Radius;
+        public readonly int LifeTicks;
+
+        public HealBurstEvent(Fp x, Fp y, Fp radius, int lifeTicks)
+        {
+            X = x;
+            Y = y;
+            Radius = radius;
+            LifeTicks = lifeTicks;
+        }
     }
 }

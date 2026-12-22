@@ -53,7 +53,7 @@ namespace JoyGame.Render
         /// 在角色中心 (cx, cy) 处绘制其固定武器。roleScale 与角色帧同基准，
         /// pixelsPerMeter 用于把 weapons.json 的米制握距换算到当前画布。
         /// </summary>
-        public void Draw(Player player, float cx, float cy, float roleScale,
+        public void Draw(ViewPlayer player, float cx, float cy, float roleScale,
                          float pixelsPerMeter, bool flipH)
         {
             if (player == null) return;
