@@ -1,11 +1,11 @@
 using System;
-using Proxy2D.Audio;
-using Proxy2D.Input;
-using Proxy2D.Render;
-using Proxy2D.Scenes;
+using ProjectProxy2D.Audio;
+using ProjectProxy2D.Input;
+using ProjectProxy2D.Render;
+using ProjectProxy2D.Scenes;
 using Button = Sloth.R2d.Button;
 
-namespace Proxy2D.Components
+namespace ProjectProxy2D.Components
 {
     /// <summary>
     /// 模板 layers/menu_layer.cpp 的移植：

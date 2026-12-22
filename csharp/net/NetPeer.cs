@@ -3,7 +3,7 @@ using NetMessage = Sloth.Net.NetMessage;
 using Netclient = Sloth.Net.Netclient;
 using Netserver = Sloth.Net.Netserver;
 
-namespace Proxy2D.Net
+namespace ProjectProxy2D.Net
 {
     /// <summary>服务端类型，值对齐 joy jtypes.h 的 joy_net_server_type。</summary>
     public enum NetServerType

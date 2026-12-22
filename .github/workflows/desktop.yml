@@ -96,7 +96,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          dotnet restore csharp/Proxy2D.csproj 2>&1 | tee restore.log
+          dotnet restore csharp/ProjectProxy2D.csproj 2>&1 | tee restore.log
 
       - name: Build
         shell: bash

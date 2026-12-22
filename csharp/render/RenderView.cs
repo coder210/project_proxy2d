@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using Proxy2D.Config;
-using Proxy2D.Game;
-using Proxy2D.World;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.Game;
+using ProjectProxy2D.World;
 
-namespace Proxy2D.Render
+namespace ProjectProxy2D.Render
 {
     /// <summary>
     /// 逻辑世界到渲染层的单向视图。这里只存 float / int / 配置引用，

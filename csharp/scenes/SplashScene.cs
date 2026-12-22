@@ -1,9 +1,9 @@
-using Proxy2D.Config;
-using Proxy2D.Render;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.Render;
 using Image = Sloth.R2d.Image;
 using Scene = Sloth.Scene.Scene;
 
-namespace Proxy2D.Scenes
+namespace ProjectProxy2D.Scenes
 {
     /// <summary>
     /// 模板 scenes/splash_scene.cpp 的 1:1 移植。

@@ -1,8 +1,8 @@
 using System;
-using Proxy2D.Config;
-using Proxy2D.World;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.World;
 
-namespace Proxy2D.Game
+namespace ProjectProxy2D.Game
 {
     /// <summary>
     /// 模板 spawn_enemy_system + enemy_maintain_system 的 OOP 版本：

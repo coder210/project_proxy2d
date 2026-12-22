@@ -1,8 +1,8 @@
 
-using Proxy2D.Input;
+using ProjectProxy2D.Input;
 using SceneManager = Sloth.Scene.SceneManager;
 
-namespace Proxy2D.Scenes
+namespace ProjectProxy2D.Scenes
 {
     /// <summary>
     /// 模板 scenes/scene.h 的 C# 移植：场景基类由 SceneManager 管理生命周期，

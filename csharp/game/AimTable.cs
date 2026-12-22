@@ -1,5 +1,5 @@
 
-namespace Proxy2D.Game
+namespace ProjectProxy2D.Game
 {
     /// <summary>
     /// 模板 aim_yaw_dir 的 C# 版本：255 个离散朝向，用引擎定点 sin/cos 建表，

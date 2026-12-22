@@ -1,11 +1,11 @@
 using System.Text;
-using Proxy2D.Config;
-using Proxy2D.Render;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.Render;
 using Font = Sloth.R2d.Font;
 using R2d = Sloth.R2d.R2dRenderer;
 using Scene = Sloth.Scene.Scene;
 
-namespace Proxy2D.Scenes
+namespace ProjectProxy2D.Scenes
 {
     /// <summary>
     /// 模板 scenes/loading_scene.cpp 的 C# 移植：

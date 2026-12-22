@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 
-using Proxy2D.Net;
+using ProjectProxy2D.Net;
 
-namespace Proxy2D.Smoke
+namespace ProjectProxy2D.Smoke
 {
     /// <summary>
     /// 网络底层自检（只在 --net-smoke 下运行）：

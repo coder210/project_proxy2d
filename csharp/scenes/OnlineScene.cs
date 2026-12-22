@@ -1,16 +1,16 @@
 using System;
-using Proxy2D.Config;
-using Proxy2D.Audio;
-using Proxy2D.Input;
-using Proxy2D.Net;
-using Proxy2D.Render;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.Audio;
+using ProjectProxy2D.Input;
+using ProjectProxy2D.Net;
+using ProjectProxy2D.Render;
 using Button = Sloth.R2d.Button;
 using Font = Sloth.R2d.Font;
 using Inputbox = Sloth.R2d.Inputbox;
 using R2d = Sloth.R2d.R2dRenderer;
 using Scene = Sloth.Scene.Scene;
 
-namespace Proxy2D.Scenes
+namespace ProjectProxy2D.Scenes
 {
     /// <summary>
     /// 模板 scenes/online_scene.cpp 的 C# 移植：

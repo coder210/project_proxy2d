@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Proxy2D.Net
+namespace ProjectProxy2D.Net
 {
     /// <summary>
     /// 冒险游戏帧同步协议（逐条移植模板 protocol.h，msgpack 载荷字节级兼容）。

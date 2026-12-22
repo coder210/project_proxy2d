@@ -1,10 +1,10 @@
 using System.Collections.Generic;
-using Proxy2D.Config;
-using Proxy2D.Net;
-using Proxy2D.World;
-using Proxy2D.Numerics;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.Net;
+using ProjectProxy2D.World;
+using ProjectProxy2D.Numerics;
 
-namespace Proxy2D.Game
+namespace ProjectProxy2D.Game
 {
     internal enum BattleResult
     {

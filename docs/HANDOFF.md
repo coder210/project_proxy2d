@@ -21,7 +21,7 @@
 | 路径 | 说明 |
 | --- | --- |
 | `e:\c++\project_proxy2d` | 主仓（C++ 宿主 + C# 游戏） |
-| `csharp/` | 全部 C# 代码，工程 `csharp/Proxy2D.csproj` |
+| `csharp/` | 全部 C# 代码，工程 `csharp/ProjectProxy2D.csproj` |
 | `third_party/slothlite` | slothlite 引擎子模块（**有未提交改动，见 §3.5**） |
 | `levels/levelN.tmj` | Tiled 地图，目前只有 1、6、7、8 |
 | `assets/data/*.json` | 角色/武器/资源数据 |
@@ -36,7 +36,7 @@ cd /e/c++/project_proxy2d
 
 # 1) C#（0 错误；仅 SplashScene 两条 CS0414 警告）
 env -u http_proxy -u HTTP_PROXY -u https_proxy -u HTTPS_PROXY \
-  dotnet build csharp/Proxy2D.csproj -c Debug
+  dotnet build csharp/ProjectProxy2D.csproj -c Debug
 
 # 2) 原生宿主（会把 C# 发布产物部署到 assets）
 env -u http_proxy -u HTTP_PROXY -u https_proxy -u HTTPS_PROXY \
@@ -111,7 +111,7 @@ UI 组件：`csharp/components/MenuComponent.cs`、`PauseComponent.cs`、`TouchC
 
 ### 2.3 网络底层（已完成，已编译）
 
-新增目录 `csharp/net/`，已在 `Proxy2D.csproj` 中通过 `net\**\*.cs` 纳入编译：
+新增目录 `csharp/net/`，已在 `ProjectProxy2D.csproj` 中通过 `net\**\*.cs` 纳入编译：
 
 | 文件 | 内容 |
 | --- | --- |
@@ -129,7 +129,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/slothlite/src/jcodec.h` �
 
 ### 2.4 玩法数据
 
-- `csharp/world/LevelMap.cs`（`Proxy2D.World`，关卡数据）：模板 `map_def.h + spawn_def.h` 的移植。提供 `Width/Height/Grid/PlayerCell/EnemyCells/EnemyCount`、`At(x,y)`、`Collidable(x,y)`、`EnemyTotal(level)`、`EnemyDefs()`（含 `PatrolRadius/DetectRadius/AttackRadius`）、`PlayerSpawn(out x,out y)`、按关卡缓存。
+- `csharp/world/LevelMap.cs`（`ProjectProxy2D.World`，关卡数据）：模板 `map_def.h + spawn_def.h` 的移植。提供 `Width/Height/Grid/PlayerCell/EnemyCells/EnemyCount`、`At(x,y)`、`Collidable(x,y)`、`EnemyTotal(level)`、`EnemyDefs()`（含 `PatrolRadius/DetectRadius/AttackRadius`）、`PlayerSpawn(out x,out y)`、按关卡缓存。
 - `csharp/config/`：`CharacterCatalog`、`WeaponCatalog`、`GameConfig`（模板常量集合）、`LevelCatalog`。
 
 ---
@@ -148,10 +148,10 @@ msgpack 已统一走 joy IDL 生成链：`third_party/slothlite/src/jcodec.h` �
 
 早期未完成移植的 5 个 `csharp/components/*` 与 12 个 `csharp/systems/*` 底稿已在提交 `151f6dd` 删除（共 1768 行）。当前战斗核心是 `csharp/game/` 的 OOP 聚合根 `MatchState`（取代模板的 registry + 多 System 调度），`Protocol.Entity` 只是联机快照的线格式，不是 ECS 实体。
 
-保留下来的 3 个文件已按职责重排，并全部纳入 `csharp/Proxy2D.csproj` 编译：
+保留下来的 3 个文件已按职责重排，并全部纳入 `csharp/ProjectProxy2D.csproj` 编译：
 
-- `csharp/world/LevelMap.cs` → `Proxy2D.World`：tilemap → 格网/出生点
-- `csharp/render/PlayerAnimator.cs`、`HeldWeaponRenderer.cs` → `Proxy2D.Render`：纯渲染辅助
+- `csharp/world/LevelMap.cs` → `ProjectProxy2D.World`：tilemap → 格网/出生点
+- `csharp/render/PlayerAnimator.cs`、`HeldWeaponRenderer.cs` → `ProjectProxy2D.Render`：纯渲染辅助
 
 目录名不再使用 `systems/` / `components/`；它们是模板对照坐标，不代表 C# 侧存在 ECS。
 
@@ -169,7 +169,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/slothlite/src/jcodec.h` �
 以下清单记录的是当时的未提交成果，**不要回滚**；当前主仓与 joy 子模块工作区均已干净，改动已提交并推送。
 
 - 主仓（未跟踪）：`csharp/net/`、`csharp/smoke/NetSmokeCheck.cs`、`csharp/scenes/{CharacterSelect,LevelSelect,Loading,Online}Scene.cs`、`csharp/runtime/LanDiscovery.cs`、`csharp/config/WeaponCatalog.cs`、`assets/sprites/characters/`
-- 主仓（已改）：`csharp/Proxy2D.csproj`、`csharp/runtime/{GameApp,InputFrame,GameEntry,SettingsStore}.cs`、`csharp/config/CharacterCatalog.cs`、`csharp/scenes/SettingsScene.cs`、`csharp/world/LevelMap.cs`
+- 主仓（已改）：`csharp/ProjectProxy2D.csproj`、`csharp/runtime/{GameApp,InputFrame,GameEntry,SettingsStore}.cs`、`csharp/config/CharacterCatalog.cs`、`csharp/scenes/SettingsScene.cs`、`csharp/world/LevelMap.cs`
 - joy 子模块（已改）：`src/jr2d.{c,h}`、`api/idl/joy.idl`、`api/generated/*`、`modules/cs/bindings/api/api_generated.c`、`modules/cs/scripts/Api.generated.cs`、`api/generated/coverage.md`
 - 未跟踪的 `--verbose/` 目录来源不明，不要提交，可忽略/询问后再删。
 
@@ -220,7 +220,7 @@ msgpack 已统一走 joy IDL 生成链：`third_party/slothlite/src/jcodec.h` �
 
 需要的组件（模板 `components/`）：`id`、`logic_position/rect/velocity`、`player`、`player_event_input`、`player_state_input`、`enemy`、`ai`、`action_state`、`health`、`bullet`、`knockback`、`pathfinding`、`net`、`net_session`、`global_state`、`game_runtime`、`connection`、`spawn_point`。
 
-旧 `csharp/systems/` 与 `csharp/components/` 底稿已删除；当前实现是 `csharp/game/` 的 OOP 聚合根，保留的关卡数据与渲染辅助分别在 `csharp/world/`（`Proxy2D.World`）与 `csharp/render/`（`Proxy2D.Render`）。
+旧 `csharp/systems/` 与 `csharp/components/` 底稿已删除；当前实现是 `csharp/game/` 的 OOP 聚合根，保留的关卡数据与渲染辅助分别在 `csharp/world/`（`ProjectProxy2D.World`）与 `csharp/render/`（`ProjectProxy2D.Render`）。
 
 ### 阶段 D：帧同步网络接入
 

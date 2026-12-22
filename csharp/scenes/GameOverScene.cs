@@ -1,16 +1,16 @@
 using System;
 using System.Globalization;
 using System.Text;
-using Proxy2D.Config;
-using Proxy2D.Audio;
-using Proxy2D.Input;
-using Proxy2D.Render;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.Audio;
+using ProjectProxy2D.Input;
+using ProjectProxy2D.Render;
 using Button = Sloth.R2d.Button;
 using Font = Sloth.R2d.Font;
 using R2d = Sloth.R2d.R2dRenderer;
 using Scene = Sloth.Scene.Scene;
 
-namespace Proxy2D.Scenes
+namespace ProjectProxy2D.Scenes
 {
     /// <summary>一局的结算类型；模板只有 Victory，这里扩展成通用结束结果。</summary>
     internal enum GameResultKind

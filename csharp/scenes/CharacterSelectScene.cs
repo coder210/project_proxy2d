@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
-using Proxy2D.Config;
-using Proxy2D.Audio;
-using Proxy2D.Input;
-using Proxy2D.Render;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.Audio;
+using ProjectProxy2D.Input;
+using ProjectProxy2D.Render;
 using Button = Sloth.R2d.Button;
 using Font = Sloth.R2d.Font;
 using Image = Sloth.R2d.Image;
@@ -14,7 +14,7 @@ using R2d = Sloth.R2d.R2dRenderer;
 using Scrollview = Sloth.R2d.Scrollview;
 using Scene = Sloth.Scene.Scene;
 
-namespace Proxy2D.Scenes
+namespace ProjectProxy2D.Scenes
 {
     internal enum GameModeKind
     {

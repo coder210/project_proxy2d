@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using Proxy2D.Config;
-using Proxy2D.World;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.World;
 
-namespace Proxy2D.Game
+namespace ProjectProxy2D.Game
 {
     /// <summary>
     /// 敌人：AI 状态机 + A* 追击 + 近战攻击。

@@ -1,14 +1,14 @@
 using System;
 using System.IO;
 using System.Reflection;
-using Proxy2D.Config;
-using Proxy2D.Input;
-using Proxy2D.Render;
-using Proxy2D.Scenes;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.Input;
+using ProjectProxy2D.Render;
+using ProjectProxy2D.Scenes;
 using ComboboxInput = Sloth.R2d.ComboboxInput;
 using Inputbox = Sloth.R2d.Inputbox;
 
-namespace Proxy2D.Smoke
+namespace ProjectProxy2D.Smoke
 {
     /// <summary>
     /// 设置页输入回归（只在 PROXY2D_SETTINGS_SMOKE=1 下运行）：

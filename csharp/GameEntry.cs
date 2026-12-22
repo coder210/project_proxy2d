@@ -1,11 +1,11 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using Proxy2D.Smoke;
-using Proxy2D.Scenes;
+using ProjectProxy2D.Smoke;
+using ProjectProxy2D.Scenes;
 using Env = Sloth.Core.Env;
 
-namespace Proxy2D
+namespace ProjectProxy2D
 {
     /// <summary>
     /// native 宿主与 C# 之间的唯一入口边界。

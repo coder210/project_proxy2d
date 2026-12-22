@@ -1,6 +1,6 @@
 using LcgNum = Sloth.Core.LcgNum;
 
-namespace Proxy2D.Numerics
+namespace ProjectProxy2D.Numerics
 {
     /// <summary>
     /// joy LcgRandom 的薄封装：算法与状态全部在 joy 侧，C# 只保留

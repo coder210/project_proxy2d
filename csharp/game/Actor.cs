@@ -1,8 +1,8 @@
 using System;
-using Proxy2D.Config;
-using Proxy2D.World;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.World;
 
-namespace Proxy2D.Game
+namespace ProjectProxy2D.Game
 {
     /// <summary>
     /// 取代模板的 LogicPosition + LogicRect + Health 三件套。

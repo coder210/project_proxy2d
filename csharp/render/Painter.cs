@@ -1,12 +1,12 @@
 using System;
 using System.Text;
-using Proxy2D.Scenes;
+using ProjectProxy2D.Scenes;
 using Button = Sloth.R2d.Button;
 using Font = Sloth.R2d.Font;
 using Image = Sloth.R2d.Image;
 using R2d = Sloth.R2d.R2dRenderer;
 
-namespace Proxy2D.Render
+namespace ProjectProxy2D.Render
 {
     /// <summary>
     /// C# 侧的绘制门面，全部走生成链路（Sloth.<域>.<类>.<方法>）。

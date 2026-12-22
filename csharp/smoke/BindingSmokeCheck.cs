@@ -1,18 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using Proxy2D.Config;
-using Proxy2D.Game;
-using Proxy2D.Input;
-using Proxy2D.Numerics;
-using Proxy2D.Scenes;
-using Proxy2D.World;
-using Proxy2D.Components;
-using Proxy2D.Net;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.Game;
+using ProjectProxy2D.Input;
+using ProjectProxy2D.Numerics;
+using ProjectProxy2D.Scenes;
+using ProjectProxy2D.World;
+using ProjectProxy2D.Components;
+using ProjectProxy2D.Net;
 using Scene = Sloth.Scene.Scene;
 
 
-namespace Proxy2D.Smoke
+namespace ProjectProxy2D.Smoke
 {
     /// <summary>
     /// IDL 绑定链路的 C# 侧自检，只在 --smoke 下运行。验证三件事：
@@ -104,8 +104,8 @@ namespace Proxy2D.Smoke
             Sloth.Core.Gamepad.Poll();
             int gamepadCount = Sloth.Core.Gamepad.Count();
             bool gamepadConnected = Sloth.Core.Gamepad.IsConnected(0);
-            float gamepadAxis = Sloth.Core.Gamepad.GetAxis(0, Proxy2DpadSource.AxisLeftX);
-            bool gamepadButton = Sloth.Core.Gamepad.GetButton(0, Proxy2DpadSource.ButtonSouth);
+            float gamepadAxis = Sloth.Core.Gamepad.GetAxis(0, NativeGamepadSource.AxisLeftX);
+            bool gamepadButton = Sloth.Core.Gamepad.GetButton(0, NativeGamepadSource.ButtonSouth);
             bool gamepadOk = gamepadCount >= 0 &&
                              (gamepadConnected || (gamepadAxis == 0f && !gamepadButton));
             _gamepadDetail = "count=" + gamepadCount + " connected=" + gamepadConnected;

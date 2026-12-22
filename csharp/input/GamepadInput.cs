@@ -1,6 +1,6 @@
 using System;
 
-namespace Proxy2D.Input
+namespace ProjectProxy2D.Input
 {
     /// <summary>一帧的手柄快照。轴值与 SDL_GamepadAxis 编码一致，已归一化到 [-1,1]。</summary>
     internal struct GamepadSnapshot
@@ -17,14 +17,14 @@ namespace Proxy2D.Input
         public bool DpadRight;
     }
 
-    /// <summary>输入源抽象：真实手柄走 joy API，冒烟检查可注入假快照。</summary>
+    /// <summary>输入源抽象：真实手柄走 Sloth API，冒烟检查可注入假快照。</summary>
     internal interface IGamepadSource
     {
         GamepadSnapshot Read(int index);
     }
 
     /// <summary>SDL_GamepadAxis / SDL_GamepadButton 在 SDL3 里的固定编码。</summary>
-    internal sealed class Proxy2DpadSource : IGamepadSource
+    internal sealed class NativeGamepadSource : IGamepadSource
     {
         public const int AxisLeftX = 0;
         public const int AxisLeftY = 1;
@@ -62,7 +62,7 @@ namespace Proxy2D.Input
 
     internal static class GamepadInput
     {
-        public static IGamepadSource Source { get; set; } = new Proxy2DpadSource();
+        public static IGamepadSource Source { get; set; } = new NativeGamepadSource();
 
         public static GamepadSnapshot Read(int index = 0)
         {

@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
-using Proxy2D.Config;
-using Proxy2D.Audio;
-using Proxy2D.Input;
-using Proxy2D.Render;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.Audio;
+using ProjectProxy2D.Input;
+using ProjectProxy2D.Render;
 using Button = Sloth.R2d.Button;
 using Checkbox = Sloth.R2d.Checkbox;
 using ComboboxInput = Sloth.R2d.ComboboxInput;
@@ -15,7 +15,7 @@ using R2d = Sloth.R2d.R2dRenderer;
 using Slider = Sloth.R2d.Slider;
 using Scene = Sloth.Scene.Scene;
 
-namespace Proxy2D.Scenes
+namespace ProjectProxy2D.Scenes
 {
     /// <summary>
     /// 模板 scenes/settings_scene.cpp 的 C# 移植。

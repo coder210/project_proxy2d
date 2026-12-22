@@ -1,11 +1,11 @@
 using System;
-using Proxy2D.Config;
-using Proxy2D.Components;
-using Proxy2D.Input;
-using Proxy2D.Render;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.Components;
+using ProjectProxy2D.Input;
+using ProjectProxy2D.Render;
 using Scene = Sloth.Scene.Scene;
 
-namespace Proxy2D.Scenes
+namespace ProjectProxy2D.Scenes
 {
     /// <summary>
     /// 模板 scenes/main_scene.cpp 的 1:1 移植：

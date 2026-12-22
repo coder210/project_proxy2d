@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using Proxy2D.Input;
+using ProjectProxy2D.Input;
 using Scene = Sloth.Scene.Scene;
 
-namespace Proxy2D.Scenes
+namespace ProjectProxy2D.Scenes
 {
     /// <summary>
     /// 模板 scenes/scene_manager.cpp 的 C# 移植：

@@ -1,14 +1,14 @@
 using System;
-using Proxy2D.Config;
-using Proxy2D.Game;
-using Proxy2D.Components;
-using Proxy2D.Net;
-using Proxy2D.World;
-using Proxy2D.Input;
-using Proxy2D.Render;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.Game;
+using ProjectProxy2D.Components;
+using ProjectProxy2D.Net;
+using ProjectProxy2D.World;
+using ProjectProxy2D.Input;
+using ProjectProxy2D.Render;
 using Scene = Sloth.Scene.Scene;
 
-namespace Proxy2D.Scenes
+namespace ProjectProxy2D.Scenes
 {
     /// <summary>
     /// 游戏场景的调度层：把输入、网络、固定步长模拟、渲染和结算按固定顺序串起来。

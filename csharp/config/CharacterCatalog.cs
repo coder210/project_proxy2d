@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
-using Proxy2D.Render;
+using ProjectProxy2D.Render;
 
-namespace Proxy2D.Config
+namespace ProjectProxy2D.Config
 {
     /// <summary>攻击形态：近战、远程投射物、治疗、处决（秒杀单体）、盾撞（前冲+击退）。</summary>
     internal enum CombatMode

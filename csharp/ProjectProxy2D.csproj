@@ -8,7 +8,7 @@
      * 函数指针表绑定需要 unsafe。 -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>SlothGame</AssemblyName>
-    <RootNamespace>Proxy2D</RootNamespace>
+    <RootNamespace>ProjectProxy2D</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Deterministic>true</Deterministic>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>

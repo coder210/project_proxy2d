@@ -1,16 +1,16 @@
 using System;
 using System.Collections.Generic;
-using Proxy2D.Net;
-using Proxy2D.Audio;
-using Proxy2D.Input;
-using Proxy2D.Render;
-using Proxy2D.Scenes;
+using ProjectProxy2D.Net;
+using ProjectProxy2D.Audio;
+using ProjectProxy2D.Input;
+using ProjectProxy2D.Render;
+using ProjectProxy2D.Scenes;
 using Button = Sloth.R2d.Button;
 using Image = Sloth.R2d.Image;
 using Joystick = Sloth.R2d.Joystick;
 using JoystickGetDirectionResult = Sloth.R2d.JoystickGetDirectionResult;
 
-namespace Proxy2D.Components
+namespace ProjectProxy2D.Components
 {
     /// <summary>
     /// 模板 layers/gameplay_controls_layer.cpp 的 joy 控件版：

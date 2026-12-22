@@ -1,9 +1,9 @@
 using System;
 using System.Globalization;
 using System.IO;
-using Proxy2D.Render;
+using ProjectProxy2D.Render;
 
-namespace Proxy2D.Config
+namespace ProjectProxy2D.Config
 {
     /// <summary>
     /// 用户设置（照抄 joy_topdown_template/settings.h + settings.cpp）：

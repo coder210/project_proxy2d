@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
-using Proxy2D.Config;
-using Proxy2D.Game;
-using Proxy2D.Net;
-using Proxy2D.Scenes;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.Game;
+using ProjectProxy2D.Net;
+using ProjectProxy2D.Scenes;
 using Image = Sloth.R2d.Image;
 using R2d = Sloth.R2d.R2dRenderer;
 
-namespace Proxy2D.Render
+namespace ProjectProxy2D.Render
 {
     /// <summary>
     /// 模板 passes/draw_player_pass.h 的 draw_held_weapon() 移植：

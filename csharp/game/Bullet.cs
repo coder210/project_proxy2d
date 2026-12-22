@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using Proxy2D.Config;
+using ProjectProxy2D.Config;
 
-namespace Proxy2D.Game
+namespace ProjectProxy2D.Game
 {
     /// <summary>
     /// 箭/子弹：按秒速度推进，扫掠检测敌人 AABB 与墙体。

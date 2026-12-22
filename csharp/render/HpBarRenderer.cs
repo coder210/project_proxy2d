@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using Proxy2D.Config;
-using Proxy2D.Game;
-using Proxy2D.Scenes;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.Game;
+using ProjectProxy2D.Scenes;
 using Image = Sloth.R2d.Image;
 
-namespace Proxy2D.Render
+namespace ProjectProxy2D.Render
 {
     /// <summary>
     /// 模板 passes/hpbar.h 的移植：玩家/敌人共用的胶囊血条。
