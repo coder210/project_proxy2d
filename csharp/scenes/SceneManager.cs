@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ProjectProxy2D.Input;
 using Scene = Sloth.Scene.Scene;
@@ -10,11 +11,15 @@ namespace ProjectProxy2D.Scenes
     /// requestTransition 只登记 pending，processPending 才真正替换。
     /// 本项目的输入是轮询快照，没有 SDL 用户事件，所以 requestTransition 直接登记，
     /// 由 Tick 末尾 processPending 消费（对应模板收到 TRANSITION_EVENT 后的调用）。
+    ///
+    /// 另提供压栈/弹栈导航（RequestPush / RequestPop）：进入子场景时保留父场景实例，
+    /// 返回时恢复（不重新 Load，不丢编辑态）。设置主页 ↔ 四个设置子场景走这套。
     /// </summary>
     internal sealed class SceneManager
     {
         private Scene _current;
-        private Scene _pending;
+        private Action _pending;
+        private readonly Stack<Scene> _stack = new Stack<Scene>();
         private readonly Queue<KeyValuePair<int, int>> _events = new Queue<KeyValuePair<int, int>>();
 
         /// <summary>模板 push_user_event：场景只入队，事件由宿主统一路由。</summary>
@@ -56,23 +61,52 @@ namespace ProjectProxy2D.Scenes
         /// <summary>只登记目标，不立即替换（模板 setPending）。</summary>
         public void SetPending(Scene next)
         {
-            _pending = next;
+            _pending = next == null ? (Action)null : () => Adopt(ref _current, next);
         }
 
         /// <summary>登记过渡目标（模板 requestTransition；用户事件由 Tick 末尾统一消费）。</summary>
         public void RequestTransition(Scene next)
         {
             if (next == null) return;
-            _pending = next;
+            _pending = () => Adopt(ref _current, next);
+        }
+
+        /// <summary>登记压栈进入子场景：保留当前场景实例，帧末执行。</summary>
+        public void RequestPush(Scene next)
+        {
+            if (next == null) return;
+            _pending = () => PushScene(next);
+        }
+
+        /// <summary>登记弹栈返回父场景：销毁当前子场景，帧末执行。</summary>
+        public void RequestPop()
+        {
+            _pending = PopScene;
+        }
+
+        private void PushScene(Scene next)
+        {
+            if (_current != null) _stack.Push(_current);
+            next.Load();
+            _current = next;
+        }
+
+        private void PopScene()
+        {
+            if (_stack.Count == 0) return;
+            if (_current != null) _current.Destroy();
+            _current = _stack.Pop();
+            // 子场景期间窗口宽度可能变化，恢复时按需重排（Relayout 内部有宽度缓存）。
+            _current.Relayout();
         }
 
         /// <summary>消费 pending（模板 processPending）。</summary>
         public void ProcessPending()
         {
             if (_pending == null) return;
-            Scene next = _pending;
+            Action action = _pending;
             _pending = null;
-            Adopt(ref _current, next);
+            action();
         }
 
         public void HandleEvent(InputFrame input)
@@ -99,6 +133,7 @@ namespace ProjectProxy2D.Scenes
                 _current.Destroy();
                 _current = null;
             }
+            while (_stack.Count > 0) _stack.Pop().Destroy();
             _pending = null;
         }
     }

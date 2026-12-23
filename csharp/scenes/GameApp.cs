@@ -179,17 +179,29 @@ namespace ProjectProxy2D.Scenes
                             break;
                     }
                 }
-                else if (type == SettingsScene.SettingsEvent &&
-                         code == SettingsScene.SettingsBack)
+                else if (type == SettingsNavigation.Event)
                 {
-                    Scenes.Change(new MainScene(this));
-                }
-                else if (type == BindingsScene.BindingsEvent)
-                {
-                    if (code == BindingsScene.BindingsOpen)
-                        Scenes.RequestTransition(new BindingsScene(this));
-                    else if (code == BindingsScene.BindingsBack)
-                        Scenes.RequestTransition(new SettingsScene(this));
+                    switch (code)
+                    {
+                        case SettingsNavigation.BackToMain:
+                            Scenes.Change(new MainScene(this));
+                            break;
+                        case SettingsNavigation.OpenNetwork:
+                            Scenes.RequestPush(new NetworkSettingsScene(this));
+                            break;
+                        case SettingsNavigation.OpenAudio:
+                            Scenes.RequestPush(new AudioSettingsScene(this));
+                            break;
+                        case SettingsNavigation.OpenDisplay:
+                            Scenes.RequestPush(new DisplaySettingsScene(this));
+                            break;
+                        case SettingsNavigation.OpenBindings:
+                            Scenes.RequestPush(new BindingsScene(this));
+                            break;
+                        case SettingsNavigation.BackToSettings:
+                            Scenes.RequestPop();
+                            break;
+                    }
                 }
                 else if (type == OnlineScene.OnlineEvent)
                 {

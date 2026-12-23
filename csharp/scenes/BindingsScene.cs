@@ -2,7 +2,6 @@ using System;
 using ProjectProxy2D.Audio;
 using ProjectProxy2D.Input;
 using ProjectProxy2D.Render;
-using Button = Sloth.R2d.Button;
 using Font = Sloth.R2d.Font;
 using Scene = Sloth.Scene.Scene;
 
@@ -15,17 +14,13 @@ namespace ProjectProxy2D.Scenes
     /// </summary>
     internal sealed class BindingsScene : Scene
     {
-        public const int BindingsEvent = 0x5;
-        public const int BindingsBack = 1;
-        public const int BindingsOpen = 2;
-
         // 只展示已接入运行时的动作；Confirm/Back 保留在默认表里，后续接入菜单时直接放开。
         private const int ActionCount = (int)InputAction.Pause + 1;
         private const float CaptureTimeout = 3f;
 
         private readonly string[] _values = new string[ActionCount];
-        private Button _resetButton;
-        private Button _backButton;
+        private UiButton _resetButton;
+        private UiButton _backButton;
 
         private InputDevice _device = InputDevice.Keyboard;
         private int _capturing = -1;
@@ -44,7 +39,7 @@ namespace ProjectProxy2D.Scenes
         {
             float s = app.Height / 320.0f;
             x = app.UiOffsetX + 176.0f * s;
-            y = (68.0f + row * 24.0f) * s;
+            y = (100.0f + row * 24.0f) * s;
             w = 256.0f * s;
             h = 22.0f * s;
         }
@@ -53,7 +48,7 @@ namespace ProjectProxy2D.Scenes
         {
             float s = app.Height / 320.0f;
             x = app.UiOffsetX + 40.0f * s;
-            y = (68.0f + row * 24.0f) * s;
+            y = (100.0f + row * 24.0f) * s;
             w = 120.0f * s;
             h = 22.0f * s;
         }
@@ -66,17 +61,7 @@ namespace ProjectProxy2D.Scenes
             h = 22.0f * s;
             float centerX = app.UiOffsetX + (240.0f + (gamepad ? 52.0f : -52.0f)) * s;
             x = centerX - w * 0.5f;
-            y = 36.0f * s;
-        }
-
-        private static void BottomCell(GameApp app, bool right, out float x, out float y, out float w, out float h)
-        {
-            float s = app.Height / 320.0f;
-            float centerX = app.UiOffsetX + (right ? 330.0f : 150.0f) * s;
-            x = centerX - 60.0f * s;
-            y = 278.0f * s;
-            w = 120.0f * s;
-            h = 30.0f * s;
+            y = 66.0f * s;
         }
 
         public override void Load()
@@ -99,59 +84,48 @@ namespace ProjectProxy2D.Scenes
 
         private void CreateControls()
         {
-            BottomCell(App, false, out float rx, out float ry, out float rw, out float rh);
-            _resetButton = CreateButton(rx, ry, rw, rh, "恢复默认");
-            BottomCell(App, true, out float bx, out float by, out float bw, out float bh);
-            _backButton = CreateButton(bx, by, bw, bh, "返回");
-        }
-
-        private Button CreateButton(float x, float y, float w, float h, string text)
-        {
-            Button btn = Button.Create(App.R2d,
-                x / App.Width, y / App.Height, w / App.Width, h / App.Height);
-            Sloth.R2d.Button.SetNormalColor(btn, 255, 255, 255, 255);
-            Sloth.R2d.Button.SetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG,
-                                            UiPalette.ButtonHoverB, 255);
-            Sloth.R2d.Button.SetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG,
-                                              UiPalette.ButtonPressedB, 255);
-            Sloth.R2d.Button.SetTextOffset(btn, 0, 2.0f * Scale);
-            Sloth.R2d.Button.SetTextx(btn, App.Content.FontBig, text, 0, 0, 0, 255);
-            return btn;
+            UiLayout.BottomButton(App, false, out float rx, out float ry, out float rw, out float rh);
+            _resetButton = new UiButton(App, rx, ry, rw, rh, "恢复默认");
+            UiLayout.BottomButton(App, true, out float bx, out float by, out float bw, out float bh);
+            _backButton = new UiButton(App, bx, by, bw, bh, "返回");
         }
 
         public override void Update(float dt)
         {
             InputFrame input = App.Input;
-            float mx = input.WindowX;
-            float my = input.WindowY;
             bool click = input.MouseLeftDown;
             bool released = !input.MouseLeft && _prevMouseLeft;
 
-            if (_capturing >= 0)
+            bool wasCapturing = _capturing >= 0;
+            if (wasCapturing)
             {
                 UpdateCapture(dt, input);
             }
             else if (click)
             {
-                HandleClick(mx, my, input.MouseX, input.MouseY);
+                HandleClick(input);
             }
 
             if (released)
             {
-                Sloth.R2d.Button.SetPressed(_resetButton, false);
-                Sloth.R2d.Button.SetPressed(_backButton, false);
+                _resetButton.Release();
+                _backButton.Release();
             }
-            Sloth.R2d.Button.IsHovered(_resetButton, mx, my);
-            Sloth.R2d.Button.IsHovered(_backButton, mx, my);
+            _resetButton.UpdateHover(input);
+            _backButton.UpdateHover(input);
             _hoverRow = HitRow(input.MouseX, input.MouseY);
+
+            // Esc 仅用于取消捕获；非捕获态才作为返回键，避免同帧既取消又返回。
+            if (!wasCapturing && input.GetKeyDown(Scancodes.Escape)) Back();
 
             SyncValues(false);
             _prevMouseLeft = input.MouseLeft;
         }
 
-        private void HandleClick(float windowX, float windowY, float logicalX, float logicalY)
+        private void HandleClick(InputFrame input)
         {
-            if (Sloth.R2d.Button.IsPressed(_resetButton, windowX, windowY))
+            float logicalX = input.MouseX, logicalY = input.MouseY;
+            if (_resetButton.Hit(input))
             {
                 App.Bindings.Store.ResetDefaults();
                 App.Bindings.Store.Save();
@@ -159,10 +133,10 @@ namespace ProjectProxy2D.Scenes
                 App.Audio.PlayUi(UiSoundKind.Click);
                 return;
             }
-            if (Sloth.R2d.Button.IsPressed(_backButton, windowX, windowY))
+            if (_backButton.Hit(input))
             {
                 App.Audio.PlayUi(UiSoundKind.Click);
-                App.Scenes.PostUserEvent(BindingsEvent, BindingsBack);
+                Back();
                 return;
             }
 
@@ -270,6 +244,9 @@ namespace ProjectProxy2D.Scenes
             }
         }
 
+        private void Back() =>
+            App.Scenes.PostUserEvent(SettingsNavigation.Event, SettingsNavigation.BackToSettings);
+
         private string DeviceLabel() => _device == InputDevice.Keyboard ? "键盘" : "手柄";
 
         private string DeviceHint() => _device == InputDevice.Keyboard
@@ -300,11 +277,12 @@ namespace ProjectProxy2D.Scenes
             float s = Scale;
             Painter.Fill(App, 0f, 0f, w, h, UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
 
-            DrawCentered(App.Content.FontTitle, "按键绑定", App.UiOffsetX + w * 0.5f, 10.0f * s);
-            DrawCentered(App.Content.FontBig, _status, App.UiOffsetX + w * 0.5f, 26.0f * s,
-                         _capturing >= 0 ? UiPalette.AccentR : UiPalette.TextR,
-                         _capturing >= 0 ? UiPalette.AccentG : UiPalette.TextG,
-                         _capturing >= 0 ? UiPalette.AccentB : UiPalette.TextB);
+            // 标题与提示分成两行，留出间距；提示用小字作为次级信息。
+            DrawCentered(App.Content.FontTitle, "按键绑定", App.UiOffsetX + w * 0.5f, 24.0f * s);
+            DrawCentered(App.Content.FontSmall, _status, App.UiOffsetX + w * 0.5f, 52.0f * s,
+                         _capturing >= 0 ? UiPalette.AccentR : UiPalette.MutedTextR,
+                         _capturing >= 0 ? UiPalette.AccentG : UiPalette.MutedTextG,
+                         _capturing >= 0 ? UiPalette.AccentB : UiPalette.MutedTextB);
 
             // 设备切换标签
             for (int i = 0; i < 2; i++)
@@ -330,9 +308,9 @@ namespace ProjectProxy2D.Scenes
 
             // 卡片面板
             float panelX = App.UiOffsetX + 24.0f * s;
-            float panelY = 62.0f * s;
+            float panelY = 94.0f * s;
             float panelW = 432.0f * s;
-            float panelH = 180.0f * s;
+            float panelH = 176.0f * s;
             Painter.Fill(App, panelX, panelY, panelW, panelH,
                          UiPalette.PanelFillR, UiPalette.PanelFillG, UiPalette.PanelFillB);
             Painter.Stroke(App, panelX, panelY, panelW, panelH,
@@ -366,8 +344,8 @@ namespace ProjectProxy2D.Scenes
                          UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB);
             }
 
-            Sloth.R2d.Button.Draw(_resetButton);
-            Sloth.R2d.Button.Draw(_backButton);
+            _resetButton.Draw();
+            _backButton.Draw();
         }
 
         private float TextHeight(Font font, string text)
@@ -401,17 +379,10 @@ namespace ProjectProxy2D.Scenes
 
         private void DestroyControls()
         {
-            Free(_resetButton);
-            Free(_backButton);
+            _resetButton?.Destroy();
             _resetButton = null;
+            _backButton?.Destroy();
             _backButton = null;
-        }
-
-        private static void Free(Button btn)
-        {
-            if (btn == null) return;
-            GC.SuppressFinalize(btn);
-            Button.Destroy(btn);
         }
     }
 }

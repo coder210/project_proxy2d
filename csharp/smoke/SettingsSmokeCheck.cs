@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Reflection;
 using ProjectProxy2D.Config;
 using ProjectProxy2D.Input;
 using ProjectProxy2D.Render;
@@ -24,8 +23,10 @@ namespace ProjectProxy2D.Smoke
         internal static string Detail { get; private set; } = "not-run";
 
         private const float Dt = 1.0f / 60.0f;
+        // 设计稿 480×320：UiLayout.Cell(0,1) → x=184..440,y=40..64；Cell(1,1) → y=80..104。
         private const float IpX = 200f;
         private const float IpY = 52f;
+        private const float IpArrowX = 430f;   // 右侧下拉箭头区域
         private const float PortX = 200f;
         private const float PortY = 92f;
 
@@ -75,10 +76,25 @@ namespace ProjectProxy2D.Smoke
 
                 stage = "scene";
                 app.Content.Load(app.R2d);
-                app.Scenes.Push(new SettingsScene(app));
-                SettingsScene scene = (SettingsScene)app.Scenes.Current;
-                ComboboxInput ipCombo = Field<ComboboxInput>(scene, "_ipCombo");
-                Inputbox portInput = Field<Inputbox>(scene, "_portInput");
+
+                // 先验证两级导航：设置主页 → 点「网络设置」→ 子场景 → 返回恢复同一主页实例。
+                var hub = new SettingsScene(app);
+                app.Scenes.Push(hub);
+                Sloth.Core.InputState.Reset();
+                SettingsScene.EntryCell(app, 0, out float ex, out float ey, out float ew, out float eh);
+                Click(app, ex + ew * 0.5f, ey + eh * 0.5f);
+                Check(app.Scenes.Current is NetworkSettingsScene,
+                      "settings hub did not push NetworkSettingsScene");
+                UiLayout.BottomButton(app, true, out float bx, out float by, out float bw, out float bh);
+                Click(app, bx + bw * 0.5f, by + bh * 0.5f);
+                Check(ReferenceEquals(app.Scenes.Current, hub),
+                      "back from sub-scene did not restore the settings hub instance");
+
+                // 直接进入网络子场景做输入回归；离开时主页实例仍保留在栈中。
+                app.Scenes.Push(new NetworkSettingsScene(app));
+                NetworkSettingsScene scene = (NetworkSettingsScene)app.Scenes.Current;
+                ComboboxInput ipCombo = scene.IpCombo;
+                Inputbox portInput = scene.PortInput;
 
                 ComboboxInput.SetText(ipCombo, "1.2.3.4");
                 Inputbox.SetText(portInput, "30000");
@@ -87,12 +103,16 @@ namespace ProjectProxy2D.Smoke
                 Sloth.Core.InputState.Reset();
 
                 stage = "ip-focus";
-                // 第一次点开候选，第二次点输入框收起并进入编辑。
-                Click(app, IpX, IpY);
+                // 主流组合框：点文字区直接进入编辑且不弹候选；点右侧箭头才展开候选。
                 Click(app, IpX, IpY);
                 Check(ComboboxInput.IsFocused(ipCombo), "IP control did not take focus");
                 Check(!Inputbox.IsFocused(portInput), "port control must stay defocused");
-                Check(!ComboboxInput.IsOpen(ipCombo), "IP dropdown must close on second click");
+                Check(!ComboboxInput.IsOpen(ipCombo), "IP dropdown must not open on text click");
+                Click(app, IpArrowX, IpY);
+                Check(ComboboxInput.IsOpen(ipCombo), "IP dropdown must open on arrow click");
+                Click(app, IpX, IpY);
+                Check(ComboboxInput.IsFocused(ipCombo), "IP control did not regain edit focus");
+                Check(!ComboboxInput.IsOpen(ipCombo), "IP dropdown must close after picking text area");
 
                 stage = "ip-multi-dot";
                 ComboboxInput.SetText(ipCombo, string.Empty);
@@ -129,13 +149,12 @@ namespace ProjectProxy2D.Smoke
 
                 stage = "ip-refocus";
                 Click(app, IpX, IpY);
-                Click(app, IpX, IpY);
                 Check(ComboboxInput.IsFocused(ipCombo), "IP control did not regain focus");
                 Check(!Inputbox.IsFocused(portInput), "port control was not blurred on IP click");
 
                 stage = "local-ips";
                 string[] ips = new string[8];
-                int count = LocalIps(ips);
+                int count = IpPortInput.LocalIps(ips, ips.Length);
                 Check(count > 0 && !string.IsNullOrEmpty(ips[0]), "local IP enumeration returned nothing");
                 bool fallback = count == 1 && ips[0] == "127.0.0.1";
 
@@ -180,7 +199,7 @@ namespace ProjectProxy2D.Smoke
                 GamepadInput.Source = originalGamepadSource;
 
                 Passed = true;
-                Detail = "ip-dots=ok ip-prefix=ok ip-save=ok port-range=ok focus=ok" +
+                Detail = "nav=ok ip-dots=ok ip-prefix=ok ip-save=ok port-range=ok focus=ok" +
                          " local-ips=" + count + (fallback ? " fallback=127.0.0.1" : string.Empty) +
                          " bindings-kb+gp=ok";
                 Sloth.Host.log("[settings-smoke] PASS " + Detail);
@@ -269,24 +288,6 @@ namespace ProjectProxy2D.Smoke
         private static string Text(Inputbox ti)
         {
             return Inputbox.GetText(ti) ?? string.Empty;
-        }
-
-        private static T Field<T>(object obj, string name) where T : class
-        {
-            FieldInfo field = typeof(SettingsScene).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
-            if (field == null) throw new InvalidOperationException("missing SettingsScene field: " + name);
-            T value = field.GetValue(obj) as T;
-            if (value == null) throw new InvalidOperationException("null SettingsScene field: " + name);
-            return value;
-        }
-
-        private static int LocalIps(string[] items)
-        {
-            MethodInfo method = typeof(SettingsScene).GetMethod("LocalIps",
-                BindingFlags.Static | BindingFlags.NonPublic);
-            if (method == null) throw new InvalidOperationException("missing SettingsScene.LocalIps");
-            object[] args = { items, items.Length };
-            return (int)method.Invoke(null, args);
         }
 
         private static void RestoreSettingsFile(string path, bool hadFile, byte[] before)
