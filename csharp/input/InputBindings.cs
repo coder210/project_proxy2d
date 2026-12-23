@@ -21,6 +21,13 @@ namespace ProjectProxy2D.Input
         Count
     }
 
+    /// <summary>输入设备分区：键盘与手柄各自一套绑定，互不覆盖。</summary>
+    internal enum InputDevice
+    {
+        Keyboard = 0,
+        Gamepad = 1
+    }
+
     /// <summary>
     /// 一个输入绑定：键盘 scancode、手柄按钮或手柄轴方向。
     /// 轴方向用 Dir(-1/0/+1) 表示，阈值区分左摇杆(0.25)与扳机(0.5)。
@@ -50,6 +57,8 @@ namespace ProjectProxy2D.Input
         {
             return new InputBinding { Kind = KindGamepadAxis, Code = axis, Dir = dir, Threshold = threshold };
         }
+
+        public InputDevice Device => Kind == KindKey ? InputDevice.Keyboard : InputDevice.Gamepad;
 
         public bool IsValid
         {
@@ -126,17 +135,20 @@ namespace ProjectProxy2D.Input
     }
 
     /// <summary>
-    /// 动作 → 绑定列表。默认表保持迁移前的键盘/手柄手感；
-    /// bindings.cfg 只覆盖用户显式改过的动作，缺项/坏项回落默认值。
+    /// 动作 → 绑定列表，按设备分成键盘、手柄两套独立配置。
+    /// 默认表保留原有手感；bindings.cfg 用 [keyboard] / [gamepad] 两节持久化，
+    /// 缺项/坏项回落默认值，并兼容旧版扁平格式迁移。
     /// </summary>
     internal sealed class BindingStore
     {
         public const string FileName = "bindings.cfg";
-        private const int Version = 1;
+        private const int Version = 2;
 
         private static string FilePath => AssetPaths.Resolve(FileName);
 
-        private readonly Dictionary<InputAction, List<InputBinding>> _map =
+        private readonly Dictionary<InputAction, List<InputBinding>> _keyboard =
+            new Dictionary<InputAction, List<InputBinding>>();
+        private readonly Dictionary<InputAction, List<InputBinding>> _gamepad =
             new Dictionary<InputAction, List<InputBinding>>();
 
         public BindingStore() : this(true) { }
@@ -148,83 +160,111 @@ namespace ProjectProxy2D.Input
             if (loadFromFile) Load();
         }
 
-        public IList<InputBinding> Get(InputAction action)
+        private Dictionary<InputAction, List<InputBinding>> Map(InputDevice device)
         {
-            return _map.TryGetValue(action, out List<InputBinding> list)
+            return device == InputDevice.Gamepad ? _gamepad : _keyboard;
+        }
+
+        /// <summary>某设备下某动作的全部绑定。</summary>
+        public IList<InputBinding> Get(InputAction action, InputDevice device)
+        {
+            return Map(device).TryGetValue(action, out List<InputBinding> list)
                 ? list
                 : Array.Empty<InputBinding>();
         }
 
-        public InputBinding Primary(InputAction action)
+        /// <summary>运行时用：合并键盘与手柄两区，任意设备按下都生效。</summary>
+        public IList<InputBinding> All(InputAction action)
         {
-            IList<InputBinding> list = Get(action);
+            var result = new List<InputBinding>(Get(action, InputDevice.Keyboard));
+            result.AddRange(Get(action, InputDevice.Gamepad));
+            return result;
+        }
+
+        public InputBinding Primary(InputAction action, InputDevice device)
+        {
+            IList<InputBinding> list = Get(action, device);
             return list.Count > 0 ? list[0] : default;
+        }
+
+        /// <summary>设置页显示用：把某设备下某动作的绑定拼成一行文本。</summary>
+        public string Display(InputAction action, InputDevice device)
+        {
+            IList<InputBinding> list = Get(action, device);
+            if (list.Count == 0) return "—";
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (i > 0) sb.Append(" / ");
+                sb.Append(list[i].DisplayName);
+            }
+            return sb.ToString();
         }
 
         public void ResetDefaults()
         {
-            _map.Clear();
+            _keyboard.Clear();
+            _gamepad.Clear();
             Set(InputAction.MoveUp,
-                InputBinding.Key(Scancodes.W), InputBinding.Key(Scancodes.Up),
-                InputBinding.Button(GamepadButtons.DpadUp),
-                InputBinding.Axis(GamepadAxes.LeftY, -1, 0.25f));
+                new[] { InputBinding.Key(Scancodes.W), InputBinding.Key(Scancodes.Up) },
+                new[] { InputBinding.Button(GamepadButtons.DpadUp),
+                        InputBinding.Axis(GamepadAxes.LeftY, -1, 0.25f) });
             Set(InputAction.MoveDown,
-                InputBinding.Key(Scancodes.S), InputBinding.Key(Scancodes.Down),
-                InputBinding.Button(GamepadButtons.DpadDown),
-                InputBinding.Axis(GamepadAxes.LeftY, 1, 0.25f));
+                new[] { InputBinding.Key(Scancodes.S), InputBinding.Key(Scancodes.Down) },
+                new[] { InputBinding.Button(GamepadButtons.DpadDown),
+                        InputBinding.Axis(GamepadAxes.LeftY, 1, 0.25f) });
             Set(InputAction.MoveLeft,
-                InputBinding.Key(Scancodes.A), InputBinding.Key(Scancodes.Left),
-                InputBinding.Button(GamepadButtons.DpadLeft),
-                InputBinding.Axis(GamepadAxes.LeftX, -1, 0.25f));
+                new[] { InputBinding.Key(Scancodes.A), InputBinding.Key(Scancodes.Left) },
+                new[] { InputBinding.Button(GamepadButtons.DpadLeft),
+                        InputBinding.Axis(GamepadAxes.LeftX, -1, 0.25f) });
             Set(InputAction.MoveRight,
-                InputBinding.Key(Scancodes.D), InputBinding.Key(Scancodes.Right),
-                InputBinding.Button(GamepadButtons.DpadRight),
-                InputBinding.Axis(GamepadAxes.LeftX, 1, 0.25f));
+                new[] { InputBinding.Key(Scancodes.D), InputBinding.Key(Scancodes.Right) },
+                new[] { InputBinding.Button(GamepadButtons.DpadRight),
+                        InputBinding.Axis(GamepadAxes.LeftX, 1, 0.25f) });
             Set(InputAction.Attack,
-                InputBinding.Key(Scancodes.Space),
-                InputBinding.Button(GamepadButtons.South),
-                InputBinding.Axis(GamepadAxes.RightTrigger, 1, 0.5f));
+                new[] { InputBinding.Key(Scancodes.Space) },
+                new[] { InputBinding.Button(GamepadButtons.South),
+                        InputBinding.Axis(GamepadAxes.RightTrigger, 1, 0.5f) });
             Set(InputAction.Skill,
-                InputBinding.Key(Scancodes.J),
-                InputBinding.Button(GamepadButtons.West));
+                new[] { InputBinding.Key(Scancodes.J) },
+                new[] { InputBinding.Button(GamepadButtons.West) });
             Set(InputAction.Pause,
-                InputBinding.Key(Scancodes.Escape), InputBinding.Key(Scancodes.AcBack),
-                InputBinding.Button(GamepadButtons.Start));
+                new[] { InputBinding.Key(Scancodes.Escape), InputBinding.Key(Scancodes.AcBack) },
+                new[] { InputBinding.Button(GamepadButtons.Start) });
             Set(InputAction.Confirm,
-                InputBinding.Key(Scancodes.Return), InputBinding.Key(Scancodes.Space),
-                InputBinding.Button(GamepadButtons.South));
+                new[] { InputBinding.Key(Scancodes.Return), InputBinding.Key(Scancodes.Space) },
+                new[] { InputBinding.Button(GamepadButtons.South) });
             Set(InputAction.Back,
-                InputBinding.Key(Scancodes.Escape), InputBinding.Key(Scancodes.AcBack),
-                InputBinding.Button(GamepadButtons.East));
+                new[] { InputBinding.Key(Scancodes.Escape), InputBinding.Key(Scancodes.AcBack) },
+                new[] { InputBinding.Button(GamepadButtons.East) });
         }
 
-        private void Set(InputAction action, params InputBinding[] bindings)
+        private void Set(InputAction action, InputBinding[] keyboard, InputBinding[] gamepad)
         {
-            _map[action] = new List<InputBinding>(bindings);
+            _keyboard[action] = new List<InputBinding>(keyboard);
+            _gamepad[action] = new List<InputBinding>(gamepad);
         }
 
         /// <summary>
-        /// 把 binding 设为 action 的主绑定，并清掉该动作上同类别的旧绑定：
-        /// 键盘换键时 W/↑ 一起让位给 B，手柄换键只替换同类按钮/轴，不误删摇杆轴。
-        /// 其它动作上的同一绑定也会被移除，避免一键触发两个动作。
+        /// 把 binding 设为 action 在 device 分区下的唯一绑定（所见即所得，不残留隐藏别名）。
+        /// 只影响该设备分区：改手柄不会动键盘，改键盘不会动手柄。
+        /// 同一设备分区内其它动作上的同一绑定会被移除，避免一键触发两个动作。
         /// </summary>
-        public void Assign(InputAction action, InputBinding binding)
+        public void Assign(InputAction action, InputDevice device, InputBinding binding)
         {
-            if (!binding.IsValid) return;
-            foreach (KeyValuePair<InputAction, List<InputBinding>> pair in _map)
+            if (!binding.IsValid || binding.Device != device) return;
+            Dictionary<InputAction, List<InputBinding>> map = Map(device);
+            foreach (KeyValuePair<InputAction, List<InputBinding>> pair in map)
             {
                 if (pair.Key != action) pair.Value.RemoveAll(x => x.Equals(binding));
             }
-
-            List<InputBinding> list = _map[action];
-            list.RemoveAll(x => x.Kind == binding.Kind);
-            list.Insert(0, binding);
+            map[action] = new List<InputBinding> { binding };
         }
 
-        /// <summary>返回绑定当前所属动作；没有冲突时返回 Count。</summary>
-        public InputAction FindConflict(InputBinding binding, InputAction except)
+        /// <summary>返回绑定在当前设备分区内所属动作；无冲突返回 Count。</summary>
+        public InputAction FindConflict(InputBinding binding, InputAction except, InputDevice device)
         {
-            foreach (KeyValuePair<InputAction, List<InputBinding>> pair in _map)
+            foreach (KeyValuePair<InputAction, List<InputBinding>> pair in Map(device))
             {
                 if (pair.Key == except) continue;
                 if (pair.Value.Exists(x => x.Equals(binding))) return pair.Key;
@@ -239,19 +279,8 @@ namespace ProjectProxy2D.Input
                 using (var w = new StreamWriter(FilePath, false))
                 {
                     w.Write("v=" + Version.ToString(CultureInfo.InvariantCulture) + "\n");
-                    foreach (InputAction action in Enum.GetValues(typeof(InputAction)))
-                    {
-                        if (action == InputAction.Count) continue;
-                        IList<InputBinding> list = Get(action);
-                        if (list.Count == 0) continue;
-                        var text = new System.Text.StringBuilder();
-                        for (int i = 0; i < list.Count; i++)
-                        {
-                            if (i > 0) text.Append('|');
-                            text.Append(list[i].Serialize());
-                        }
-                        w.Write(action.ToString().ToLowerInvariant() + "=" + text + "\n");
-                    }
+                    WriteSection(w, "[keyboard]", _keyboard);
+                    WriteSection(w, "[gamepad]", _gamepad);
                 }
             }
             catch (Exception ex)
@@ -260,18 +289,107 @@ namespace ProjectProxy2D.Input
             }
         }
 
-        /// <summary>旧版 Assign 会把新键插到前面但保留旧键；加载时把它清掉。</summary>
-        private static void MigrateOldAssignments(InputAction action, List<InputBinding> list)
+        private static void WriteSection(StreamWriter w, string header,
+                                         Dictionary<InputAction, List<InputBinding>> map)
+        {
+            w.Write(header + "\n");
+            foreach (InputAction action in Enum.GetValues(typeof(InputAction)))
+            {
+                if (action == InputAction.Count) continue;
+                if (!map.TryGetValue(action, out List<InputBinding> list) || list.Count == 0) continue;
+                var text = new System.Text.StringBuilder();
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (i > 0) text.Append('|');
+                    text.Append(list[i].Serialize());
+                }
+                w.Write(action.ToString().ToLowerInvariant() + "=" + text + "\n");
+            }
+        }
+
+        public void Load()
+        {
+            try
+            {
+                if (!File.Exists(FilePath)) return;
+                int version = 0;
+                bool legacy = false;
+                InputDevice section = InputDevice.Keyboard;
+                bool inSection = false;
+
+                foreach (string raw in File.ReadAllLines(FilePath))
+                {
+                    string line = raw.Trim();
+                    if (line.Length == 0) continue;
+                    if (line == "[keyboard]") { section = InputDevice.Keyboard; inSection = true; continue; }
+                    if (line == "[gamepad]") { section = InputDevice.Gamepad; inSection = true; continue; }
+
+                    int eq = line.IndexOf('=');
+                    if (eq <= 0) continue;
+                    string key = line.Substring(0, eq).Trim();
+                    string value = line.Substring(eq + 1).Trim();
+                    if (key == "v")
+                    {
+                        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out version);
+                        continue;
+                    }
+                    if (!Enum.TryParse(key, true, out InputAction action) || action == InputAction.Count) continue;
+
+                    var list = new List<InputBinding>();
+                    string[] pieces = value.Split('|');
+                    for (int i = 0; i < pieces.Length; i++)
+                    {
+                        if (InputBinding.TryParse(pieces[i].Trim(), out InputBinding binding)) list.Add(binding);
+                    }
+                    if (list.Count == 0) continue;
+
+                    if (!inSection)
+                    {
+                        // 旧版扁平格式：按绑定类型分流到两个设备区。
+                        legacy = true;
+                        var kb = new List<InputBinding>();
+                        var gp = new List<InputBinding>();
+                        for (int i = 0; i < list.Count; i++)
+                        {
+                            if (list[i].Kind == InputBinding.KindKey) kb.Add(list[i]);
+                            else gp.Add(list[i]);
+                        }
+                        if (kb.Count > 0)
+                        {
+                            MigrateOldAssignments(action, kb);
+                            _keyboard[action] = kb;
+                        }
+                        if (gp.Count > 0) _gamepad[action] = gp;
+                    }
+                    else
+                    {
+                        Map(section)[action] = list;
+                    }
+                }
+                // 把旧格式或迁移过的配置回写成 v2 分区格式。
+                if (legacy || version < Version) Save();
+            }
+            catch (Exception ex)
+            {
+                Sloth.Host.log("[bindings] load failed: " + ex.Message);
+            }
+        }
+
+        /// <summary>旧版键盘换键会把旧键留在列表里；加载时把它清掉。</summary>
+        private static bool MigrateOldAssignments(InputAction action, List<InputBinding> list)
         {
             int firstKey = list.FindIndex(x => x.Kind == InputBinding.KindKey);
-            if (firstKey < 0) return;
-            if (list[firstKey].Equals(InputBinding.Key(DefaultKey(action)))) return;
+            if (firstKey < 0) return false;
+            if (list[firstKey].Equals(InputBinding.Key(DefaultKey(action)))) return false;
 
-            // 主键盘绑定已被用户改过：同动作里残留的其它键盘绑定都是旧别名，清掉。
+            bool changed = false;
             for (int i = list.Count - 1; i > firstKey; i--)
             {
-                if (list[i].Kind == InputBinding.KindKey) list.RemoveAt(i);
+                if (list[i].Kind != InputBinding.KindKey) continue;
+                list.RemoveAt(i);
+                changed = true;
             }
+            return changed;
         }
 
         private static int DefaultKey(InputAction action)
@@ -288,39 +406,6 @@ namespace ProjectProxy2D.Input
                 case InputAction.Confirm: return Scancodes.Return;
                 case InputAction.Back: return Scancodes.Escape;
                 default: return -1;
-            }
-        }
-
-        public void Load()
-        {
-            try
-            {
-                if (!File.Exists(FilePath)) return;
-                foreach (string raw in File.ReadAllLines(FilePath))
-                {
-                    int eq = raw.IndexOf('=');
-                    if (eq <= 0) continue;
-                    string key = raw.Substring(0, eq).Trim();
-                    string value = raw.Substring(eq + 1).Trim();
-                    if (key == "v") continue;
-                    if (!Enum.TryParse(key, true, out InputAction action) || action == InputAction.Count) continue;
-
-                    var list = new List<InputBinding>();
-                    string[] pieces = value.Split('|');
-                    for (int i = 0; i < pieces.Length; i++)
-                    {
-                        if (InputBinding.TryParse(pieces[i].Trim(), out InputBinding binding)) list.Add(binding);
-                    }
-                    if (list.Count > 0)
-                    {
-                        MigrateOldAssignments(action, list);
-                        _map[action] = list;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Sloth.Host.log("[bindings] load failed: " + ex.Message);
             }
         }
     }

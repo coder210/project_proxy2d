@@ -115,10 +115,10 @@ namespace ProjectProxy2D.World
         private void Rasterize(TilemapObjectLayer layer, int tileW, int tileH)
         {
             if (layer == null || tileW <= 0 || tileH <= 0) return;
-            int count = Sloth.Scene.Scene.SlothSceneTilemapObjectLayerGetCount(layer);
+            int count = Sloth.Scene.TilemapObjectLayer.GetCount(layer);
             for (int i = 0; i < count; i++)
             {
-                var o = Sloth.Scene.Scene.SlothSceneTilemapObjectLayerGet(layer, i);
+                var o = Sloth.Scene.TilemapObjectLayer.Get(layer, i);
                 if (!o.Found) continue;
                 int c0 = (int)Math.Floor(o.X / tileW);
                 int r0 = (int)Math.Floor(o.Y / tileH);
@@ -137,10 +137,10 @@ namespace ProjectProxy2D.World
         private void ParseSpawns(TilemapObjectLayer layer, int tileW, int tileH, bool enemy)
         {
             if (layer == null || tileW <= 0 || tileH <= 0) return;
-            int count = Sloth.Scene.Scene.SlothSceneTilemapObjectLayerGetCount(layer);
+            int count = Sloth.Scene.TilemapObjectLayer.GetCount(layer);
             for (int i = 0; i < count; i++)
             {
-                var o = Sloth.Scene.Scene.SlothSceneTilemapObjectLayerGet(layer, i);
+                var o = Sloth.Scene.TilemapObjectLayer.Get(layer, i);
                 if (!o.Found) continue;
                 float cx = o.X;
                 float cy = o.Y;

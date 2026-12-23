@@ -9,8 +9,9 @@ using Scene = Sloth.Scene.Scene;
 namespace ProjectProxy2D.Scenes
 {
     /// <summary>
-    /// 按键绑定页：两列卡片布局，左侧动作名、右侧按键框。
-    /// 点击按键框后按任意键或手柄按键即完成绑定；改动立即写 bindings.cfg。
+    /// 按键绑定页：键盘与手柄分两套独立配置，顶部标签切换。
+    /// 两列卡片，左侧动作名、右侧按键框；显示当前设备下该动作的全部绑定，
+    /// 点击后按当前设备的键/按钮/摇杆即完成重绑，只改当前设备分区。
     /// </summary>
     internal sealed class BindingsScene : Scene
     {
@@ -26,6 +27,7 @@ namespace ProjectProxy2D.Scenes
         private Button _resetButton;
         private Button _backButton;
 
+        private InputDevice _device = InputDevice.Keyboard;
         private int _capturing = -1;
         private int _hoverRow = -1;
         private float _captureTime;
@@ -42,18 +44,29 @@ namespace ProjectProxy2D.Scenes
         {
             float s = app.Height / 320.0f;
             x = app.UiOffsetX + 176.0f * s;
-            y = (48.0f + row * 28.0f) * s;
+            y = (68.0f + row * 24.0f) * s;
             w = 256.0f * s;
-            h = 24.0f * s;
+            h = 22.0f * s;
         }
 
         private static void LabelCell(GameApp app, int row, out float x, out float y, out float w, out float h)
         {
             float s = app.Height / 320.0f;
             x = app.UiOffsetX + 40.0f * s;
-            y = (48.0f + row * 28.0f) * s;
+            y = (68.0f + row * 24.0f) * s;
             w = 120.0f * s;
-            h = 24.0f * s;
+            h = 22.0f * s;
+        }
+
+        /// <summary>顶部设备切换标签；gamepad=false 为键盘，true 为手柄。</summary>
+        internal static void TabCell(GameApp app, bool gamepad, out float x, out float y, out float w, out float h)
+        {
+            float s = app.Height / 320.0f;
+            w = 96.0f * s;
+            h = 22.0f * s;
+            float centerX = app.UiOffsetX + (240.0f + (gamepad ? 52.0f : -52.0f)) * s;
+            x = centerX - w * 0.5f;
+            y = 36.0f * s;
         }
 
         private static void BottomCell(GameApp app, bool right, out float x, out float y, out float w, out float h)
@@ -71,7 +84,7 @@ namespace ProjectProxy2D.Scenes
             _layoutWidth = App.Width;
             CreateControls();
             SyncValues(true);
-            _status = "点击右侧按键框后按任意键或手柄按键";
+            _status = DeviceHint();
             Sloth.Host.log("[bindings scene] start");
         }
 
@@ -153,12 +166,37 @@ namespace ProjectProxy2D.Scenes
                 return;
             }
 
+            int tab = HitTabCore(logicalX, logicalY);
+            if (tab >= 0)
+            {
+                InputDevice next = (InputDevice)tab;
+                if (next != _device)
+                {
+                    _device = next;
+                    _capturing = -1;
+                    _status = DeviceHint();
+                    SyncValues(true);
+                    App.Audio.PlayUi(UiSoundKind.Click);
+                }
+                return;
+            }
+
             int row = HitRow(logicalX, logicalY);
             if (row < 0) return;
             _capturing = row;
             _captureTime = 0f;
-            _status = "正在绑定「" + ActionName((InputAction)row) + "」… Esc 取消";
+            _status = "正在绑定「" + ActionName((InputAction)row) + "」（" + DeviceLabel() + "）… Esc 取消";
             App.Audio.PlayUi(UiSoundKind.Click);
+        }
+
+        private int HitTabCore(float x, float y)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                TabCell(App, i == 1, out float tx, out float ty, out float tw, out float th);
+                if (Sloth.Collision.Collision2d.CheckPointRectangle(x, y, tx, ty, tw, th)) return i;
+            }
+            return -1;
         }
 
         private int HitRow(float x, float y)
@@ -180,8 +218,9 @@ namespace ProjectProxy2D.Scenes
             }
 
             InputBinding binding;
-            bool captured = TryCaptureKeyboard(input, out binding);
-            if (!captured) captured = App.Bindings.TryCaptureGamepad(out binding);
+            bool captured = _device == InputDevice.Keyboard
+                ? TryCaptureKeyboard(input, out binding)
+                : App.Bindings.TryCaptureGamepad(out binding);
             if (!captured)
             {
                 _captureTime += dt;
@@ -190,8 +229,8 @@ namespace ProjectProxy2D.Scenes
             }
 
             InputAction action = (InputAction)_capturing;
-            InputAction conflict = App.Bindings.Store.FindConflict(binding, action);
-            App.Bindings.Store.Assign(action, binding);
+            InputAction conflict = App.Bindings.Store.FindConflict(binding, action, _device);
+            App.Bindings.Store.Assign(action, _device, binding);
             App.Bindings.Store.Save();
             _capturing = -1;
             _status = conflict == InputAction.Count
@@ -225,11 +264,17 @@ namespace ProjectProxy2D.Scenes
             {
                 string text = _capturing == i
                     ? "…"
-                    : App.Bindings.Store.Primary((InputAction)i).DisplayName;
+                    : App.Bindings.Store.Display((InputAction)i, _device);
                 if (!force && _values[i] == text) continue;
                 _values[i] = text;
             }
         }
+
+        private string DeviceLabel() => _device == InputDevice.Keyboard ? "键盘" : "手柄";
+
+        private string DeviceHint() => _device == InputDevice.Keyboard
+            ? "键盘绑定：点右侧按键框后按键盘键"
+            : "手柄绑定：点右侧按键框后按手柄按钮/拨摇杆或扳机";
 
         internal static string ActionName(InputAction action)
         {
@@ -261,11 +306,33 @@ namespace ProjectProxy2D.Scenes
                          _capturing >= 0 ? UiPalette.AccentG : UiPalette.TextG,
                          _capturing >= 0 ? UiPalette.AccentB : UiPalette.TextB);
 
+            // 设备切换标签
+            for (int i = 0; i < 2; i++)
+            {
+                bool isGamepad = i == 1;
+                bool active = (int)_device == i;
+                TabCell(App, isGamepad, out float tx, out float ty, out float tw, out float th);
+                Painter.Fill(App, tx, ty, tw, th,
+                             active ? UiPalette.InkR : UiPalette.CardR,
+                             active ? UiPalette.InkG : UiPalette.CardG,
+                             active ? UiPalette.InkB : UiPalette.CardB);
+                Painter.Stroke(App, tx, ty, tw, th,
+                               UiPalette.PanelLineR, UiPalette.PanelLineG, UiPalette.PanelLineB);
+                string tabText = isGamepad ? "手柄" : "键盘";
+                float textW = Sloth.R2d.R2dRenderer.TextMeasureW(App.R2d, App.Content.FontBig, tabText);
+                float textH = TextHeight(App.Content.FontBig, tabText);
+                DrawText(App.Content.FontBig, tabText, tx + (tw - textW) * 0.5f,
+                         ty + (th - textH) * 0.5f,
+                         active ? 255 : UiPalette.TextR,
+                         active ? 255 : UiPalette.TextG,
+                         active ? 255 : UiPalette.TextB);
+            }
+
             // 卡片面板
             float panelX = App.UiOffsetX + 24.0f * s;
-            float panelY = 36.0f * s;
+            float panelY = 62.0f * s;
             float panelW = 432.0f * s;
-            float panelH = 212.0f * s;
+            float panelH = 180.0f * s;
             Painter.Fill(App, panelX, panelY, panelW, panelH,
                          UiPalette.PanelFillR, UiPalette.PanelFillG, UiPalette.PanelFillB);
             Painter.Stroke(App, panelX, panelY, panelW, panelH,
@@ -274,8 +341,9 @@ namespace ProjectProxy2D.Scenes
             for (int i = 0; i < ActionCount; i++)
             {
                 LabelCell(App, i, out float lx, out float ly, out float lw, out float lh);
-                DrawText(App.Content.FontBig, ActionName((InputAction)i), lx,
-                         ly + (lh - TextHeight(App.Content.FontBig, ActionName((InputAction)i))) * 0.5f,
+                string actionText = ActionName((InputAction)i);
+                DrawText(App.Content.FontBig, actionText, lx,
+                         ly + (lh - TextHeight(App.Content.FontBig, actionText)) * 0.5f,
                          UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
 
                 ActionCell(App, i, out float vx, out float vy, out float vw, out float vh);

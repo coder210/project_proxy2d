@@ -50,7 +50,7 @@ namespace ProjectProxy2D.Net
         internal NetServer(Sloth.Net.Netserver handle)
         {
             _handle = handle ?? throw new ArgumentNullException(nameof(handle));
-            _message = Sloth.Net.Net.NetmessageCreate();
+            _message = Sloth.Net.NetMessage.Create();
         }
 
         public int ConnectionCount =>
@@ -69,11 +69,11 @@ namespace ProjectProxy2D.Net
             if (_handle == null || _message == null) return false;
             if (!Sloth.Net.Netserver.PollMessage(_handle, _message)) return false;
 
-            int type = Sloth.Net.Net.NetmessageGetType(_message);
-            int conv = Sloth.Net.Net.NetmessageGetConv(_message);
+            int type = Sloth.Net.NetMessage.GetType(_message);
+            int conv = Sloth.Net.NetMessage.GetConv(_message);
             byte[] data = CopyPayload();
 
-            Sloth.Net.Net.NetmessageFreeData(_message);
+            Sloth.Net.NetMessage.FreeData(_message);
 
             ev = new NetEvent
             {
@@ -104,9 +104,9 @@ namespace ProjectProxy2D.Net
 
         private byte[] CopyPayload()
         {
-            int len = Sloth.Net.Net.NetmessageGetLen(_message);
+            int len = Sloth.Net.NetMessage.GetLen(_message);
             if (len <= 0) return null;
-            var copied = Sloth.Net.Net.NetmessageCopyData(_message, (ulong)len);
+            var copied = Sloth.Net.NetMessage.CopyData(_message, (ulong)len);
             return copied.Ret > 0 ? copied.Buf : null;
         }
 
@@ -125,7 +125,7 @@ namespace ProjectProxy2D.Net
             }
             if (_message != null)
             {
-                Sloth.Net.Net.NetmessageDestroy(_message);
+                Sloth.Net.NetMessage.Destroy(_message);
                 GC.SuppressFinalize(_message);
                 _message = null;
             }
@@ -142,7 +142,7 @@ namespace ProjectProxy2D.Net
         internal NetClient(Sloth.Net.Netclient handle)
         {
             _handle = handle ?? throw new ArgumentNullException(nameof(handle));
-            _message = Sloth.Net.Net.NetmessageCreate();
+            _message = Sloth.Net.NetMessage.Create();
         }
 
         public void Update()
@@ -157,11 +157,11 @@ namespace ProjectProxy2D.Net
             if (_handle == null || _message == null) return false;
             if (!Sloth.Net.Netclient.PollMessage(_handle, _message)) return false;
 
-            int type = Sloth.Net.Net.NetmessageGetType(_message);
-            int conv = Sloth.Net.Net.NetmessageGetConv(_message);
+            int type = Sloth.Net.NetMessage.GetType(_message);
+            int conv = Sloth.Net.NetMessage.GetConv(_message);
             byte[] data = CopyPayload();
 
-            Sloth.Net.Net.NetmessageFreeData(_message);
+            Sloth.Net.NetMessage.FreeData(_message);
 
             ev = new NetEvent
             {
@@ -181,9 +181,9 @@ namespace ProjectProxy2D.Net
 
         private byte[] CopyPayload()
         {
-            int len = Sloth.Net.Net.NetmessageGetLen(_message);
+            int len = Sloth.Net.NetMessage.GetLen(_message);
             if (len <= 0) return null;
-            var copied = Sloth.Net.Net.NetmessageCopyData(_message, (ulong)len);
+            var copied = Sloth.Net.NetMessage.CopyData(_message, (ulong)len);
             return copied.Ret > 0 ? copied.Buf : null;
         }
 
@@ -200,7 +200,7 @@ namespace ProjectProxy2D.Net
             }
             if (_message != null)
             {
-                Sloth.Net.Net.NetmessageDestroy(_message);
+                Sloth.Net.NetMessage.Destroy(_message);
                 GC.SuppressFinalize(_message);
                 _message = null;
             }

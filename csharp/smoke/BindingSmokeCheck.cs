@@ -173,30 +173,42 @@ namespace ProjectProxy2D.Smoke
             return true;
         }
 
-        /* 绑定表：默认表、冲突转移、序列化往返（只在内存里改，不写 bindings.cfg）。 */
+        /* 绑定表：默认表、设备隔离、冲突转移、序列化往返（只在内存里改，不写 bindings.cfg）。 */
         private static bool CheckBindingStore()
         {
             var store = new BindingStore(false);
-            bool defaultOk = store.Primary(InputAction.MoveUp).Equals(InputBinding.Key(Scancodes.W)) &&
-                             store.Get(InputAction.MoveUp).Contains(InputBinding.Button(GamepadButtons.DpadUp)) &&
-                             store.Get(InputAction.Attack).Contains(
-                                 InputBinding.Axis(GamepadAxes.RightTrigger, 1, 0.5f));
+            bool defaultOk = store.Primary(InputAction.MoveUp, InputDevice.Keyboard)
+                                  .Equals(InputBinding.Key(Scancodes.W)) &&
+                             store.Get(InputAction.MoveUp, InputDevice.Gamepad)
+                                  .Contains(InputBinding.Button(GamepadButtons.DpadUp)) &&
+                             store.Get(InputAction.Attack, InputDevice.Gamepad)
+                                  .Contains(InputBinding.Axis(GamepadAxes.RightTrigger, 1, 0.5f));
 
-            InputBinding custom = InputBinding.Key(Scancodes.K);
-            store.Assign(InputAction.Attack, custom);
-            bool conflictOk = store.Primary(InputAction.Attack).Equals(custom) &&
-                              store.FindConflict(custom, InputAction.Attack) == InputAction.Count;
-
+            // 键盘换键：只改键盘区，不残留旧键，手柄区不动。
             InputBinding replacement = InputBinding.Key(Scancodes.B);
-            store.Assign(InputAction.MoveUp, replacement);
-            bool replaceOk = store.Primary(InputAction.MoveUp).Equals(replacement) &&
-                             !store.Get(InputAction.MoveUp).Contains(InputBinding.Key(Scancodes.W));
+            store.Assign(InputAction.MoveUp, InputDevice.Keyboard, replacement);
+            bool keyboardOk = store.Primary(InputAction.MoveUp, InputDevice.Keyboard).Equals(replacement) &&
+                              !store.Get(InputAction.MoveUp, InputDevice.Keyboard)
+                                   .Contains(InputBinding.Key(Scancodes.W)) &&
+                              store.Get(InputAction.MoveUp, InputDevice.Keyboard).Count == 1 &&
+                              store.Get(InputAction.MoveUp, InputDevice.Gamepad)
+                                   .Contains(InputBinding.Button(GamepadButtons.DpadUp));
+
+            // 手柄换键：只改手柄区，键盘区不动。
+            InputBinding gpKey = InputBinding.Button(GamepadButtons.North);
+            store.Assign(InputAction.Attack, InputDevice.Gamepad, gpKey);
+            bool gamepadOk = store.Primary(InputAction.Attack, InputDevice.Gamepad).Equals(gpKey) &&
+                             !store.Get(InputAction.Attack, InputDevice.Gamepad)
+                                  .Contains(InputBinding.Button(GamepadButtons.South)) &&
+                             store.Primary(InputAction.Attack, InputDevice.Keyboard)
+                                  .Equals(InputBinding.Key(Scancodes.Space)) &&
+                             store.FindConflict(gpKey, InputAction.Attack, InputDevice.Gamepad) == InputAction.Count;
 
             InputBinding parsed;
-            bool keyRoundTrip = InputBinding.TryParse(custom.Serialize(), out parsed) && parsed.Equals(custom);
+            bool keyRoundTrip = InputBinding.TryParse(replacement.Serialize(), out parsed) && parsed.Equals(replacement);
             InputBinding axis = InputBinding.Axis(GamepadAxes.LeftY, -1, 0.25f);
             bool axisRoundTrip = InputBinding.TryParse(axis.Serialize(), out parsed) && parsed.Equals(axis);
-            return defaultOk && conflictOk && replaceOk && keyRoundTrip && axisRoundTrip;
+            return defaultOk && keyboardOk && gamepadOk && keyRoundTrip && axisRoundTrip;
         }
 
         /* 统一解析器：轴→方向、按下沿、设置页捕获（全部用假快照，不依赖硬件）。 */

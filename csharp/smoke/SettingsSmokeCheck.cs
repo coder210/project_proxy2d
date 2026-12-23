@@ -33,6 +33,7 @@ namespace ProjectProxy2D.Smoke
         {
             string stage = "init";
             GameApp app = null;
+            IGamepadSource originalGamepadSource = GamepadInput.Source;
             string settingsPath = AssetPaths.Resolve(SettingsStore.FileName);
             bool hadFile = false;
             byte[] fileBefore = null;
@@ -139,21 +140,49 @@ namespace ProjectProxy2D.Smoke
                 bool fallback = count == 1 && ips[0] == "127.0.0.1";
 
                 stage = "bindings-capture";
+                var gamepadSource = new FakeGamepadSource();
+                GamepadInput.Source = gamepadSource;
                 app.Scenes.Push(new BindingsScene(app));
                 Sloth.Core.InputState.Reset();
+
+                // 键盘区：改 MoveUp 为 K，旧 W 消失，手柄区不受影响。
                 BindingsScene.ActionCell(app, 0, out float actionX, out float actionY,
                                          out float actionW, out float actionH);
                 Click(app, actionX + actionW * 0.5f, actionY + actionH * 0.5f);
                 TypeKey(app, Scancodes.K);
-                Check(app.Bindings.Store.Primary(InputAction.MoveUp).Equals(InputBinding.Key(Scancodes.K)),
+                Check(app.Bindings.Store.Primary(InputAction.MoveUp, InputDevice.Keyboard)
+                          .Equals(InputBinding.Key(Scancodes.K)),
                       "keyboard capture did not update MoveUp binding");
-                Check(!app.Bindings.Store.Get(InputAction.MoveUp).Contains(InputBinding.Key(Scancodes.W)),
+                Check(!app.Bindings.Store.Get(InputAction.MoveUp, InputDevice.Keyboard)
+                          .Contains(InputBinding.Key(Scancodes.W)),
                       "old W binding was not replaced");
+                Check(app.Bindings.Store.Get(InputAction.MoveUp, InputDevice.Gamepad)
+                          .Contains(InputBinding.Button(GamepadButtons.DpadUp)),
+                      "keyboard capture must not touch gamepad bindings");
+
+                // 切到手柄标签，改 Attack 为手柄 A，键盘空格不受影响。
+                BindingsScene.TabCell(app, true, out float tabX, out float tabY,
+                                      out float tabW, out float tabH);
+                Click(app, tabX + tabW * 0.5f, tabY + tabH * 0.5f);
+                gamepadSource.South = false;
+                Frame(app);
+                BindingsScene.ActionCell(app, (int)InputAction.Attack, out float atkX, out float atkY,
+                                         out float atkW, out float atkH);
+                Click(app, atkX + atkW * 0.5f, atkY + atkH * 0.5f);
+                gamepadSource.South = true;
+                Frame(app);
+                Check(app.Bindings.Store.Primary(InputAction.Attack, InputDevice.Gamepad)
+                          .Equals(InputBinding.Button(GamepadButtons.South)),
+                      "gamepad capture did not update Attack binding");
+                Check(app.Bindings.Store.Primary(InputAction.Attack, InputDevice.Keyboard)
+                          .Equals(InputBinding.Key(Scancodes.Space)),
+                      "gamepad capture must not touch keyboard bindings");
+                GamepadInput.Source = originalGamepadSource;
 
                 Passed = true;
                 Detail = "ip-dots=ok ip-prefix=ok ip-save=ok port-range=ok focus=ok" +
                          " local-ips=" + count + (fallback ? " fallback=127.0.0.1" : string.Empty) +
-                         " bindings-capture=ok";
+                         " bindings-kb+gp=ok";
                 Sloth.Host.log("[settings-smoke] PASS " + Detail);
                 Sloth.Host.set_exit_code(0);
             }
@@ -176,6 +205,7 @@ namespace ProjectProxy2D.Smoke
                         app.Settings.ShowCollision = collisionBefore;
                     }
                 }
+                GamepadInput.Source = originalGamepadSource;
                 Sloth.Core.InputState.Reset();
                 RestoreSettingsFile(settingsPath, hadFile, fileBefore);
                 RestoreSettingsFile(bindingsPath, hadBindingsFile, bindingsBefore);
@@ -269,6 +299,23 @@ namespace ProjectProxy2D.Smoke
             catch (Exception ex)
             {
                 Sloth.Host.log("[settings-smoke] restore settings.cfg failed: " + ex.Message);
+            }
+        }
+
+        /// <summary>冒烟用假手柄：用 South 字段模拟 A 键按下沿，不依赖真实硬件。</summary>
+        private sealed class FakeGamepadSource : IGamepadSource
+        {
+            public bool South;
+
+            public GamepadSnapshot Read(int index)
+            {
+                return new GamepadSnapshot
+                {
+                    Connected = true,
+                    Buttons = new bool[15] { South, false, false, false, false, false, false, false,
+                                             false, false, false, false, false, false, false },
+                    Axes = new float[6]
+                };
             }
         }
     }

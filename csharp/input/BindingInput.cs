@@ -34,7 +34,7 @@ namespace ProjectProxy2D.Input
 
         public bool IsDown(InputAction action, InputFrame input)
         {
-            IList<InputBinding> list = _store.Get(action);
+            IList<InputBinding> list = _store.All(action);
             for (int i = 0; i < list.Count; i++)
             {
                 if (IsBindingDown(list[i], input, _current)) return true;
@@ -44,7 +44,7 @@ namespace ProjectProxy2D.Input
 
         public bool WasPressed(InputAction action, InputFrame input)
         {
-            IList<InputBinding> list = _store.Get(action);
+            IList<InputBinding> list = _store.All(action);
             for (int i = 0; i < list.Count; i++)
             {
                 InputBinding b = list[i];
