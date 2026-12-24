@@ -153,7 +153,7 @@ namespace ProjectProxy2D.Scenes
             float cx = (lw / s - DOpenRight) * s;
             _directOpen = Sloth.R2d.Button.Create(App.R2d, cx / lw, (18f * s) / lh,
                 (DOpenW * s) / lw, (DOpenH * s) / lh);
-            Painter.ApplyPaperButton(_directOpen);
+            Painter.ApplyTexturedButton(App, _directOpen);
             Sloth.R2d.Button.SetTextx(_directOpen, f12, "直连", 0, 0, 0, 255);
             Sloth.R2d.Button.SetTextOffset(_directOpen, 0, 2f * s);
 
@@ -198,19 +198,20 @@ namespace ProjectProxy2D.Scenes
             return b;
         }
 
-        /// <summary>模板深色主按钮：40/64/24 三态 + 米白文字（font24）。</summary>
-        private static void PaintDarkButton(Button b, Font font, string label)
+        /// <summary>模板深色主按钮：40/64/24 三态 + 米白文字（font24），同样使用九宫格底图着色。</summary>
+        private void PaintDarkButton(Button b, Font font, string label)
         {
             Sloth.R2d.Button.SetNormalColor(b, 40, 40, 48, 255);
             Sloth.R2d.Button.SetHoverColor(b, 64, 64, 74, 255);
             Sloth.R2d.Button.SetPressedColor(b, 24, 24, 30, 255);
             Sloth.R2d.Button.SetTextx(b, font, label, 245, 243, 237, 255);
+            Painter.ApplyButtonTexture(App, b);
         }
 
-        /// <summary>模板纸白按钮：白/浅灰蓝三态 + 纯黑文字。</summary>
-        private static void PaintPaperButton(Button b, Font font, string label)
+        /// <summary>模板纸白按钮：白/浅灰蓝三态 + 纯黑文字，九宫格底图着色。</summary>
+        private void PaintPaperButton(Button b, Font font, string label)
         {
-            Painter.ApplyPaperButton(b);
+            Painter.ApplyTexturedButton(App, b);
             Sloth.R2d.Button.SetTextx(b, font, label, 0, 0, 0, 255);
         }
 

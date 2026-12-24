@@ -40,7 +40,7 @@ namespace ProjectProxy2D.Components
                 _buttons[i] = Sloth.R2d.Button.Create(_app.R2d,
                     (x + w * 0.5f) / _app.Width, (y + h * 0.5f) / _app.Height,
                     w / _app.Width, h / _app.Height);
-                Painter.ApplyPaperButton(_buttons[i]);
+                Painter.ApplyTexturedButton(_app, _buttons[i]);
                 Sloth.R2d.Button.SetTextOffset(_buttons[i], 0, 3f * s);
                 Sloth.R2d.Button.SetTextx(_buttons[i], _app.Content.FontBig, Labels[i], 0, 0, 0, 255);
             }

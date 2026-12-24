@@ -253,7 +253,7 @@ namespace ProjectProxy2D.Components
                 (rect.Y + rect.H * 0.5f) / _app.Height,
                 rect.W / _app.Width,
                 rect.H / _app.Height);
-            Painter.ApplyPaperButton(button);
+            Painter.ApplyTexturedButton(_app, button);
             Sloth.R2d.Button.SetTextx(button, _app.Content.FontBig, text,
                                     danger ? 170u : 0u,
                                     danger ? 40u : 0u,

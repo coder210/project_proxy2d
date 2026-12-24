@@ -76,7 +76,7 @@ namespace ProjectProxy2D.Render
         {
             UiLayout.NormalizeRect(app, x, y, w, h, out float cx, out float cy, out float wf, out float hf);
             _btn = Button.Create(app.R2d, cx, cy, wf, hf);
-            Painter.ApplyPaperButton(_btn);
+            Painter.ApplyTexturedButton(app, _btn);
             Button.SetTextOffset(_btn, 0, 3.0f * UiLayout.Scale(app));
             Button.SetTextx(_btn, app.Content.FontBig, text, 0, 0, 0, 255);
         }

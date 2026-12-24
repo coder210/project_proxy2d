@@ -141,17 +141,17 @@ namespace ProjectProxy2D.Scenes
             {
                 _baseY[i] = ListY + i * RowSpacing;
                 _buttons[i] = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
-                ApplyPaperButton(_buttons[i]);
+                Painter.ApplyTexturedButton(App, _buttons[i]);
             }
 
             _confirm = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
-            ApplyPaperButton(_confirm);
+            Painter.ApplyTexturedButton(App, _confirm);
             Sloth.R2d.Button.SetTextOffset(_confirm, 0, 2f);
             Sloth.R2d.Button.SetTextx(_confirm, App.Content.FontBig, "开始",
                 0, 0, 0, 255);
 
             _back = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
-            ApplyPaperButton(_back);
+            Painter.ApplyTexturedButton(App, _back);
             Sloth.R2d.Button.SetTextOffset(_back, 0, 2f);
             Sloth.R2d.Button.SetTextx(_back, App.Content.FontBig, "返回",
                 0, 0, 0, 255);
@@ -204,15 +204,6 @@ namespace ProjectProxy2D.Scenes
 
             ApplyLevelScroll();
             EnsureSelectedVisible();
-        }
-
-        private static void ApplyPaperButton(Button btn)
-        {
-            if (btn == null) return;
-            // 模板 UIStyle::applyPaperButton：常态纯白，悬停/按下为浅灰蓝。
-            Sloth.R2d.Button.SetNormalColor(btn, 255, 255, 255, 255);
-            Sloth.R2d.Button.SetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 255);
-            Sloth.R2d.Button.SetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
         }
 
         private void ApplyLevelScroll()

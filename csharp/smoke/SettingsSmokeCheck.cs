@@ -177,6 +177,13 @@ namespace ProjectProxy2D.Smoke
                     }
                 }
 
+                stage = "button-texture";
+                // 九宫格按钮底图必须存在且可加载（缺失时按钮会静默退回纯色矩形）。
+                Check(File.Exists(AssetPaths.Resolve(Painter.ButtonTexturePath)),
+                      "missing button texture: " + Painter.ButtonTexturePath);
+                Check(app.Content.Icon(Painter.ButtonTexturePath) != null,
+                      "failed to load button texture: " + Painter.ButtonTexturePath);
+
                 stage = "bindings-capture";
                 var gamepadSource = new FakeGamepadSource();
                 GamepadInput.Source = gamepadSource;
@@ -220,7 +227,7 @@ namespace ProjectProxy2D.Smoke
                 Passed = true;
                 Detail = "nav=ok ip-dots=ok ip-prefix=ok ip-save=ok port-range=ok focus=ok" +
                          " local-ips=" + count + (fallback ? " fallback=127.0.0.1" : string.Empty) +
-                         " icons=ok bindings-kb+gp=ok";
+                         " icons=ok button-tex=ok bindings-kb+gp=ok";
                 Sloth.Host.log("[settings-smoke] PASS " + Detail);
                 Sloth.Host.set_exit_code(0);
             }

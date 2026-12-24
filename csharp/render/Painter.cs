@@ -50,6 +50,42 @@ namespace ProjectProxy2D.Render
             Sloth.R2d.Button.SetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
         }
 
+        /// <summary>按钮底图：Kenney UI Pack 圆角矩形（白底灰线，192×64，边框约 6px）。</summary>
+        public const string ButtonTexturePath = "sprites/ui/uipack/extra/button_rectangle_line.png";
+        private const float ButtonTextureSlice = 6f;
+
+        /// <summary>
+        /// 给已配好三态颜色的按钮绑定九宫格底图 + 状态着色（不传图时引擎仍画纯色矩形）。
+        /// 白底贴图 × 三态色 = 与旧纸白按钮一致的悬停/按下观感，同时保留圆角与边框。
+        /// </summary>
+        public static void ApplyButtonTexture(GameApp app, Button btn)
+        {
+            if (app == null || btn == null) return;
+            Image img = app.Content.Icon(ButtonTexturePath);
+            if (img == null) return;
+            float slice = ButtonTextureSlice * app.Height / UiLayout.DesignHeight;
+            Sloth.R2d.Button.SetImage(btn, img);
+            Sloth.R2d.Button.SetImageSlice(btn, slice, slice, slice, slice);
+            Sloth.R2d.Button.SetImageTint(btn, true);
+            // 贴图来自 Content 共享缓存，按钮销毁时不能释放它。
+            Sloth.R2d.Button.SetOwnsImages(btn, false);
+        }
+
+        /// <summary>纸白按钮 + 九宫格纹理底图；贴图缺失时自动退回纯色纸白按钮。</summary>
+        public static void ApplyTexturedButton(GameApp app, Button btn)
+        {
+            ApplyPaperButton(btn);
+            ApplyButtonTexture(app, btn);
+        }
+
+        /// <summary>九宫格绘制贴图（四角不缩放、四边与中心拉伸），边框尺寸按逻辑像素传入。</summary>
+        public static void DrawImageSliced(GameApp app, Image image, float x, float y, float w, float h,
+                                           float left, float top, float right, float bottom)
+        {
+            if (image == null) return;
+            Sloth.R2d.Image.DrawSliced(image, 0f, 0f, 0f, 0f, x, y, w, h, left, top, right, bottom);
+        }
+
         public static void Text(GameApp app, string text, float x, float y,
                                 int r = 232, int g = 236, int b = 245)
         {

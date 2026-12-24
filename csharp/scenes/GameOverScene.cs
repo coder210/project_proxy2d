@@ -86,14 +86,14 @@ namespace ProjectProxy2D.Scenes
             _retryButton = Sloth.R2d.Button.Create(App.R2d,
                 ((150.0f * s) + App.UiOffsetX) / App.Width, (275.0f * s) / App.Height,
                 (160.0f * s) / App.Width, (50.0f * s) / App.Height);
-            Painter.ApplyPaperButton(_retryButton);
+            Painter.ApplyTexturedButton(App, _retryButton);
             Sloth.R2d.Button.SetTextOffset(_retryButton, 0, 3.0f * s);
             Sloth.R2d.Button.SetTextx(_retryButton, App.Content.FontBig, retryLabel, 0, 0, 0, 255);
 
             _menuButton = Sloth.R2d.Button.Create(App.R2d,
                 ((330.0f * s) + App.UiOffsetX) / App.Width, (275.0f * s) / App.Height,
                 (160.0f * s) / App.Width, (50.0f * s) / App.Height);
-            Painter.ApplyPaperButton(_menuButton);
+            Painter.ApplyTexturedButton(App, _menuButton);
             Sloth.R2d.Button.SetTextOffset(_menuButton, 0, 3.0f * s);
             Sloth.R2d.Button.SetTextx(_menuButton, App.Content.FontBig, "回主菜单", 0, 0, 0, 255);
 

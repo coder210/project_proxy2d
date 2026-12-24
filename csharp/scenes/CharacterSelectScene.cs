@@ -92,18 +92,18 @@ namespace ProjectProxy2D.Scenes
             for (int i = 0; i < n; i++)
             {
                 _cards[i] = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
-                ApplyPaperButton(_cards[i]);
+                Painter.ApplyTexturedButton(App, _cards[i]);
             }
 
             _selected = App.SelectedCharId >= 0 && App.SelectedCharId < n ? App.SelectedCharId : 0;
 
             _confirm = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
-            ApplyPaperButton(_confirm);
+            Painter.ApplyTexturedButton(App, _confirm);
             Sloth.R2d.Button.SetTextOffset(_confirm, 0, 3f * Scale);
             Sloth.R2d.Button.SetTextx(_confirm, font24, "开始游戏", 0, 0, 0, 255);
 
             _back = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
-            ApplyPaperButton(_back);
+            Painter.ApplyTexturedButton(App, _back);
             Sloth.R2d.Button.SetTextOffset(_back, 0, 3f * Scale);
             Sloth.R2d.Button.SetTextx(_back, font24, "返回", 0, 0, 0, 255);
 
@@ -172,14 +172,6 @@ namespace ProjectProxy2D.Scenes
 
             ApplyCardScroll();
             EnsureSelectedVisible();
-        }
-
-        private static void ApplyPaperButton(Button btn)
-        {
-            if (btn == null) return;
-            Sloth.R2d.Button.SetNormalColor(btn, 255, 255, 255, 255);
-            Sloth.R2d.Button.SetHoverColor(btn, UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB, 255);
-            Sloth.R2d.Button.SetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
         }
 
         private void ApplyCardScroll()
