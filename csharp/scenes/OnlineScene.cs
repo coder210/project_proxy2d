@@ -36,13 +36,13 @@ namespace ProjectProxy2D.Scenes
         private const float PanelX = 200f;
         private const float PanelY = 44f;
         private const float PanelH = 230f;
-        private const float BtnY = 280f;
-        private const float BtnH = 30f;
+        private const float BtnY = 278f;
+        private const float BtnH = 34f;
         private const float BtnW = 108f;
         private const float BtnGap = 6f;
         private const float BtnStart = 20f;
         private const float DOpenW = 68f;
-        private const float DOpenH = 24f;
+        private const float DOpenH = 30f;
         private const float DOpenRight = 42f;
         private const float DlgX = 90f;
         private const float DlgY = 85f;
@@ -57,7 +57,7 @@ namespace ProjectProxy2D.Scenes
         private const float DlgPortW = 110f;
         private const float DlgBtnY = 212f;
         private const float DlgBtnW = 90f;
-        private const float DlgBtnH = 26f;
+        private const float DlgBtnH = 34f;
         private const float DlgCancelX = 196f;
         private const float DlgConnectX = 316f;
 
@@ -155,7 +155,7 @@ namespace ProjectProxy2D.Scenes
                 (DOpenW * s) / lw, (DOpenH * s) / lh);
             Painter.ApplyTexturedButton(App, _directOpen);
             Sloth.R2d.Button.SetTextx(_directOpen, f12, "直连", 0, 0, 0, 255);
-            Sloth.R2d.Button.SetTextOffset(_directOpen, 0, 2f * s);
+            Sloth.R2d.Button.SetTextOffset(_directOpen, 0, 0f);
 
             _ipInput = Sloth.R2d.Inputbox.Create(App.R2d,
                 (DlgIpX * s + App.UiOffsetX) / lw, (DlgIpY * s) / lh,
@@ -181,8 +181,8 @@ namespace ProjectProxy2D.Scenes
                 (cx * s) / lw, (cy * s) / lh, (BtnW * s) / lw, (BtnH * s) / lh);
             if (dark) PaintDarkButton(b, font, label);
             else PaintPaperButton(b, font, label);
-            // 模板：底部条文字统一下沉 3px。
-            Sloth.R2d.Button.SetTextOffset(b, 0, 3f * s);
+            // 按钮高 34px、九宫格底图上下约 2px 圆角边，24px 文字垂直居中即可，不再下沉。
+            Sloth.R2d.Button.SetTextOffset(b, 0, 0f);
             return b;
         }
 
@@ -194,7 +194,7 @@ namespace ProjectProxy2D.Scenes
                 (DlgBtnW * s) / lw, (DlgBtnH * s) / lh);
             if (dark) PaintDarkButton(b, font, label);
             else PaintPaperButton(b, font, label);
-            Sloth.R2d.Button.SetTextOffset(b, 0, 3f * s);
+            Sloth.R2d.Button.SetTextOffset(b, 0, 0f);
             return b;
         }
 
@@ -228,7 +228,7 @@ namespace ProjectProxy2D.Scenes
             if (_selected >= rooms.Count) _selected = rooms.Count - 1;
             if (_selected < 0 && rooms.Count > 0) _selected = 0;
 
-            if (App.Input.GetKeyDown(Scancodes.Escape))
+            if (!App.Input.IsComposing && App.Input.GetKeyDown(Scancodes.Escape))
                 App.Scenes.Change(new MainScene(App));
 
             if (_directOpened) HandleTyping();
@@ -238,6 +238,7 @@ namespace ProjectProxy2D.Scenes
         {
             InputFrame input = App.Input;
             string typed = input.TakeTypedText();
+            if (typed.Length == 0 && input.IsComposing) return;
             if (_ipFocused && _ipInput != null)
             {
                 if (input.GetKeyWasPressed(Scancodes.Backspace)) Sloth.R2d.Inputbox.Backspace(_ipInput);

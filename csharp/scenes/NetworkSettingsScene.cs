@@ -18,6 +18,8 @@ namespace ProjectProxy2D.Scenes
     {
         private const int DefaultPort = 30000;
         private const string DefaultIp = "192.168.2.28";
+        // 输入框高度与底部按钮一致（设计稿 34px）：24px 字体 + 九宫格上下边框需要足够内高。
+        private const float FieldHeight = 34f;
 
         private ComboboxInput _ipCombo;
         private Inputbox _portInput;
@@ -36,10 +38,17 @@ namespace ProjectProxy2D.Scenes
         internal ComboboxInput IpCombo => _ipCombo;
         internal Inputbox PortInput => _portInput;
 
+        /// <summary>col1 控件矩形：与 UiLayout.Cell 同列宽，但高度放大到 FieldHeight，
+        /// 顶部对齐单元格上沿，保证 24px 文字在九宫格底图内上下留白充足、不压边。</summary>
+        private void FieldRect(int row, out float x, out float y, out float w, out float h)
+        {
+            UiLayout.Cell(App, row, 1, out x, out y, out w, out _);
+            h = FieldHeight * Scale;
+        }
+
         protected override void OnLoad()
         {
-            UiLayout.Cell(App, 0, 1, out _ipX, out _ipY, out _ipW, out _ipH);
-            float s = Scale;
+            FieldRect(0, out _ipX, out _ipY, out _ipW, out _ipH);
 
             _ipCombo = ComboboxInput.Create(App.R2d,
                 _ipX / App.Width, _ipY / App.Height, _ipW / App.Width, _ipH / App.Height,
@@ -49,10 +58,13 @@ namespace ProjectProxy2D.Scenes
             for (int i = 0; i < _ipItemCount; i++)
                 ComboboxInput.AddItem(_ipCombo, _ipItems[i]);
 
-            UiLayout.Cell(App, 1, 1, out float px, out float py, out float pw, out float ph);
+            FieldRect(1, out float px, out float py, out float pw, out float ph);
             _portInput = Inputbox.Create(App.R2d,
                 px / App.Width, py / App.Height, pw / App.Width, ph / App.Height, App.Content.FontBig);
             Inputbox.SetText(_portInput, App.Settings.ServerPort.ToString(CultureInfo.InvariantCulture));
+
+            Painter.ApplyStyledField(App, _ipCombo);
+            Painter.ApplyStyledField(App, _portInput);
         }
 
         protected override void OnRelayout()
@@ -134,11 +146,13 @@ namespace ProjectProxy2D.Scenes
             }
             if (!_ipFocused || !ComboboxInput.IsFocused(_ipCombo)) return false;
 
+            string typed = input.TakeTypedText();
+            if (typed.Length == 0 && input.IsComposing) return false;
+
             if (input.GetKeyWasPressed(Scancodes.Backspace))
                 ComboboxInput.Backspace(_ipCombo);
 
             string text = IpPortInput.Text(_ipCombo);
-            string typed = input.TakeTypedText();
             if (typed.Length > 0)
             {
                 StringBuilder accepted = new StringBuilder(typed.Length);
@@ -195,10 +209,12 @@ namespace ProjectProxy2D.Scenes
             }
             if (!_portFocused) return;
 
+            string typed = input.TakeTypedText();
+            if (typed.Length == 0 && input.IsComposing) return;
+
             if (input.GetKeyWasPressed(Scancodes.Backspace)) Inputbox.Backspace(_portInput);
 
             string text = IpPortInput.Text(_portInput);
-            string typed = input.TakeTypedText();
             if (typed.Length > 0)
             {
                 StringBuilder digits = new StringBuilder(typed.Length);
@@ -245,10 +261,10 @@ namespace ProjectProxy2D.Scenes
 
         protected override void OnRender()
         {
-            UiLayout.Cell(App, 0, 0, out float lx, out float ly, out float lw, out float lh);
-            DrawLabel("服务器IP", lx, ly, lh);
-            UiLayout.Cell(App, 1, 0, out lx, out ly, out lw, out lh);
-            DrawLabel("端口", lx, ly, lh);
+            UiLayout.Cell(App, 0, 0, out float lx, out float ly, out float lw, out _);
+            DrawLabel("服务器IP", lx, ly, FieldHeight * Scale);
+            UiLayout.Cell(App, 1, 0, out lx, out ly, out lw, out _);
+            DrawLabel("端口", lx, ly, FieldHeight * Scale);
 
             ComboboxInput.Draw(_ipCombo);
             Inputbox.Draw(_portInput);

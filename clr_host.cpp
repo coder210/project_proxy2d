@@ -384,6 +384,10 @@ SDL_AppResult clr_host_event(SDL_Event* e)
          * down+up，轮询 key_down 看不到，必须单独攒文字给 C# */
         csx_input_text(e->text.text);
         break;
+    case SDL_EVENT_TEXT_EDITING:
+        /* 桌面输入法拼写（preedit）期间不能走按键兜底，否则拼音字母会被插进输入框 */
+        csx_input_editing(e->edit.text);
+        break;
     case SDL_EVENT_MOUSE_MOTION:
         csx_input_mouse_move(e->motion.x, e->motion.y);
         break;

@@ -36,6 +36,11 @@ namespace ProjectProxy2D.Scenes
             new[] { UiPalette.InkR, UiPalette.InkG, UiPalette.InkB },
         };
 
+        // 入口行九宫格底图：常态白底灰线、悬停浅灰紫立体，与全站按钮统一。
+        private const string RowNormalPath = "sprites/ui/uipack/extra/button_rectangle_line.png";
+        private const string RowHoverPath = "sprites/ui/uipack/grey/button_rectangle_depth_flat.png";
+        private const string ArrowIconPath = "sprites/ui/uipack/grey/arrow_basic_e_dark.png";
+
         private int _hoverRow = -1;
         private bool _backHovered;
 
@@ -138,33 +143,50 @@ namespace ProjectProxy2D.Scenes
         private void DrawEntryRow(int i, float x, float y, float w, float h)
         {
             bool hover = _hoverRow == i;
-            Painter.Fill(App, x, y, w, h,
-                         hover ? UiPalette.ButtonHoverR : UiPalette.PanelFillR,
-                         hover ? UiPalette.ButtonHoverG : UiPalette.PanelFillG,
-                         hover ? UiPalette.ButtonHoverB : UiPalette.PanelFillB);
-            Painter.Stroke(App, x, y, w, h,
-                           hover ? UiPalette.SelFrameR : UiPalette.PanelLineR,
-                           hover ? UiPalette.SelFrameG : UiPalette.PanelLineG,
-                           hover ? UiPalette.SelFrameB : UiPalette.PanelLineB);
-            // 左侧分类色条
-            Painter.Fill(App, x, y, 4.0f * Scale, h,
+            // 九宫格底图（常态白底灰线 / 悬停浅灰紫），贴图缺失时退回纯色纸白卡片。
+            float s = Scale;
+            float slice = 6.0f * s;
+            Sloth.R2d.Image rowImg = App.Content.Icon(hover ? RowHoverPath : RowNormalPath);
+            if (rowImg != null)
+            {
+                Painter.DrawImageSliced(App, rowImg, x, y, w, h, slice, slice, slice, slice);
+            }
+            else
+            {
+                Painter.Fill(App, x, y, w, h,
+                             hover ? UiPalette.ButtonHoverR : UiPalette.PanelFillR,
+                             hover ? UiPalette.ButtonHoverG : UiPalette.PanelFillG,
+                             hover ? UiPalette.ButtonHoverB : UiPalette.PanelFillB);
+                Painter.Stroke(App, x, y, w, h,
+                               hover ? UiPalette.SelFrameR : UiPalette.PanelLineR,
+                               hover ? UiPalette.SelFrameG : UiPalette.PanelLineG,
+                               hover ? UiPalette.SelFrameB : UiPalette.PanelLineB);
+            }
+            // 左侧分类色条：上下内缩，避免顶到圆角。
+            float barPad = 6.0f * s;
+            Painter.Fill(App, x + 4.0f * s, y + barPad, 4.0f * s, h - 2.0f * barPad,
                          Accents[i][0], Accents[i][1], Accents[i][2]);
 
-            float tx = x + 16.0f * Scale;
-            UiText.Draw(App, App.Content.FontBig, Labels[i], tx, y + 4.0f * Scale,
+            float tx = x + 16.0f * s;
+            UiText.Draw(App, App.Content.FontBig, Labels[i], tx, y + 4.0f * s,
                         UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB);
-            UiText.Draw(App, App.Content.FontSmall, Subtitles[i], tx, y + 26.0f * Scale,
+            UiText.Draw(App, App.Content.FontSmall, Subtitles[i], tx, y + 26.0f * s,
                         UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
 
-            // 右侧当前值摘要 + 右箭头
+            // 右侧当前值摘要 + 深色右箭头图标
             string summary = Summary(i);
-            float arrowX = x + w - 20.0f * Scale;
+            float arrowSize = 14.0f * s;
+            float arrowX = x + w - 8.0f * s - arrowSize;
             float sw = R2d.TextMeasureW(App.R2d, App.Content.FontSmall, summary);
             UiText.Draw(App, App.Content.FontSmall, summary,
-                        arrowX - sw - 10.0f * Scale, y + (h - 14.0f * Scale) * 0.5f,
+                        arrowX - sw - 8.0f * s, y + (h - 14.0f * s) * 0.5f,
                         UiPalette.MutedTextR, UiPalette.MutedTextG, UiPalette.MutedTextB);
-            UiText.Draw(App, App.Content.FontBig, "→", arrowX, y + (h - 24.0f * Scale) * 0.5f,
-                        UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
+            Sloth.R2d.Image arrow = App.Content.Icon(ArrowIconPath);
+            if (arrow != null)
+                Painter.DrawImage(App, arrow, arrowX, y + (h - arrowSize) * 0.5f, arrowSize, arrowSize);
+            else
+                UiText.Draw(App, App.Content.FontBig, "→", arrowX, y + (h - 24.0f * s) * 0.5f,
+                            UiPalette.InkR, UiPalette.InkG, UiPalette.InkB);
         }
 
         private string Summary(int i)
@@ -181,12 +203,22 @@ namespace ProjectProxy2D.Scenes
 
         private void DrawBackRow(float x, float y, float w, float h)
         {
-            Painter.Fill(App, x, y, w, h,
-                         _backHovered ? UiPalette.ButtonHoverR : UiPalette.CardR,
-                         _backHovered ? UiPalette.ButtonHoverG : UiPalette.CardG,
-                         _backHovered ? UiPalette.ButtonHoverB : UiPalette.CardB);
-            Painter.Stroke(App, x, y, w, h,
-                           UiPalette.LineR, UiPalette.LineG, UiPalette.LineB);
+            float s = Scale;
+            float slice = 6.0f * s;
+            Sloth.R2d.Image rowImg = App.Content.Icon(_backHovered ? RowHoverPath : RowNormalPath);
+            if (rowImg != null)
+            {
+                Painter.DrawImageSliced(App, rowImg, x, y, w, h, slice, slice, slice, slice);
+            }
+            else
+            {
+                Painter.Fill(App, x, y, w, h,
+                             _backHovered ? UiPalette.ButtonHoverR : UiPalette.CardR,
+                             _backHovered ? UiPalette.ButtonHoverG : UiPalette.CardG,
+                             _backHovered ? UiPalette.ButtonHoverB : UiPalette.CardB);
+                Painter.Stroke(App, x, y, w, h,
+                               UiPalette.LineR, UiPalette.LineG, UiPalette.LineB);
+            }
             UiText.DrawCentered(App, App.Content.FontBig, "返回", x + w * 0.5f, y + h * 0.5f,
                                 UiPalette.TextR, UiPalette.TextG, UiPalette.TextB);
         }

@@ -317,10 +317,8 @@ namespace ProjectProxy2D.Scenes
             }
             if (!_nicknameFocused) return;
 
-            if (input.GetKeyWasPressed(Scancodes.Backspace))
-                Sloth.R2d.Inputbox.Backspace(_nickname);
-
-            // 软键盘/IME：安卓没有可轮询的字符按键，只能读本帧提交的文字。
+            // 软键盘/IME：安卓没有可轮询的字符按键，桌面系统输入法也只通过
+            // SDL_EVENT_TEXT_INPUT 提交上屏文字，统一读本帧提交的文字。
             string typed = input.TakeTypedText();
             if (typed.Length > 0)
             {
@@ -330,6 +328,11 @@ namespace ProjectProxy2D.Scenes
                 if (sb.Length > 0) Sloth.R2d.Inputbox.Insert(_nickname, sb.ToString());
                 return;
             }
+            // 桌面输入法拼写期间（拼音未上屏）按键属于组合输入，不能走下面兜底插字母/删字。
+            if (input.IsComposing) return;
+
+            if (input.GetKeyWasPressed(Scancodes.Backspace))
+                Sloth.R2d.Inputbox.Backspace(_nickname);
 
             for (int sc = 4; sc <= 29; sc++)
             {

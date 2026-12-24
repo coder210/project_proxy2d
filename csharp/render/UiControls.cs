@@ -57,8 +57,8 @@ namespace ProjectProxy2D.Render
             float contentW = 432.0f * s;
             float gap = 16.0f * s;
             w = (contentW - gap) * 0.5f;
-            h = 30.0f * s;
-            y = 278.0f * s;
+            h = 34.0f * s;
+            y = 276.0f * s;
             x = app.UiOffsetX + contentLeft + (right ? w + gap : 0f);
         }
     }
@@ -77,7 +77,9 @@ namespace ProjectProxy2D.Render
             UiLayout.NormalizeRect(app, x, y, w, h, out float cx, out float cy, out float wf, out float hf);
             _btn = Button.Create(app.R2d, cx, cy, wf, hf);
             Painter.ApplyTexturedButton(app, _btn);
-            Button.SetTextOffset(_btn, 0, 3.0f * UiLayout.Scale(app));
+            // 按钮 34px、纹理上下约 2px 圆角边，文字用 FontBig(24px) 垂直居中即可，
+            // 不再额外下移 3px，避免文字压到/超出底图下边缘。
+            Button.SetTextOffset(_btn, 0, 0f);
             Button.SetTextx(_btn, app.Content.FontBig, text, 0, 0, 0, 255);
         }
 

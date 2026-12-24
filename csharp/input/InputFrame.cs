@@ -63,16 +63,20 @@ namespace ProjectProxy2D.Input
         public bool GetKeyWasPressed(int scancode) => GetKeyDown(scancode);
 
         /// <summary>
-        /// 是否使用软键盘/IME 输入。安卓没有实体键盘，必须显式拉起输入法并消费
-        /// 本帧文字；桌面保持原有的 scancode 路径，行为完全不变。
+        /// 是否使用 IME/文本输入通道。桌面系统输入法和安卓软键盘都会把上屏字符
+        /// 提交到 SDL_EVENT_TEXT_INPUT，统一从这里消费；桌面仍保留 scancode 兜底
+        /// （文本输入未激活时）。
         /// </summary>
-        public bool SoftKeyboard => OperatingSystem.IsAndroid();
+        public bool SoftKeyboard => true;
 
-        /// <summary>本帧 IME 提交的文字；非安卓或本帧没输入时返回空串。</summary>
+        /// <summary>本帧 IME 提交的文字；没有输入时返回空串。</summary>
         public string TakeTypedText()
         {
-            return SoftKeyboard ? Sloth.Input.text_input() : string.Empty;
+            return Sloth.Input.text_input();
         }
+
+        /// <summary>输入法正在拼写（pinyin 等尚未上屏），此期间不应再用按键兜底插字符。</summary>
+        public bool IsComposing => Sloth.Input.text_composing();
 
         // 软键盘请求延后一帧、只执行最后一次：同帧内"点 A 失焦(收键盘) → 点 B 聚焦(弹键盘)"
         // 若立刻 Stop+Start，Android 的 IME 隐藏/显示是异步投递的，show 会被未完成的 hide 吞掉。

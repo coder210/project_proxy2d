@@ -139,6 +139,54 @@ namespace ProjectProxy2D.Render
             Fill(app, cx - size * 0.5f, cy - size * 0.5f, size, size,
                  fallbackR, fallbackG, fallbackB);
         }
+
+        private static uint Rgba(int r, int g, int b, int a = 255) =>
+            ((uint)r << 24) | ((uint)g << 16) | ((uint)b << 8) | (uint)a;
+
+        /// <summary>
+        /// 纸白九宫格输入框/下拉框的统一美化：与按钮共用 button_rectangle_line.png 圆角灰线底图，
+        /// 文字改墨色、选中改深墨底白字、聚焦改浅灰蓝底、下拉列表走暖纸白 + 灰线配色。
+        /// 贴图来自 Content 共享缓存，控件销毁不会释放它。
+        /// </summary>
+        public static void ApplyStyledField(GameApp app, Sloth.R2d.Inputbox input)
+        {
+            if (input == null) return;
+            Image img = app.Content.Icon(ButtonTexturePath);
+            float slice = ButtonTextureSlice * app.Height / UiLayout.DesignHeight;
+            if (img != null) {
+                Sloth.R2d.Inputbox.SetImage(input, img);
+                Sloth.R2d.Inputbox.SetImageSlice(input, slice, slice, slice, slice);
+                Sloth.R2d.Inputbox.SetImageTint(input, true);
+            }
+            Sloth.R2d.Inputbox.SetColorU32(input, 0, Rgba(UiPalette.CardR, UiPalette.CardG, UiPalette.CardB));
+            Sloth.R2d.Inputbox.SetColorU32(input, 1, Rgba(UiPalette.LineR, UiPalette.LineG, UiPalette.LineB));
+            Sloth.R2d.Inputbox.SetColorU32(input, 2, Rgba(UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB));
+            Sloth.R2d.Inputbox.SetColorU32(input, 3, Rgba(UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB));
+            Sloth.R2d.Inputbox.SetColorU32(input, 4, Rgba(UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB));
+            Sloth.R2d.Inputbox.SetColorU32(input, 5, Rgba(UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB));
+        }
+
+        public static void ApplyStyledField(GameApp app, Sloth.R2d.ComboboxInput combo)
+        {
+            if (combo == null) return;
+            Image img = app.Content.Icon(ButtonTexturePath);
+            float slice = ButtonTextureSlice * app.Height / UiLayout.DesignHeight;
+            if (img != null) {
+                Sloth.R2d.ComboboxInput.SetImage(combo, img);
+                Sloth.R2d.ComboboxInput.SetImageSlice(combo, slice, slice, slice, slice);
+                Sloth.R2d.ComboboxInput.SetImageTint(combo, true);
+            }
+            Sloth.R2d.ComboboxInput.SetColorU32(combo, 0, Rgba(UiPalette.CardR, UiPalette.CardG, UiPalette.CardB));
+            Sloth.R2d.ComboboxInput.SetColorU32(combo, 1, Rgba(UiPalette.LineR, UiPalette.LineG, UiPalette.LineB));
+            Sloth.R2d.ComboboxInput.SetColorU32(combo, 2, Rgba(UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB));
+            Sloth.R2d.ComboboxInput.SetColorU32(combo, 3, Rgba(UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB));
+            Sloth.R2d.ComboboxInput.SetColorU32(combo, 4, Rgba(UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB));
+            Sloth.R2d.ComboboxInput.SetColorU32(combo, 5, Rgba(UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB));
+            Sloth.R2d.ComboboxInput.SetColorU32(combo, 6, Rgba(UiPalette.CardR, UiPalette.CardG, UiPalette.CardB));
+            Sloth.R2d.ComboboxInput.SetColorU32(combo, 7, Rgba(UiPalette.PanelLineR, UiPalette.PanelLineG, UiPalette.PanelLineB));
+            Sloth.R2d.ComboboxInput.SetColorU32(combo, 8, Rgba(UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB));
+            Sloth.R2d.ComboboxInput.SetColorU32(combo, 9, Rgba(UiPalette.LineR, UiPalette.LineG, UiPalette.LineB));
+        }
     }
 
     /// <summary>
