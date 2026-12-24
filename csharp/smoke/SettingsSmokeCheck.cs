@@ -158,6 +158,25 @@ namespace ProjectProxy2D.Smoke
                 Check(count > 0 && !string.IsNullOrEmpty(ips[0]), "local IP enumeration returned nothing");
                 bool fallback = count == 1 && ips[0] == "127.0.0.1";
 
+                stage = "icons";
+                // 默认表里每个绑定（含手柄摇杆方向轴）都必须有已存在的黑色图标且可加载。
+                foreach (InputDevice dev in new[] { InputDevice.Keyboard, InputDevice.Gamepad })
+                {
+                    foreach (InputAction action in Enum.GetValues(typeof(InputAction)))
+                    {
+                        if (action == InputAction.Count) continue;
+                        foreach (InputBinding b in app.Bindings.Store.Get(action, dev))
+                        {
+                            string icon = UiIcons.PathFor(b);
+                            Check(!string.IsNullOrEmpty(icon),
+                                  "missing icon mapping for " + b.DisplayName);
+                            Check(File.Exists(AssetPaths.Resolve(icon)),
+                                  "missing icon file for " + b.DisplayName + ": " + icon);
+                            Check(app.Content.Icon(icon) != null, "failed to load icon: " + icon);
+                        }
+                    }
+                }
+
                 stage = "bindings-capture";
                 var gamepadSource = new FakeGamepadSource();
                 GamepadInput.Source = gamepadSource;
@@ -201,7 +220,7 @@ namespace ProjectProxy2D.Smoke
                 Passed = true;
                 Detail = "nav=ok ip-dots=ok ip-prefix=ok ip-save=ok port-range=ok focus=ok" +
                          " local-ips=" + count + (fallback ? " fallback=127.0.0.1" : string.Empty) +
-                         " bindings-kb+gp=ok";
+                         " icons=ok bindings-kb+gp=ok";
                 Sloth.Host.log("[settings-smoke] PASS " + Detail);
                 Sloth.Host.set_exit_code(0);
             }

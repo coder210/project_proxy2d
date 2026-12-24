@@ -79,6 +79,13 @@ namespace ProjectProxy2D.Render
             return Sloth.R2d.R2dRenderer.TextMeasureW(app.R2d, font, text);
         }
 
+        /// <summary>按左上角 + 尺寸绘制贴图（按键提示图标等），ImageDrawRect 走全标量参数。</summary>
+        public static void DrawImage(GameApp app, Image image, float x, float y, float w, float h)
+        {
+            if (image == null) return;
+            Sloth.R2d.Image.DrawRect(app.R2d, image, x, y, w, h);
+        }
+
         /// <summary>
         /// 以 (cx, cy) 为中心画精灵。ImageDrawRect 是全标量版图片绘制
         /// （srcrect 固定 NULL 表示整张图），绕开了 joy_rect_t* 无法进

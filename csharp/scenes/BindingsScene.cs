@@ -337,11 +337,25 @@ namespace ProjectProxy2D.Scenes
                                active ? UiPalette.AccentB : UiPalette.RowLineB);
 
                 string value = _values[i] ?? string.Empty;
-                float textW = Sloth.R2d.R2dRenderer.TextMeasureW(App.R2d, App.Content.FontBig, value);
-                float textH = TextHeight(App.Content.FontBig, value);
-                DrawText(App.Content.FontBig, value, vx + (vw - textW) * 0.5f,
-                         vy + (vh - textH) * 0.5f,
-                         UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB);
+                if (_capturing == i)
+                {
+                    // 捕获态用文字提示，避免把「…」画成图标。
+                    float textW = Sloth.R2d.R2dRenderer.TextMeasureW(App.R2d, App.Content.FontBig, value);
+                    float textH = TextHeight(App.Content.FontBig, value);
+                    DrawText(App.Content.FontBig, value, vx + (vw - textW) * 0.5f,
+                             vy + (vh - textH) * 0.5f,
+                             UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB);
+                }
+                else if (!UiIcons.DrawRow(App, App.Bindings.Store.Get((InputAction)i, _device),
+                                          vx, vy, vw, vh))
+                {
+                    // 无绑定时显示占位符「—」。
+                    float textW = Sloth.R2d.R2dRenderer.TextMeasureW(App.R2d, App.Content.FontBig, value);
+                    float textH = TextHeight(App.Content.FontBig, value);
+                    DrawText(App.Content.FontBig, value, vx + (vw - textW) * 0.5f,
+                             vy + (vh - textH) * 0.5f,
+                             UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB);
+                }
             }
 
             _resetButton.Draw();

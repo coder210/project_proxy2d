@@ -121,8 +121,9 @@ namespace ProjectProxy2D.Scenes
             float titleW = R2d.TextMeasureW(App.R2d, App.Content.FontTitle, "设置");
             UiText.Draw(App, App.Content.FontTitle, "设置", (App.Width - titleW) * 0.5f,
                         10.0f * Scale, 30, 30, 40);
-            // 标题下方细分隔线，划分标题区与清单区。
-            Painter.Fill(App, left, 34.0f * Scale, width, 1.0f * Scale,
+            // 标题下方细分隔线：FontTitle 28px、标题顶 y=10 占据 [10,38]，
+            // 线放在 y=42 与标题留出间距，同时位于首行入口 y=48 之上。
+            Painter.Fill(App, left, 42.0f * Scale, width, 1.0f * Scale,
                          UiPalette.LineR, UiPalette.LineG, UiPalette.LineB);
 
             for (int i = 0; i < Labels.Length; i++)

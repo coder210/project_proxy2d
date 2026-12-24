@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Font = Sloth.R2d.Font;
 using Image = Sloth.R2d.Image;
 using R2d = Sloth.R2d.R2dRenderer;
@@ -27,6 +28,21 @@ namespace ProjectProxy2D.Render
         public Image PlayerImage { get; private set; }
         public Image EnemyImage { get; private set; }
 
+        // 按键图标按路径缓存：同一张提示图在绑定页多处复用，只读一次磁盘。
+        // 缺失时缓存 null，避免每帧重复尝试加载。
+        private readonly Dictionary<string, Image> _icons = new Dictionary<string, Image>();
+        private R2d _r2d;
+
+        /// <summary>按 assets 相对路径加载/复用按键提示图标；缺失返回 null。</summary>
+        public Image Icon(string path)
+        {
+            if (string.IsNullOrEmpty(path) || _r2d == null) return null;
+            if (_icons.TryGetValue(path, out Image cached)) return cached;
+            Image img = TryImage(_r2d, path);
+            _icons[path] = img;
+            return img;
+        }
+
         // ImageCreate 在底层返回 NULL 时抛 InvalidOperationException（与 FontCreate 同约定），
         // 贴图缺失时返回 null，让 Painter.Sprite 走色块而不是中断游戏。
         private static Image TryImage(R2d r2d, string path)
@@ -49,6 +65,7 @@ namespace ProjectProxy2D.Render
 
         public void Load(R2d r2d)
         {
+            _r2d = r2d;
             // FontCreate 在底层返回 NULL 时抛 InvalidOperationException（生成代码的约定），
             // 逐个候选 try 一次即可，命中后两个字号共用同一路径。
             foreach (string path in CjkFonts)
