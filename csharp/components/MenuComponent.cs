@@ -11,7 +11,7 @@ namespace ProjectProxy2D.Components
     /// 模板 layers/menu_layer.cpp 的移植：
     /// 白底黑框四按钮（单人游戏/联机游戏/设置/退出），命中互斥，
     /// 点击时 push_user_event(MENU_EVENT, code)。
-    /// 四枚按钮走 Sloth.R2d 的 Button 控件（Painter.ApplyPaperButton 纸白配色），
+    /// 四枚按钮走 Sloth.R2d 的 Button 控件（Painter.ApplyTexturedButton 九宫格纸白配色），
     /// 每帧同步逻辑像素矩形，命中用窗口像素坐标。
     /// </summary>
     internal sealed class MenuComponent
@@ -33,7 +33,6 @@ namespace ProjectProxy2D.Components
         {
             _app = app;
 
-            float s = Scale;
             for (int i = 0; i < _buttons.Length; i++)
             {
                 Cell(i, out float x, out float y, out float w, out float h);
@@ -41,8 +40,9 @@ namespace ProjectProxy2D.Components
                     (x + w * 0.5f) / _app.Width, (y + h * 0.5f) / _app.Height,
                     w / _app.Width, h / _app.Height);
                 Painter.ApplyTexturedButton(_app, _buttons[i]);
-                Sloth.R2d.Button.SetTextOffset(_buttons[i], 0, 3f * s);
-                Sloth.R2d.Button.SetTextx(_buttons[i], _app.Content.FontBig, Labels[i], 0, 0, 0, 255);
+                Sloth.R2d.Button.SetTextOffset(_buttons[i], 0, 0f);
+                Sloth.R2d.Button.SetTextx(_buttons[i], _app.Content.FontBig, Labels[i],
+                    UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB, 255);
             }
         }
 

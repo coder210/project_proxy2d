@@ -265,9 +265,9 @@ namespace ProjectProxy2D.Components
                 rect.H / _app.Height);
             Painter.ApplyTexturedButton(_app, button);
             Sloth.R2d.Button.SetTextx(button, _app.Content.FontBig, text,
-                                    danger ? 170u : 0u,
-                                    danger ? 40u : 0u,
-                                    danger ? 40u : 0u,
+                                    (uint)(danger ? UiPalette.CinnabarR : UiPalette.DeepInkR),
+                                    (uint)(danger ? UiPalette.CinnabarG : UiPalette.DeepInkG),
+                                    (uint)(danger ? UiPalette.CinnabarB : UiPalette.DeepInkB),
                                     255u);
             SyncButton(button, rect);
             return button;
@@ -307,7 +307,7 @@ namespace ProjectProxy2D.Components
             if (button == null) return;
             Sloth.R2d.Button.SetPosition(button, rect.X, rect.Y);
             Sloth.R2d.Button.SetSize(button, rect.W, rect.H);
-            Sloth.R2d.Button.SetTextOffset(button, 0f, 2f * Scale);
+            Sloth.R2d.Button.SetTextOffset(button, 0f, 0f);
         }
 
         private static void SyncSlider(Slider slider, UiRect rect)

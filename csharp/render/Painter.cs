@@ -54,6 +54,8 @@ namespace ProjectProxy2D.Render
         public const string ButtonTexturePath = "sprites/ui/uipack/extra/button_rectangle_line.png";
         /// <summary>按钮悬停底图：浅灰紫填充 + 底部厚度，与设置主页入口行悬停态一致。</summary>
         public const string ButtonHoverTexturePath = "sprites/ui/uipack/grey/button_rectangle_depth_flat.png";
+        /// <summary>按钮按下底图：悬停同色系再多一圈描边，按下反馈比仅靠着色更明确。</summary>
+        public const string ButtonPressedTexturePath = "sprites/ui/uipack/grey/button_rectangle_depth_border.png";
         /// <summary>输入框/下拉框本体：专用细线输入框底图，与按钮的底部厚度区分。</summary>
         public const string FieldTexturePath = "sprites/ui/uipack/extra/input_rectangle.png";
         /// <summary>下拉列表弹层：浮起浅灰填充 + 底部厚度，与平薄输入框区分。</summary>
@@ -105,6 +107,11 @@ namespace ProjectProxy2D.Render
                 Sloth.R2d.Button.SetHoverImage(btn, hover);
                 // 悬停图本身已是浅灰紫填充，不再乘三态色，避免二次压暗。
                 Sloth.R2d.Button.SetHoverColor(btn, 255, 255, 255, 255);
+            }
+            Image pressed = app.Content.Icon(ButtonPressedTexturePath);
+            if (pressed != null) {
+                Sloth.R2d.Button.SetPressedImage(btn, pressed);
+                // 按下图自带描边厚度，仍乘 pressed_color 形成比悬停更深一档的按下反馈。
             }
             // 贴图来自 Content 共享缓存，按钮销毁时不能释放它。
             Sloth.R2d.Button.SetOwnsImages(btn, false);

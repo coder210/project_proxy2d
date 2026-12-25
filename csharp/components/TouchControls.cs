@@ -46,6 +46,9 @@ namespace ProjectProxy2D.Components
         // 并由 JoystickDestroy 释放，Button 贴图则由各 Button 自己持有。
         private const string StickPadPath = "sprites/ui/joystick_circle_pad_c.png";
         private const string StickNubPath = "sprites/ui/joystick_circle_nub_b.png";
+        // 圆形按钮与左侧摇杆同出自 mobile-controls-1 的 Style D（黑线描边）：
+        // 常态 button_circle.png = Style D/Default，按下 button_circle_highlight.png = Highlights A/Default（橙圈）。
+        // 二者与 joystick_circle_pad_c / nub_b 同一套配色，避免出现灰紫与黑线混搭。
         private const string ButtonNormalPath = "sprites/ui/button_circle.png";
         private const string ButtonPressedPath = "sprites/ui/button_circle_highlight.png";
 
@@ -128,8 +131,9 @@ namespace ProjectProxy2D.Components
             Painter.ApplyPaperButton(btn);
             if (_app.Content.FontBig != null)
             {
-                Sloth.R2d.Button.SetTextx(btn, _app.Content.FontBig, label, 0, 0, 0, 255);
-                Sloth.R2d.Button.SetTextOffset(btn, 0f, 3f * Scale);
+                Sloth.R2d.Button.SetTextx(btn, _app.Content.FontBig, label,
+                    UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB, 255);
+                Sloth.R2d.Button.SetTextOffset(btn, 0f, 0f);
             }
 
             Image normal = TryLoadImage(ButtonNormalPath);
@@ -144,6 +148,9 @@ namespace ProjectProxy2D.Components
                 _buttonImages.Add(pressed);
                 Sloth.R2d.Button.SetPressedImage(btn, pressed);
             }
+            // 贴图由 _buttonImages 自行管理（Destroy 里先 ClearImages 再释放），
+            // 关闭 Button 的默认所有权，避免重复释放。
+            Sloth.R2d.Button.SetOwnsImages(btn, false);
             return btn;
         }
 

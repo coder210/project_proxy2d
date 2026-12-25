@@ -149,13 +149,13 @@ namespace ProjectProxy2D.Scenes
             // 与 UiButton 一致：FontBig(24px) 在 32px 按钮内垂直居中即可，不再额外下移。
             Sloth.R2d.Button.SetTextOffset(_confirm, 0, 0f);
             Sloth.R2d.Button.SetTextx(_confirm, App.Content.FontBig, "开始",
-                0, 0, 0, 255);
+                UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB, 255);
 
             _back = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
             Painter.ApplyTexturedButton(App, _back);
             Sloth.R2d.Button.SetTextOffset(_back, 0, 0f);
             Sloth.R2d.Button.SetTextx(_back, App.Content.FontBig, "返回",
-                0, 0, 0, 255);
+                UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB, 255);
 
             ApplyLayout();
         }

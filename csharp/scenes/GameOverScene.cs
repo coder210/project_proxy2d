@@ -87,15 +87,17 @@ namespace ProjectProxy2D.Scenes
                 ((150.0f * s) + App.UiOffsetX) / App.Width, (275.0f * s) / App.Height,
                 (160.0f * s) / App.Width, (50.0f * s) / App.Height);
             Painter.ApplyTexturedButton(App, _retryButton);
-            Sloth.R2d.Button.SetTextOffset(_retryButton, 0, 3.0f * s);
-            Sloth.R2d.Button.SetTextx(_retryButton, App.Content.FontBig, retryLabel, 0, 0, 0, 255);
+            Sloth.R2d.Button.SetTextOffset(_retryButton, 0, 0f);
+            Sloth.R2d.Button.SetTextx(_retryButton, App.Content.FontBig, retryLabel,
+                UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB, 255);
 
             _menuButton = Sloth.R2d.Button.Create(App.R2d,
                 ((330.0f * s) + App.UiOffsetX) / App.Width, (275.0f * s) / App.Height,
                 (160.0f * s) / App.Width, (50.0f * s) / App.Height);
             Painter.ApplyTexturedButton(App, _menuButton);
-            Sloth.R2d.Button.SetTextOffset(_menuButton, 0, 3.0f * s);
-            Sloth.R2d.Button.SetTextx(_menuButton, App.Content.FontBig, "回主菜单", 0, 0, 0, 255);
+            Sloth.R2d.Button.SetTextOffset(_menuButton, 0, 0f);
+            Sloth.R2d.Button.SetTextx(_menuButton, App.Content.FontBig, "回主菜单",
+                UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB, 255);
 
             ApplyButtonLayout();
         }
@@ -161,8 +163,14 @@ namespace ProjectProxy2D.Scenes
             float h = App.Height;
             float s = Scale;
 
-            // 纯白底：与模板结算页「白底蓝图风」一致。
-            Painter.Fill(App, 0f, 0f, w, h, 255, 255, 255, 255);
+            // 米色纸底 + 顶部墨色标题带：与选人/选关/联机大厅统一视觉语言。
+            Painter.Fill(App, 0f, 0f, w, h,
+                         UiPalette.PageBeigeR, UiPalette.PageBeigeG, UiPalette.PageBeigeB);
+            const float BandH = 32f;
+            Painter.Fill(App, 0f, 0f, w, BandH * s,
+                         UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
+            DrawCentered(App.Content.FontBig, "本局结算", BandH * 0.5f * s,
+                         UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
 
             TitleFor(_result.Kind, out string title, out int tr, out int tg, out int tb);
             // 模板 victory_scene.cpp：标题 y=70、副标题 y=132、提示 y=168。

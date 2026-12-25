@@ -154,7 +154,8 @@ namespace ProjectProxy2D.Scenes
             _directOpen = Sloth.R2d.Button.Create(App.R2d, cx / lw, (18f * s) / lh,
                 (DOpenW * s) / lw, (DOpenH * s) / lh);
             Painter.ApplyTexturedButton(App, _directOpen);
-            Sloth.R2d.Button.SetTextx(_directOpen, f12, "直连", 0, 0, 0, 255);
+            Sloth.R2d.Button.SetTextx(_directOpen, f12, "直连",
+                UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB, 255);
             Sloth.R2d.Button.SetTextOffset(_directOpen, 0, 0f);
 
             _ipInput = Sloth.R2d.Inputbox.Create(App.R2d,
@@ -208,11 +209,12 @@ namespace ProjectProxy2D.Scenes
             Painter.ApplyButtonTexture(App, b);
         }
 
-        /// <summary>模板纸白按钮：白/浅灰蓝三态 + 纯黑文字，九宫格底图着色。</summary>
+        /// <summary>模板纸白按钮：白/浅灰蓝三态 + 深墨文字，九宫格底图着色。</summary>
         private void PaintPaperButton(Button b, Font font, string label)
         {
             Painter.ApplyTexturedButton(App, b);
-            Sloth.R2d.Button.SetTextx(b, font, label, 0, 0, 0, 255);
+            Sloth.R2d.Button.SetTextx(b, font, label,
+                UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB, 255);
         }
 
         public override void Update(float dt)

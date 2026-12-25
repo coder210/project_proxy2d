@@ -82,14 +82,16 @@ namespace ProjectProxy2D.Render
             // 按钮 34px、纹理上下约 2px 圆角边，文字用 FontBig(24px) 垂直居中即可，
             // 不再额外下移 3px，避免文字压到/超出底图下边缘。
             Button.SetTextOffset(_btn, 0, 0f);
-            Button.SetTextx(_btn, app.Content.FontBig, text, 0, 0, 0, 255);
+            Button.SetTextx(_btn, app.Content.FontBig, text,
+                UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB, 255);
         }
 
         /// <summary>切换态按钮刷新文案（如「全屏：开/关」）。</summary>
         public void SetText(string text)
         {
             if (_btn == null) return;
-            Button.SetTextx(_btn, _app.Content.FontBig, text, 0, 0, 0, 255);
+            Button.SetTextx(_btn, _app.Content.FontBig, text,
+                UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB, 255);
         }
 
         public void Relayout(float x, float y, float w, float h)

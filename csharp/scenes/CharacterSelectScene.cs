@@ -101,12 +101,14 @@ namespace ProjectProxy2D.Scenes
             Painter.ApplyTexturedButton(App, _confirm);
             // 与 UiButton 一致：FontBig(24px) 在 32px 按钮内垂直居中即可，不再额外下移 3px。
             Sloth.R2d.Button.SetTextOffset(_confirm, 0, 0f);
-            Sloth.R2d.Button.SetTextx(_confirm, font24, "下一步", 0, 0, 0, 255);
+            Sloth.R2d.Button.SetTextx(_confirm, font24, "下一步",
+                UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB, 255);
 
             _back = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
             Painter.ApplyTexturedButton(App, _back);
             Sloth.R2d.Button.SetTextOffset(_back, 0, 0f);
-            Sloth.R2d.Button.SetTextx(_back, font24, "返回", 0, 0, 0, 255);
+            Sloth.R2d.Button.SetTextx(_back, font24, "返回",
+                UiPalette.DeepInkR, UiPalette.DeepInkG, UiPalette.DeepInkB, 255);
 
             ApplyLayout(App.SelectedNickname, false);
         }
@@ -501,8 +503,9 @@ namespace ProjectProxy2D.Scenes
         private static string RoleText(CharacterDef cd, WeaponDef wd)
         {
             if (wd == null) return "空手";
-            if (wd.Kind == 1) return cd.MaxHp >= 120 ? "近战 · 重装" : "近战 · 均衡";
-            return cd.MoveSpeed >= 6.0f ? "远程 · 游走" : "远程 · 输出";
+            // 阈值对齐 characters.json 实际数值区间（血量 800~1400、移速 2.4~3.2）。
+            if (wd.Kind == 1) return cd.MaxHp >= 1100 ? "近战 · 重装" : "近战 · 均衡";
+            return cd.MoveSpeed >= 2.7f ? "远程 · 游走" : "远程 · 输出";
         }
 
         private void DrawAvatar(CharacterDef cd, float cx, float cy, float designH)
