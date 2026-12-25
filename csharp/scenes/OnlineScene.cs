@@ -144,8 +144,8 @@ namespace ProjectProxy2D.Scenes
             Font f24 = App.Content.FontBig;
             Font f12 = App.Content.FontSmall;
 
-            // 模板：桌面端「创建房间」是深色主按钮，其余三个是纸白按钮。
-            _create = MakeBottomButton("创建房间", 0, f24, s, lw, lh, true);
+            // 四个底部按钮风格统一，均为纸白按钮。
+            _create = MakeBottomButton("创建房间", 0, f24, s, lw, lh, false);
             _join = MakeBottomButton("加入房间", 1, f24, s, lw, lh, false);
             _refresh = MakeBottomButton("刷新", 2, f24, s, lw, lh, false);
             _back = MakeBottomButton("返回", 3, f24, s, lw, lh, false);
@@ -303,7 +303,7 @@ namespace ProjectProxy2D.Scenes
                         _portFocused = false;
                         // Blur 只清焦点、不收起键盘：切框时键盘要保持（见 jr2d 的 IME 竞态说明）
                         if (_portInput != null) Sloth.R2d.Inputbox.Blur(_portInput);
-                        if (_ipFocused) input.ShowSoftKeyboard();
+                        if (_ipFocused) { input.ShowSoftKeyboard(); App.Audio.PlayUi(UiSoundKind.Tap); }
                         else input.HideSoftKeyboard();
                     }
                     else if (hitPort)
@@ -311,7 +311,7 @@ namespace ProjectProxy2D.Scenes
                         _portFocused = Sloth.R2d.Inputbox.IsPressed(_portInput, input.WindowX, input.WindowY);
                         _ipFocused = false;
                         if (_ipInput != null) Sloth.R2d.Inputbox.Blur(_ipInput);
-                        if (_portFocused) input.ShowSoftKeyboard();
+                        if (_portFocused) { input.ShowSoftKeyboard(); App.Audio.PlayUi(UiSoundKind.Tap); }
                         else input.HideSoftKeyboard();
                     }
                     else

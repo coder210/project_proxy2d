@@ -18,7 +18,7 @@ namespace ProjectProxy2D.Scenes
         private static readonly string[] Labels = { "网络设置", "声音设置", "画面设置", "按键绑定" };
         private static readonly string[] Subtitles =
         {
-            "服务器 IP 与端口", "音乐与音效音量", "全屏与碰撞框", "键盘与手柄按键",
+            "服务器 IP 与端口", "音乐与音效音量", "全屏显示切换", "键盘与手柄按键",
         };
         private static readonly int[] Routes =
         {
@@ -196,7 +196,7 @@ namespace ProjectProxy2D.Scenes
             {
                 case 0: return s.ServerIp + ":" + s.ServerPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 case 1: return "音乐 " + (int)(s.BgmVolume * 100) + "% · 音效 " + (int)(s.SfxVolume * 100) + "%";
-                case 2: return (s.Fullscreen ? "全屏" : "窗口") + " · 碰撞" + (s.ShowCollision ? "开" : "关");
+                case 2: return s.Fullscreen ? "全屏" : "窗口";
                 default: return "键盘 / 手柄";
             }
         }

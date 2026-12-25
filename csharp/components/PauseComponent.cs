@@ -51,6 +51,7 @@ namespace ProjectProxy2D.Components
         private Button _confirmOkButton;
         private Button _settingsBackButton;
         private Button _debugButton;
+        private Button _collisionButton;
         private Slider _bgmSlider;
         private Slider _sfxSlider;
 
@@ -179,6 +180,13 @@ namespace ProjectProxy2D.Components
                             if (_renderer != null) _renderer.ShowDebugHud = !_renderer.ShowDebugHud;
                             UpdateDebugButtonText();
                         }
+                        else if (ButtonPressed(_collisionButton, mx, my))
+                        {
+                            _app.Audio.PlayUi(UiSoundKind.Switch);
+                            _app.Settings.ShowCollision = !_app.Settings.ShowCollision;
+                            _app.Settings.Save();
+                            UpdateCollisionButtonText();
+                        }
                         else if (ButtonPressed(_settingsBackButton, mx, my))
                         {
                             _app.Audio.PlayUi(UiSoundKind.Click);
@@ -199,6 +207,7 @@ namespace ProjectProxy2D.Components
             ButtonHover(_confirmOkButton, mx, my);
             ButtonHover(_settingsBackButton, mx, my);
             ButtonHover(_debugButton, mx, my);
+            ButtonHover(_collisionButton, mx, my);
 
             _prevMouseLeft = held;
             return true;
@@ -241,6 +250,7 @@ namespace ProjectProxy2D.Components
             _confirmOkButton = CreateButton(ConfirmOkButton(), "确定", false);
             _settingsBackButton = CreateButton(SettingsBackButton(), "返回", false);
             _debugButton = CreateButton(DebugButton(), DebugText(), false);
+            _collisionButton = CreateButton(CollisionButton(), CollisionText(), false);
 
             _bgmSlider = CreateSlider(SliderRect(0), _app.Settings.BgmVolume);
             _sfxSlider = CreateSlider(SliderRect(1), _app.Settings.SfxVolume);
@@ -287,6 +297,7 @@ namespace ProjectProxy2D.Components
             SyncButton(_confirmOkButton, ConfirmOkButton());
             SyncButton(_settingsBackButton, SettingsBackButton());
             SyncButton(_debugButton, DebugButton());
+            SyncButton(_collisionButton, CollisionButton());
             SyncSlider(_bgmSlider, SliderRect(0));
             SyncSlider(_sfxSlider, SliderRect(1));
         }
@@ -358,6 +369,7 @@ namespace ProjectProxy2D.Components
             ButtonSetPressed(_confirmOkButton, false);
             ButtonSetPressed(_settingsBackButton, false);
             ButtonSetPressed(_debugButton, false);
+            ButtonSetPressed(_collisionButton, false);
             SliderSetPressed(_bgmSlider, false);
             SliderSetPressed(_sfxSlider, false);
         }
@@ -419,7 +431,7 @@ namespace ProjectProxy2D.Components
 
             if (_page == Page.Settings)
             {
-                UiRect panel = PanelRect(300f, 230f);
+                UiRect panel = PanelRect(300f, 272f);
                 DrawPanel(panel);
                 DrawTextCentered(_app.Content.FontBig, "设 置",
                                  panel.X + panel.W * 0.5f, panel.Y + 16f * s,
@@ -431,7 +443,9 @@ namespace ProjectProxy2D.Components
                 Sloth.R2d.Slider.Draw(_bgmSlider);
                 Sloth.R2d.Slider.Draw(_sfxSlider);
                 UpdateDebugButtonText();
+                UpdateCollisionButtonText();
                 Sloth.R2d.Button.Draw(_debugButton);
+                Sloth.R2d.Button.Draw(_collisionButton);
                 Sloth.R2d.Button.Draw(_settingsBackButton);
             }
         }
@@ -492,7 +506,7 @@ namespace ProjectProxy2D.Components
 
         private UiRect SliderRect(int index)
         {
-            UiRect p = PanelRect(300f, 230f);
+            UiRect p = PanelRect(300f, 272f);
             float s = Scale;
             return new UiRect(p.X + 70f * s,
                               p.Y + (index == 0 ? 70f : 118f) * s,
@@ -501,7 +515,7 @@ namespace ProjectProxy2D.Components
 
         private UiRect SettingsBackButton()
         {
-            UiRect p = PanelRect(300f, 230f);
+            UiRect p = PanelRect(300f, 272f);
             float s = Scale;
             float bw = 100f * s, bh = 34f * s;
             return new UiRect(p.X + (p.W - bw) * 0.5f,
@@ -511,9 +525,17 @@ namespace ProjectProxy2D.Components
         /// <summary>模板 pause_menu_layer：设置页「调试信息」开关，位于滑块下方。</summary>
         private UiRect DebugButton()
         {
-            UiRect p = PanelRect(300f, 230f);
+            UiRect p = PanelRect(300f, 272f);
             float s = Scale;
-            return new UiRect(p.X + 24f * s, p.Y + 146f * s, p.W - 48f * s, 28f * s);
+            return new UiRect(p.X + 24f * s, p.Y + 142f * s, p.W - 48f * s, 26f * s);
+        }
+
+        /// <summary>设置页「显示碰撞框」开关，紧接在调试信息下方。</summary>
+        private UiRect CollisionButton()
+        {
+            UiRect p = PanelRect(300f, 272f);
+            float s = Scale;
+            return new UiRect(p.X + 24f * s, p.Y + 172f * s, p.W - 48f * s, 26f * s);
         }
 
         private string DebugText()
@@ -521,11 +543,23 @@ namespace ProjectProxy2D.Components
             return _renderer != null && _renderer.ShowDebugHud ? "调试信息：开" : "调试信息：关";
         }
 
+        private string CollisionText()
+        {
+            return _app.Settings.ShowCollision ? "显示碰撞框：开" : "显示碰撞框：关";
+        }
+
         /// <summary>F1 与按钮都能改开关，每次绘制前同步一次文案。</summary>
         private void UpdateDebugButtonText()
         {
             if (_debugButton == null || _app.Content.FontBig == null) return;
             Sloth.R2d.Button.SetTextx(_debugButton, _app.Content.FontBig, DebugText(),
+                                    0u, 0u, 0u, 255u);
+        }
+
+        private void UpdateCollisionButtonText()
+        {
+            if (_collisionButton == null || _app.Content.FontBig == null) return;
+            Sloth.R2d.Button.SetTextx(_collisionButton, _app.Content.FontBig, CollisionText(),
                                     0u, 0u, 0u, 255u);
         }
 
@@ -567,6 +601,7 @@ namespace ProjectProxy2D.Components
             Free(_confirmOkButton, Sloth.R2d.Button.Destroy);
             Free(_settingsBackButton, Sloth.R2d.Button.Destroy);
             Free(_debugButton, Sloth.R2d.Button.Destroy);
+            Free(_collisionButton, Sloth.R2d.Button.Destroy);
             Free(_bgmSlider, Sloth.R2d.Slider.Destroy);
             Free(_sfxSlider, Sloth.R2d.Slider.Destroy);
             _resumeButton = null;
@@ -577,6 +612,7 @@ namespace ProjectProxy2D.Components
             _confirmOkButton = null;
             _settingsBackButton = null;
             _debugButton = null;
+            _collisionButton = null;
             _bgmSlider = null;
             _sfxSlider = null;
             if (_input != null) _input.ClearAll();

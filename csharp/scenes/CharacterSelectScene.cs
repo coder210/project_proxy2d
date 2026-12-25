@@ -33,7 +33,7 @@ namespace ProjectProxy2D.Scenes
     {
         private const int MaxCharacters = 16;
         // 全部按 16px 网格对齐，视觉语言与游戏场景地图一致。
-        private const float BandH = 32f;
+        private const float BandH = 44f;
         private const float ListX = 16f;
         private const float ListY = 48f;
         private const float ListW = 144f;
@@ -155,8 +155,9 @@ namespace ProjectProxy2D.Scenes
                 _nickname = null;
             }
             float ixPx = lw - 150f * s;
-            _nickname = Sloth.R2d.Inputbox.Create(App.R2d, ixPx / lw, (8f * s) / lh,
-                (126f * s) / lw, (24f * s) / lh, font24);
+            _nickname = Sloth.R2d.Inputbox.Create(App.R2d, ixPx / lw, (5f * s) / lh,
+                (126f * s) / lw, (34f * s) / lh, font24);
+            Painter.ApplyStyledField(App, _nickname);
             Sloth.R2d.Inputbox.SetText(_nickname, nickname ?? string.Empty);
             if (nicknameFocused) Sloth.R2d.Inputbox.Focus(_nickname);
 
@@ -386,8 +387,8 @@ namespace ProjectProxy2D.Scenes
                          UiPalette.PageBeigeR, UiPalette.PageBeigeG, UiPalette.PageBeigeB);
             Painter.Fill(App, 0f, 0f, w, BandH * s,
                          UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
-            DrawText(App.Content.FontBig, "选择角色", 16f * s, 6f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
-            DrawText(App.Content.FontBig, "昵称", 278f * s, 8f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
+            DrawText(App.Content.FontBig, "选择角色", 16f * s, 10f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
+            DrawText(App.Content.FontBig, "昵称", 278f * s, 10f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
 
             if (_nickname != null) Sloth.R2d.Inputbox.Draw(_nickname);
 

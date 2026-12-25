@@ -181,8 +181,9 @@ namespace ProjectProxy2D.Smoke
                 // 九宫格按钮底图与设置主页列表项资源必须存在且可加载（缺失时静默退回纯色）。
                 foreach (string path in new[] {
                     Painter.ButtonTexturePath,
-                    "sprites/ui/uipack/extra/button_rectangle_line.png",
-                    "sprites/ui/uipack/grey/button_rectangle_depth_flat.png",
+                    Painter.ButtonHoverTexturePath,
+                    Painter.FieldTexturePath,
+                    Painter.DropdownTexturePath,
                     "sprites/ui/uipack/grey/arrow_basic_e_dark.png" })
                 {
                     Check(File.Exists(AssetPaths.Resolve(path)), "missing UI texture: " + path);

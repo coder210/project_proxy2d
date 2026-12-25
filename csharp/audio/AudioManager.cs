@@ -29,7 +29,7 @@ namespace ProjectProxy2D.Audio
         private const string BgmPath = "audio/bgm.wav";
         private static readonly string[] UiPaths =
         {
-            "audio/click-a.ogg",
+            "audio/click-b.ogg",
             "audio/switch-a.ogg",
             "audio/tap-a.ogg",
         };

@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text;
+using ProjectProxy2D.Audio;
 using ProjectProxy2D.Config;
 using ProjectProxy2D.Input;
 using ProjectProxy2D.Render;
@@ -101,7 +102,7 @@ namespace ProjectProxy2D.Scenes
         {
             bool inRect = Sloth.Collision.Collision2d.CheckPointRectangle(
                 input.MouseX, input.MouseY, _ipX, _ipY, _ipW, _ipH);
-            float arrowW = 20.0f * (App.Width / 480.0f);
+            float arrowW = 20.0f * (App.Height / 320.0f);
             bool inArrow = inRect && input.MouseX >= _ipX + _ipW - arrowW;
 
             if (click)
@@ -117,12 +118,14 @@ namespace ProjectProxy2D.Scenes
                     int idx = ComboboxInput.HitItem(_ipCombo, mx, my);
                     if (idx >= 0 && idx < _ipItemCount)
                     {
+                        App.Audio.PlayUi(UiSoundKind.Tap);
                         ComboboxInput.SetText(_ipCombo, _ipItems[idx]);
                         ComboboxInput.SetOpen(_ipCombo, false);
                         SetIpFocus(input, true);
                         return true;
                     }
                     // 点字段内（含文字区/箭头）收起并保持编辑焦点；点别处收起并失焦。
+                    if (inRect) App.Audio.PlayUi(UiSoundKind.Tap);
                     _ipFocused = inRect;
                     ComboboxInput.SetOpen(_ipCombo, false);
                     SetIpFocus(input, _ipFocused);
@@ -130,6 +133,7 @@ namespace ProjectProxy2D.Scenes
                 }
                 if (inArrow)
                 {
+                    App.Audio.PlayUi(UiSoundKind.Tap);
                     // 展开候选前先收软键盘，避免输入法挡住列表。
                     SetIpFocus(input, false);
                     ComboboxInput.SetOpen(_ipCombo, true);
@@ -137,6 +141,7 @@ namespace ProjectProxy2D.Scenes
                 }
                 if (inRect)
                 {
+                    App.Audio.PlayUi(UiSoundKind.Tap);
                     // 点文字区直接进入编辑，不自动弹出候选列表（主流组合框手感）。
                     SetIpFocus(input, true);
                     return true;
@@ -196,6 +201,7 @@ namespace ProjectProxy2D.Scenes
             {
                 if (Inputbox.IsPressed(_portInput, input.WindowX, input.WindowY))
                 {
+                    App.Audio.PlayUi(UiSoundKind.Tap);
                     if (_ipFocused) SetIpFocus(input, false);
                     if (!_portFocused) input.ShowSoftKeyboard();
                     _portFocused = true;

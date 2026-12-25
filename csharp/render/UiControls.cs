@@ -70,10 +70,12 @@ namespace ProjectProxy2D.Render
     /// </summary>
     internal sealed class UiButton
     {
+        private readonly GameApp _app;
         private Button _btn;
 
         public UiButton(GameApp app, float x, float y, float w, float h, string text)
         {
+            _app = app;
             UiLayout.NormalizeRect(app, x, y, w, h, out float cx, out float cy, out float wf, out float hf);
             _btn = Button.Create(app.R2d, cx, cy, wf, hf);
             Painter.ApplyTexturedButton(app, _btn);
@@ -81,6 +83,13 @@ namespace ProjectProxy2D.Render
             // 不再额外下移 3px，避免文字压到/超出底图下边缘。
             Button.SetTextOffset(_btn, 0, 0f);
             Button.SetTextx(_btn, app.Content.FontBig, text, 0, 0, 0, 255);
+        }
+
+        /// <summary>切换态按钮刷新文案（如「全屏：开/关」）。</summary>
+        public void SetText(string text)
+        {
+            if (_btn == null) return;
+            Button.SetTextx(_btn, _app.Content.FontBig, text, 0, 0, 0, 255);
         }
 
         public void Relayout(float x, float y, float w, float h)

@@ -50,13 +50,19 @@ namespace ProjectProxy2D.Render
             Sloth.R2d.Button.SetPressedColor(btn, UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB, 255);
         }
 
-        /// <summary>按钮底图：Kenney UI Pack 圆角矩形（白底灰线，192×64，边框约 6px）。</summary>
+        /// <summary>按钮常态底图：平薄描边圆角矩形，与设置主页入口行一致（无底部阴影）。</summary>
         public const string ButtonTexturePath = "sprites/ui/uipack/extra/button_rectangle_line.png";
+        /// <summary>按钮悬停底图：浅灰紫填充 + 底部厚度，与设置主页入口行悬停态一致。</summary>
+        public const string ButtonHoverTexturePath = "sprites/ui/uipack/grey/button_rectangle_depth_flat.png";
+        /// <summary>输入框/下拉框本体：专用细线输入框底图，与按钮的底部厚度区分。</summary>
+        public const string FieldTexturePath = "sprites/ui/uipack/extra/input_rectangle.png";
+        /// <summary>下拉列表弹层：浮起浅灰填充 + 底部厚度，与平薄输入框区分。</summary>
+        public const string DropdownTexturePath = "sprites/ui/uipack/grey/button_rectangle_depth_flat.png";
         private const float ButtonTextureSlice = 6f;
 
         /// <summary>
         /// 给已配好三态颜色的按钮绑定九宫格底图 + 状态着色（不传图时引擎仍画纯色矩形）。
-        /// 白底贴图 × 三态色 = 与旧纸白按钮一致的悬停/按下观感，同时保留圆角与边框。
+        /// 常态平薄、悬停换带底部厚度底图，与设置主页入口行保持同一效果。
         /// </summary>
         public static void ApplyButtonTexture(GameApp app, Button btn)
         {
@@ -67,6 +73,12 @@ namespace ProjectProxy2D.Render
             Sloth.R2d.Button.SetImage(btn, img);
             Sloth.R2d.Button.SetImageSlice(btn, slice, slice, slice, slice);
             Sloth.R2d.Button.SetImageTint(btn, true);
+            Image hover = app.Content.Icon(ButtonHoverTexturePath);
+            if (hover != null) {
+                Sloth.R2d.Button.SetHoverImage(btn, hover);
+                // 悬停图本身已是浅灰紫填充，不再乘三态色，避免二次压暗。
+                Sloth.R2d.Button.SetHoverColor(btn, 255, 255, 255, 255);
+            }
             // 贴图来自 Content 共享缓存，按钮销毁时不能释放它。
             Sloth.R2d.Button.SetOwnsImages(btn, false);
         }
@@ -146,12 +158,13 @@ namespace ProjectProxy2D.Render
         /// <summary>
         /// 纸白九宫格输入框/下拉框的统一美化：与按钮共用 button_rectangle_line.png 圆角灰线底图，
         /// 文字改墨色、选中改深墨底白字、聚焦改浅灰蓝底、下拉列表走暖纸白 + 灰线配色。
+        /// 下拉项：选中项浅灰底深色字、悬停项更浅一档，与整站纸白/浅灰/墨色配色一致。
         /// 贴图来自 Content 共享缓存，控件销毁不会释放它。
         /// </summary>
         public static void ApplyStyledField(GameApp app, Sloth.R2d.Inputbox input)
         {
             if (input == null) return;
-            Image img = app.Content.Icon(ButtonTexturePath);
+            Image img = app.Content.Icon(FieldTexturePath);
             float slice = ButtonTextureSlice * app.Height / UiLayout.DesignHeight;
             if (img != null) {
                 Sloth.R2d.Inputbox.SetImage(input, img);
@@ -169,12 +182,18 @@ namespace ProjectProxy2D.Render
         public static void ApplyStyledField(GameApp app, Sloth.R2d.ComboboxInput combo)
         {
             if (combo == null) return;
-            Image img = app.Content.Icon(ButtonTexturePath);
+            Image img = app.Content.Icon(FieldTexturePath);
             float slice = ButtonTextureSlice * app.Height / UiLayout.DesignHeight;
             if (img != null) {
                 Sloth.R2d.ComboboxInput.SetImage(combo, img);
                 Sloth.R2d.ComboboxInput.SetImageSlice(combo, slice, slice, slice, slice);
                 Sloth.R2d.ComboboxInput.SetImageTint(combo, true);
+            }
+            Image drop = app.Content.Icon(DropdownTexturePath);
+            if (drop != null) {
+                Sloth.R2d.ComboboxInput.SetDropdownImage(combo, drop);
+                Sloth.R2d.ComboboxInput.SetDropdownImageSlice(combo, slice, slice, slice, slice);
+                Sloth.R2d.ComboboxInput.SetDropdownImageTint(combo, true);
             }
             Sloth.R2d.ComboboxInput.SetColorU32(combo, 0, Rgba(UiPalette.CardR, UiPalette.CardG, UiPalette.CardB));
             Sloth.R2d.ComboboxInput.SetColorU32(combo, 1, Rgba(UiPalette.LineR, UiPalette.LineG, UiPalette.LineB));
@@ -184,8 +203,9 @@ namespace ProjectProxy2D.Render
             Sloth.R2d.ComboboxInput.SetColorU32(combo, 5, Rgba(UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB));
             Sloth.R2d.ComboboxInput.SetColorU32(combo, 6, Rgba(UiPalette.CardR, UiPalette.CardG, UiPalette.CardB));
             Sloth.R2d.ComboboxInput.SetColorU32(combo, 7, Rgba(UiPalette.PanelLineR, UiPalette.PanelLineG, UiPalette.PanelLineB));
-            Sloth.R2d.ComboboxInput.SetColorU32(combo, 8, Rgba(UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB));
+            Sloth.R2d.ComboboxInput.SetColorU32(combo, 8, Rgba(UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB));
             Sloth.R2d.ComboboxInput.SetColorU32(combo, 9, Rgba(UiPalette.LineR, UiPalette.LineG, UiPalette.LineB));
+            Sloth.R2d.ComboboxInput.SetColorU32(combo, 10, Rgba(UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB));
         }
     }
 

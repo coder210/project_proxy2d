@@ -15,7 +15,7 @@
     "audio": {
         "footstep": "audio/footstep.wav",
         "bgm": "audio/bgm.wav",
-        "click": "audio/click-a.ogg",
+        "click": "audio/click-b.ogg",
         "switch": "audio/switch-a.ogg",
         "tap": "audio/tap-a.ogg",
         "bow": "audio/bow.wav"
