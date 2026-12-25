@@ -352,7 +352,8 @@ namespace ProjectProxy2D.Scenes
                 }
             }
 
-            // 治疗波：以施法者为中心的绿色方框，随剩余期数向外扩散并淡出。
+            // 扩散波：以施法者为中心的方框，随进度向外扩散并淡出。
+            // 治疗波绿色、周身范围伤害橙红，共用一套特效队列。
             for (int i = 0; i < view.Bursts.Count; i++)
             {
                 ViewHealBurst burst = view.Bursts[i];
@@ -362,8 +363,12 @@ namespace ProjectProxy2D.Scenes
                 float half = burst.Radius * cell * (0.25f + 0.75f * p);
                 int alpha = (int)(220f * (1f - p));
                 if (alpha <= 0) continue;
-                Painter.Stroke(_app, bx - half, by - half, half * 2f, half * 2f,
-                               90, 230, 140, alpha);
+                if (burst.IsAoe)
+                    Painter.Stroke(_app, bx - half, by - half, half * 2f, half * 2f,
+                                   230, 110, 60, alpha);
+                else
+                    Painter.Stroke(_app, bx - half, by - half, half * 2f, half * 2f,
+                                   90, 230, 140, alpha);
             }
         }
 

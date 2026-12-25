@@ -99,12 +99,13 @@ namespace ProjectProxy2D.Scenes
 
             _confirm = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
             Painter.ApplyTexturedButton(App, _confirm);
-            Sloth.R2d.Button.SetTextOffset(_confirm, 0, 3f * Scale);
-            Sloth.R2d.Button.SetTextx(_confirm, font24, "开始游戏", 0, 0, 0, 255);
+            // 与 UiButton 一致：FontBig(24px) 在 32px 按钮内垂直居中即可，不再额外下移 3px。
+            Sloth.R2d.Button.SetTextOffset(_confirm, 0, 0f);
+            Sloth.R2d.Button.SetTextx(_confirm, font24, "下一步", 0, 0, 0, 255);
 
             _back = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
             Painter.ApplyTexturedButton(App, _back);
-            Sloth.R2d.Button.SetTextOffset(_back, 0, 3f * Scale);
+            Sloth.R2d.Button.SetTextOffset(_back, 0, 0f);
             Sloth.R2d.Button.SetTextx(_back, font24, "返回", 0, 0, 0, 255);
 
             ApplyLayout(App.SelectedNickname, false);
@@ -415,23 +416,12 @@ namespace ProjectProxy2D.Scenes
             bool hov = i == _hovered;
 
             // 与设置页入口行、按钮共用同一套 uipack 九宫格底图：
-            // 常态平薄描边、悬停/选中浅灰紫带底部厚度，贴图缺失时退回纯色卡片。
-            float slice = 6f * s;
-            string cardTex = (sel || hov) ? Painter.ButtonHoverTexturePath : Painter.ButtonTexturePath;
-            Image cardImg = App.Content.Icon(cardTex);
-            if (cardImg != null)
-            {
-                Painter.DrawImageSliced(App, cardImg, x, y, w, h, slice, slice, slice, slice);
-            }
-            else
-            {
-                Painter.Fill(App, x, y, w, h,
-                             UiPalette.CardR, UiPalette.CardG, UiPalette.CardB);
-                Painter.Stroke(App, x, y, w, h,
-                               sel ? UiPalette.SelFrameR : (hov ? UiPalette.RowHoverR : UiPalette.RowLineR),
-                               sel ? UiPalette.SelFrameG : (hov ? UiPalette.RowHoverG : UiPalette.RowLineG),
-                               sel ? UiPalette.SelFrameB : (hov ? UiPalette.RowHoverB : UiPalette.RowLineB));
-            }
+            // 常态平薄描边、悬停浅灰紫带厚度、选中再多一圈内外描边，贴图缺失时退回纯色卡片。
+            Painter.DrawPanel(App, Painter.CardTexturePath(sel, hov), x, y, w, h,
+                              UiPalette.CardR, UiPalette.CardG, UiPalette.CardB,
+                              sel ? UiPalette.SelFrameR : (hov ? UiPalette.RowHoverR : UiPalette.RowLineR),
+                              sel ? UiPalette.SelFrameG : (hov ? UiPalette.RowHoverG : UiPalette.RowLineG),
+                              sel ? UiPalette.SelFrameB : (hov ? UiPalette.RowHoverB : UiPalette.RowLineB));
             if (sel)
             {
                 float barPad = 6f * s;
@@ -442,7 +432,7 @@ namespace ProjectProxy2D.Scenes
             float th = 34f * s;
             float tx = x + 10f * s;
             float ty = y + (h - th) * 0.5f;
-            DrawInsetBox(Painter.FieldTexturePath, tx, ty, th, th, 236, 232, 224, 150, 146, 138);
+            Painter.DrawPanel(App, Painter.FieldTexturePath, tx, ty, th, th, 236, 232, 224, 150, 146, 138);
             DrawAvatar(cd, tx + th * 0.5f, ty + th * 0.5f, 30f);
 
             DrawText(App.Content.FontBig, cd.Name, x + 54f * s, y + (h - 24f * s) * 0.5f,
@@ -468,26 +458,16 @@ namespace ProjectProxy2D.Scenes
             if (pw < PanelW * s) pw = PanelW * s;
             float ph = PanelH * s;
 
-            float slice = 6f * s;
-            Image panelImg = App.Content.Icon(Painter.ButtonTexturePath);
-            if (panelImg != null)
-            {
-                Painter.DrawImageSliced(App, panelImg, px, py, pw, ph, slice, slice, slice, slice);
-            }
-            else
-            {
-                Painter.Fill(App, px, py, pw, ph,
-                             UiPalette.PanelFillR, UiPalette.PanelFillG, UiPalette.PanelFillB);
-                Painter.Stroke(App, px, py, pw, ph,
-                               UiPalette.PanelLineR, UiPalette.PanelLineG, UiPalette.PanelLineB);
-            }
+            Painter.DrawPanel(App, Painter.ButtonTexturePath, px, py, pw, ph,
+                              UiPalette.PanelFillR, UiPalette.PanelFillG, UiPalette.PanelFillB,
+                              UiPalette.PanelLineR, UiPalette.PanelLineG, UiPalette.PanelLineB);
 
             float vx = PreviewX * s + App.UiOffsetX;
             float vy = PreviewY * s;
             float vw = px + pw - 8f * s - vx;
             if (vw < PreviewW * s) vw = PreviewW * s;
             float vh = PreviewH * s;
-            DrawInsetBox(Painter.FieldTexturePath, vx, vy, vw, vh, 236, 232, 224, 190, 186, 178);
+            Painter.DrawPanel(App, Painter.FieldTexturePath, vx, vy, vw, vh, 236, 232, 224, 190, 186, 178);
 
             int cr = (int)((cd.Color >> 16) & 0xFF);
             int cg = (int)((cd.Color >> 8) & 0xFF);
@@ -577,23 +557,6 @@ namespace ProjectProxy2D.Scenes
                 _images[path] = img;
             }
             return img;
-        }
-
-        /// <summary>头像/立绘内嵌底框：与输入框共用 uipack 细线圆角底图，贴图缺失时退回纯色描边。</summary>
-        private void DrawInsetBox(string path, float x, float y, float w, float h,
-                                  int fillR, int fillG, int fillB, int lineR, int lineG, int lineB)
-        {
-            Image img = App.Content.Icon(path);
-            float slice = 6f * Scale;
-            if (img != null)
-            {
-                Painter.DrawImageSliced(App, img, x, y, w, h, slice, slice, slice, slice);
-            }
-            else
-            {
-                Painter.Fill(App, x, y, w, h, fillR, fillG, fillB);
-                Painter.Stroke(App, x, y, w, h, lineR, lineG, lineB);
-            }
         }
 
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)

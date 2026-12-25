@@ -296,6 +296,38 @@ namespace ProjectProxy2D.Game
                 caster.CenterX, caster.CenterY, radius, HealBurstLifeTicks));
         }
 
+        /// <summary>周身范围伤害：以施法者为中心，半径内所有敌人受伤并被向外击退，
+        /// 同时留下一圈橙红扩散特效（与治疗波共用特效队列，靠 Kind 区分颜色）。</summary>
+        public void PlayerAoe(Player caster, CombatProfile combat)
+        {
+            Fp radius = Sloth.Math.Fixed.FromFloat(combat.AoeRadius);
+            Fp radiusSq = Sloth.Math.Fixed.Mul(radius, radius);
+
+            for (int i = 0; i < Enemies.Count; i++)
+            {
+                Enemy enemy = Enemies[i];
+                if (enemy.Dead || enemy.InvulnTicks > 0) continue;
+
+                Fp dx = Sloth.Math.Fixed.Sub(enemy.CenterX, caster.CenterX);
+                Fp dy = Sloth.Math.Fixed.Sub(enemy.CenterY, caster.CenterY);
+                Fp dSq = Sloth.Math.Fixed.Add(Sloth.Math.Fixed.Mul(dx, dx), Sloth.Math.Fixed.Mul(dy, dy));
+                if (dSq > radiusSq) continue;
+
+                enemy.TakeDamage(combat.Damage);
+                if (combat.Knockback > 0f && combat.KnockbackTicks > 0 && dSq > 0)
+                {
+                    Fp dist = Sloth.Math.Fixed.Sqrt(dSq);
+                    Fp ux = Sloth.Math.Fixed.Div(dx, dist);
+                    Fp uy = Sloth.Math.Fixed.Div(dy, dist);
+                    enemy.ApplyKnockback(ux, uy,
+                        Sloth.Math.Fixed.FromFloat(combat.Knockback), combat.KnockbackTicks);
+                }
+            }
+
+            OutgoingHealBursts.Add(new HealBurstEvent(
+                caster.CenterX, caster.CenterY, radius, HealBurstLifeTicks, true));
+        }
+
         private const int HealBurstLifeTicks = 15;
 
         /// <summary>朝 attackDir 取一个攻击盒，返回第一个进入盒内的存活敌人。</summary>
@@ -501,13 +533,16 @@ namespace ProjectProxy2D.Game
         public readonly Fp Y;
         public readonly Fp Radius;
         public readonly int LifeTicks;
+        /// <summary>false=治疗波（绿），true=周身范围伤害（橙红）。</summary>
+        public readonly bool IsAoe;
 
-        public HealBurstEvent(Fp x, Fp y, Fp radius, int lifeTicks)
+        public HealBurstEvent(Fp x, Fp y, Fp radius, int lifeTicks, bool isAoe = false)
         {
             X = x;
             Y = y;
             Radius = radius;
             LifeTicks = lifeTicks;
+            IsAoe = isAoe;
         }
     }
 }

@@ -139,20 +139,21 @@ namespace ProjectProxy2D.Scenes
 
             for (int i = 0; i < MetaCount; i++)
             {
+                // 关卡卡片由 DrawLevel 手绘（含编号/名称/状态），Button 只用于尺寸与命中检测。
                 _baseY[i] = ListY + i * RowSpacing;
                 _buttons[i] = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
-                Painter.ApplyTexturedButton(App, _buttons[i]);
             }
 
             _confirm = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
             Painter.ApplyTexturedButton(App, _confirm);
-            Sloth.R2d.Button.SetTextOffset(_confirm, 0, 2f);
+            // 与 UiButton 一致：FontBig(24px) 在 32px 按钮内垂直居中即可，不再额外下移。
+            Sloth.R2d.Button.SetTextOffset(_confirm, 0, 0f);
             Sloth.R2d.Button.SetTextx(_confirm, App.Content.FontBig, "开始",
                 0, 0, 0, 255);
 
             _back = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
             Painter.ApplyTexturedButton(App, _back);
-            Sloth.R2d.Button.SetTextOffset(_back, 0, 2f);
+            Sloth.R2d.Button.SetTextOffset(_back, 0, 0f);
             Sloth.R2d.Button.SetTextx(_back, App.Content.FontBig, "返回",
                 0, 0, 0, 255);
 
@@ -416,19 +417,24 @@ namespace ProjectProxy2D.Scenes
             float w = ListW * s;
             float h = RowH * s;
 
-            if (sel) Painter.Fill(App, x + 3f * s, y + 3f * s, w, h, 0, 0, 0, 40);
-            Painter.Fill(App, x, y, w, h,
-                         sel ? UiPalette.SelFrameR : (hov ? UiPalette.RowHoverR : UiPalette.RowLineR),
-                         sel ? UiPalette.SelFrameG : (hov ? UiPalette.RowHoverG : UiPalette.RowLineG),
-                         sel ? UiPalette.SelFrameB : (hov ? UiPalette.RowHoverB : UiPalette.RowLineB));
-            float bt = sel ? 2.5f * s : (hov ? 1.5f * s : 1f * s);
-            Painter.Fill(App, x + bt, y + bt, w - 2f * bt, h - 2f * bt,
-                         ready ? UiPalette.CardR : UiPalette.CardDimR,
-                         ready ? UiPalette.CardG : UiPalette.CardDimG,
-                         ready ? UiPalette.CardB : UiPalette.CardDimB);
-            // 选中朱砂左边条（模板 200,60,50）。
-            if (sel) Painter.Fill(App, x + bt, y + bt, 4f * s, h - 2f * bt,
-                                  UiPalette.CinnabarR, UiPalette.CinnabarG, UiPalette.CinnabarB);
+            // 与选择角色 / 设置页入口行共用同一套 uipack 九宫格底图：
+            // 常态平薄描边、悬停浅灰紫带厚度、选中再多一圈内外描边，贴图缺失时退回纯色卡片。
+            Painter.DrawPanel(App, Painter.CardTexturePath(sel, hov), x, y, w, h,
+                              ready ? UiPalette.CardR : UiPalette.CardDimR,
+                              ready ? UiPalette.CardG : UiPalette.CardDimG,
+                              ready ? UiPalette.CardB : UiPalette.CardDimB,
+                              sel ? UiPalette.SelFrameR : (hov ? UiPalette.RowHoverR : UiPalette.RowLineR),
+                              sel ? UiPalette.SelFrameG : (hov ? UiPalette.RowHoverG : UiPalette.RowLineG),
+                              sel ? UiPalette.SelFrameB : (hov ? UiPalette.RowHoverB : UiPalette.RowLineB));
+            // 未就绪关卡叠一层淡灰蒙版，与就绪关卡拉开层次。
+            if (!ready) Painter.Fill(App, x, y, w, h, 210, 208, 202, 90);
+            // 选中朱砂左边条（模板 200,60,50），上下内缩避开圆角。
+            if (sel)
+            {
+                float barPad = 6f * s;
+                Painter.Fill(App, x + 4f * s, y + barPad, 4f * s, h - 2f * barPad,
+                             UiPalette.CinnabarR, UiPalette.CinnabarG, UiPalette.CinnabarB);
+            }
 
             DrawText(App.Content.FontSmall, (i + 1).ToString("00"),
                      x + 12f * s, y + 16f * s,
@@ -459,22 +465,19 @@ namespace ProjectProxy2D.Scenes
             if (pw < PanelW * s) pw = PanelW * s;
             float ph = PanelH * s;
 
-            Painter.Fill(App, px + 3f * s, py + 3f * s, pw, ph, 0, 0, 0, 26);
-            Painter.Fill(App, px, py, pw, ph,
-                         UiPalette.PanelFillR, UiPalette.PanelFillG, UiPalette.PanelFillB);
-            Painter.Stroke(App, px, py, pw, ph,
-                           UiPalette.PanelLineR, UiPalette.PanelLineG, UiPalette.PanelLineB);
+            Painter.DrawPanel(App, Painter.ButtonTexturePath, px, py, pw, ph,
+                              UiPalette.PanelFillR, UiPalette.PanelFillG, UiPalette.PanelFillB,
+                              UiPalette.PanelLineR, UiPalette.PanelLineG, UiPalette.PanelLineB);
 
             float vx = PreviewX * s + App.UiOffsetX;
             float vy = PreviewY * s;
             float vw = px + pw - 8f * s - vx;
             if (vw < PreviewW * s) vw = PreviewW * s;
             float vh = PreviewH * s;
+            Painter.DrawPanel(App, Painter.FieldTexturePath, vx, vy, vw, vh, 232, 230, 224, 190, 188, 182);
             if (ready) DrawMiniMap(index, vx, vy, vw, vh);
             else
             {
-                Painter.Fill(App, vx, vy, vw, vh, 232, 230, 224);
-                Painter.Stroke(App, vx, vy, vw, vh, 190, 188, 182);
                 Painter.Fill(App, vx, vy, vw, vh, 20, 20, 26, 140);
                 string t = "地图制作中";
                 DrawText(App.Content.FontBig, t,
@@ -525,12 +528,17 @@ namespace ProjectProxy2D.Scenes
 
         private void DrawMiniMap(int i, float mx, float my, float mw, float mh)
         {
+            // 内容四周内缩，避开内嵌底框的圆角与细边，避免墙格压到/超出边框。
+            float s = Scale;
+            float pad = 8f * s;
+            mx += pad; my += pad; mw -= 2f * pad; mh -= 2f * pad;
+            if (mw <= 0f || mh <= 0f) return;
+
             if (!_previewHas[i] || _previewW[i] <= 0 || _previewH[i] <= 0)
             {
-                // 模板 draw_mini_map：无预览时居中问号 + 灰描边。
-                DrawText(App.Content.FontBig, "?", mx + mw * 0.5f - 12f * Scale,
-                         my + mh * 0.5f - 12f * Scale, 150, 150, 156);
-                Painter.Stroke(App, mx, my, mw, mh, 190, 188, 182);
+                // 模板 draw_mini_map：无预览时居中问号（底框已由 DrawPanel 绘制）。
+                DrawText(App.Content.FontBig, "?", mx + mw * 0.5f - 12f * s,
+                         my + mh * 0.5f - 12f * s, 150, 150, 156);
                 return;
             }
             int w = _previewW[i];
@@ -560,7 +568,6 @@ namespace ProjectProxy2D.Scenes
                     oy + py * cell + (cell - sz) * 0.5f,
                     sz, sz, UiPalette.CinnabarR, UiPalette.CinnabarG, UiPalette.CinnabarB);
             }
-            Painter.Stroke(App, mx, my, mw, mh, 150, 148, 142);
         }
 
         private void DrawTip()
@@ -571,8 +578,8 @@ namespace ProjectProxy2D.Scenes
             float bh = 86f * s;
             float bx = (App.Width - bw) * 0.5f;
             float by = (App.Height - bh) * 0.5f;
-            Painter.Fill(App, bx, by, bw, bh, 248, 246, 240);
-            Painter.Stroke(App, bx, by, bw, bh, 40, 40, 45);
+            Painter.DrawPanel(App, Painter.ButtonTexturePath, bx, by, bw, bh,
+                              248, 246, 240, 40, 40, 45);
 
             string title = "此关正在制作中";
             string sub = "请改选其他关卡，或稍后再来";

@@ -82,20 +82,18 @@
     "weapon": "staff",
     "stats": { "hp": 900, "speed": 2.6 },
     "primary": {
+      "type": "aoe",
+      "damage": 24,
+      "aoe_radius": 5.0,
+      "cooldown": 33,
+      "knockback": 3.0,
+      "knockback_ticks": 8
+    },
+    "secondary": {
       "type": "heal",
       "cooldown": 27,
       "heal": 30,
       "heal_radius": 3.0
-    },
-    "secondary": {
-      "type": "ranged",
-      "damage": 24,
-      "cooldown": 33,
-      "knockback": 3.0,
-      "knockback_ticks": 8,
-      "bullet_speed": 6.0,
-      "bullet": "bolt",
-      "pierce": true
     },
     "anims": { "idle": "idle" }
   }

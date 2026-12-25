@@ -184,10 +184,27 @@ namespace ProjectProxy2D.Smoke
                     Painter.ButtonHoverTexturePath,
                     Painter.FieldTexturePath,
                     Painter.DropdownTexturePath,
+                    Painter.CardSelectedTexturePath,
                     "sprites/ui/uipack/grey/arrow_basic_e_dark.png" })
                 {
                     Check(File.Exists(AssetPaths.Resolve(path)), "missing UI texture: " + path);
                     Check(app.Content.Icon(path) != null, "failed to load UI texture: " + path);
+                }
+
+                stage = "character-combat";
+                // 法师：普攻=周身 5m 范围伤害，技能=治疗自己与队友。
+                CharacterDef mage = null;
+                foreach (CharacterDef cd in CharacterCatalog.All)
+                    if (cd.Key == "mage") { mage = cd; break; }
+                Check(mage != null, "missing mage in characters.json");
+                if (mage != null)
+                {
+                    Check(mage.Primary.Mode == CombatMode.Aoe, "mage primary should be Aoe");
+                    Check(System.Math.Abs(mage.Primary.AoeRadius - 5.0f) < 0.001f,
+                          "mage primary aoe_radius should be 5.0");
+                    Check(mage.Primary.Damage > 0, "mage primary should deal damage");
+                    Check(mage.Secondary.Mode == CombatMode.Heal, "mage secondary should be Heal");
+                    Check(mage.Secondary.HealAmount > 0, "mage secondary should heal");
                 }
 
                 stage = "bindings-capture";

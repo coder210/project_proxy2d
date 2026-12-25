@@ -77,16 +77,17 @@ namespace ProjectProxy2D.Render
         public int Kind;
     }
 
-    /// <summary>治疗波渲染快照；Progress 已经是 0..1 的 float，渲染器不再读逻辑 tick。</summary>
+    /// <summary>扩散波渲染快照（治疗波/周身范围伤害共用）；Progress 已经是 0..1 的 float。</summary>
     internal sealed class ViewHealBurst
     {
         public float X;
         public float Y;
         public float Radius;
         public float Progress;
+        public bool IsAoe;
     }
 
-    /// <summary>治疗波在渲染侧的运行时状态；逻辑世界不再持有它。</summary>
+    /// <summary>扩散波在渲染侧的运行时状态；逻辑世界不再持有它。</summary>
     internal sealed class HealBurstEffect
     {
         public Fp X;
@@ -95,6 +96,7 @@ namespace ProjectProxy2D.Render
         public float RemainingTicks;
         public float LifeTicks;
         public float Progress;
+        public bool IsAoe;
     }
 
     /// <summary>
@@ -119,6 +121,7 @@ namespace ProjectProxy2D.Render
                     RemainingTicks = ev.LifeTicks,
                     LifeTicks = ev.LifeTicks,
                     Progress = 0f,
+                    IsAoe = ev.IsAoe,
                 });
             }
             events.Clear();
@@ -153,6 +156,7 @@ namespace ProjectProxy2D.Render
                 vh.Y = Sloth.Math.Fixed.ToFloat(burst.Y);
                 vh.Radius = Sloth.Math.Fixed.ToFloat(burst.Radius);
                 vh.Progress = burst.Progress;
+                vh.IsAoe = burst.IsAoe;
             }
         }
 

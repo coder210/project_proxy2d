@@ -58,7 +58,34 @@ namespace ProjectProxy2D.Render
         public const string FieldTexturePath = "sprites/ui/uipack/extra/input_rectangle.png";
         /// <summary>下拉列表弹层：浮起浅灰填充 + 底部厚度，与平薄输入框区分。</summary>
         public const string DropdownTexturePath = "sprites/ui/uipack/grey/button_rectangle_depth_flat.png";
+        /// <summary>列表项选中态底图：与悬停同属灰紫系，但多一圈内外描边，选中更明确。</summary>
+        public const string CardSelectedTexturePath = "sprites/ui/uipack/grey/button_rectangle_depth_border.png";
         private const float ButtonTextureSlice = 6f;
+
+        /// <summary>列表项卡片三态底图：常态平薄、悬停浅灰紫带厚度、选中再多一圈描边。</summary>
+        public static string CardTexturePath(bool selected, bool hovered) =>
+            selected ? CardSelectedTexturePath
+                     : (hovered ? ButtonHoverTexturePath : ButtonTexturePath);
+
+        /// <summary>
+        /// 九宫格底图 + 纯色回退：贴图存在时按给定底图绘制，缺失时退回纯色填充 + 描边。
+        /// 供手绘列表卡片 / 面板 / 内嵌底框统一复用，贴图来自 Content 共享缓存不释放。
+        /// </summary>
+        public static void DrawPanel(GameApp app, string path, float x, float y, float w, float h,
+                                     int fillR, int fillG, int fillB, int lineR, int lineG, int lineB)
+        {
+            Image img = app.Content.Icon(path);
+            float slice = ButtonTextureSlice * app.Height / UiLayout.DesignHeight;
+            if (img != null)
+            {
+                DrawImageSliced(app, img, x, y, w, h, slice, slice, slice, slice);
+            }
+            else
+            {
+                Fill(app, x, y, w, h, fillR, fillG, fillB);
+                Stroke(app, x, y, w, h, lineR, lineG, lineB);
+            }
+        }
 
         /// <summary>
         /// 给已配好三态颜色的按钮绑定九宫格底图 + 状态着色（不传图时引擎仍画纯色矩形）。

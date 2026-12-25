@@ -7,7 +7,7 @@ using ProjectProxy2D.Render;
 
 namespace ProjectProxy2D.Config
 {
-    /// <summary>攻击形态：近战、远程投射物、治疗、处决（秒杀单体）、盾撞（前冲+击退）。</summary>
+    /// <summary>攻击形态：近战、远程投射物、治疗、处决（秒杀单体）、盾撞（前冲+击退）、周身范围伤害。</summary>
     internal enum CombatMode
     {
         Melee = 0,
@@ -15,6 +15,7 @@ namespace ProjectProxy2D.Config
         Heal = 2,
         Execute = 3,
         Bash = 4,
+        Aoe = 5,
     }
 
     /// <summary>
@@ -36,6 +37,8 @@ namespace ProjectProxy2D.Config
         public bool Pierce;
         public int HealAmount = 30;
         public float HealRadius = 3.0f;           // 治疗波半径（格）
+        /// <summary>周身范围伤害半径（格）；仅 Aoe 形态使用。</summary>
+        public float AoeRadius = 5.0f;
         /// <summary>盾撞前冲距离（格）；仅 Bash 形态使用。</summary>
         public float Dash = 1.0f;
 
@@ -190,6 +193,7 @@ namespace ProjectProxy2D.Config
                     case "heal":    combat.Mode = CombatMode.Heal; break;
                     case "execute": combat.Mode = CombatMode.Execute; break;
                     case "bash":    combat.Mode = CombatMode.Bash; break;
+                    case "aoe":     combat.Mode = CombatMode.Aoe; break;
                     default:        combat.Mode = CombatMode.Melee; break;
                 }
             }
@@ -213,6 +217,8 @@ namespace ProjectProxy2D.Config
                 combat.HealAmount = cv.GetInt32();
             if (e.TryGetProperty("heal_radius", out cv) && cv.ValueKind == JsonValueKind.Number)
                 combat.HealRadius = cv.GetSingle();
+            if (e.TryGetProperty("aoe_radius", out cv) && cv.ValueKind == JsonValueKind.Number)
+                combat.AoeRadius = cv.GetSingle();
             if (e.TryGetProperty("dash", out cv) && cv.ValueKind == JsonValueKind.Number)
                 combat.Dash = cv.GetSingle();
         }
@@ -228,6 +234,7 @@ namespace ProjectProxy2D.Config
                          " speed=" + cb.BulletSpeed +
                          " pierce=" + cb.Pierce +
                          " heal=" + cb.HealAmount + "@" + cb.HealRadius +
+                         " aoe_radius=" + cb.AoeRadius +
                          " dash=" + cb.Dash);
         }
 

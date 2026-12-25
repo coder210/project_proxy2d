@@ -182,6 +182,10 @@ namespace ProjectProxy2D.Game
                     world.PlayerHeal(this, combat);
                     break;
 
+                case CombatMode.Aoe:
+                    world.PlayerAoe(this, combat);
+                    break;
+
                 case CombatMode.Execute:
                     world.PlayerExecute(this, AttackDir, combat);
                     break;

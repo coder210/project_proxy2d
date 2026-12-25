@@ -98,9 +98,9 @@ namespace ProjectProxy2D.Render
                     aim = baseAim;
                     reach = 1f + 0.70f * (float)Math.Sin(p * Pi);
                 }
-                else if (combat.Mode == CombatMode.Heal)
+                else if (combat.Mode == CombatMode.Heal || combat.Mode == CombatMode.Aoe)
                 {
-                    // 法师治疗：法杖小幅前举再落回，不做挥砍。
+                    // 法师治疗 / 周身范围伤害：法杖小幅前举再落回，不做挥砍。
                     aim = baseAim;
                     reach = 1f + 0.25f * (float)Math.Sin(p * Pi);
                 }
