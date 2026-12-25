@@ -15,7 +15,7 @@
     },
     "secondary": {
       "type": "bash",
-      "damage": 16,
+      "damage": 20,
       "range": 1.0,
       "cooldown": 60,
       "knockback": 10.0,
@@ -66,7 +66,7 @@
     "secondary": {
       "type": "ranged",
       "damage": 20,
-      "cooldown": 90,
+      "cooldown": 60,
       "knockback": 4.0,
       "knockback_ticks": 9,
       "bullet_speed": 8.0,
@@ -84,14 +84,14 @@
     "primary": {
       "type": "aoe",
       "damage": 24,
-      "aoe_radius": 5.0,
+      "aoe_radius": 3.0,
       "cooldown": 33,
       "knockback": 3.0,
       "knockback_ticks": 8
     },
     "secondary": {
       "type": "heal",
-      "cooldown": 27,
+      "cooldown": 75,
       "heal": 30,
       "heal_radius": 3.0
     },

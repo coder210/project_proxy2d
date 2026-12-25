@@ -38,7 +38,7 @@ namespace ProjectProxy2D.Config
         public int HealAmount = 30;
         public float HealRadius = 3.0f;           // 治疗波半径（格）
         /// <summary>周身范围伤害半径（格）；仅 Aoe 形态使用。</summary>
-        public float AoeRadius = 5.0f;
+        public float AoeRadius = 3.0f;
         /// <summary>盾撞前冲距离（格）；仅 Bash 形态使用。</summary>
         public float Dash = 1.0f;
 

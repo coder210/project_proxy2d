@@ -192,7 +192,7 @@ namespace ProjectProxy2D.Smoke
                 }
 
                 stage = "character-combat";
-                // 法师：普攻=周身 5m 范围伤害，技能=治疗自己与队友。
+                // 法师：普攻=周身 3m 范围伤害，技能=治疗自己与队友（冷却 75 tick）。
                 CharacterDef mage = null;
                 foreach (CharacterDef cd in CharacterCatalog.All)
                     if (cd.Key == "mage") { mage = cd; break; }
@@ -200,11 +200,12 @@ namespace ProjectProxy2D.Smoke
                 if (mage != null)
                 {
                     Check(mage.Primary.Mode == CombatMode.Aoe, "mage primary should be Aoe");
-                    Check(System.Math.Abs(mage.Primary.AoeRadius - 5.0f) < 0.001f,
-                          "mage primary aoe_radius should be 5.0");
+                    Check(System.Math.Abs(mage.Primary.AoeRadius - 3.0f) < 0.001f,
+                          "mage primary aoe_radius should be 3.0");
                     Check(mage.Primary.Damage > 0, "mage primary should deal damage");
                     Check(mage.Secondary.Mode == CombatMode.Heal, "mage secondary should be Heal");
                     Check(mage.Secondary.HealAmount > 0, "mage secondary should heal");
+                    Check(mage.Secondary.Cooldown == 75, "mage secondary heal cooldown should be 75");
                 }
 
                 stage = "bindings-capture";
