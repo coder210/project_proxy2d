@@ -91,8 +91,8 @@ namespace ProjectProxy2D.Scenes
 
             for (int i = 0; i < n; i++)
             {
+                // 卡片由 DrawCard 手绘（含头像/名字/色块），Button 只用于尺寸与命中检测。
                 _cards[i] = Sloth.R2d.Button.Create(App.R2d, 0.5f, 0.5f, 0.1f, 0.1f);
-                Painter.ApplyTexturedButton(App, _cards[i]);
             }
 
             _selected = App.SelectedCharId >= 0 && App.SelectedCharId < n ? App.SelectedCharId : 0;
@@ -414,22 +414,35 @@ namespace ProjectProxy2D.Scenes
             bool sel = i == _selected;
             bool hov = i == _hovered;
 
-            if (sel) Painter.Fill(App, x + 3f * s, y + 3f * s, w, h, 0, 0, 0, 40);
-            Painter.Fill(App, x, y, w, h,
-                         sel ? UiPalette.SelFrameR : (hov ? UiPalette.RowHoverR : UiPalette.RowLineR),
-                         sel ? UiPalette.SelFrameG : (hov ? UiPalette.RowHoverG : UiPalette.RowLineG),
-                         sel ? UiPalette.SelFrameB : (hov ? UiPalette.RowHoverB : UiPalette.RowLineB));
-            float bt = sel ? 2.5f * s : (hov ? 1.5f * s : 1f * s);
-            Painter.Fill(App, x + bt, y + bt, w - 2f * bt, h - 2f * bt,
-                         UiPalette.CardR, UiPalette.CardG, UiPalette.CardB);
-            if (sel) Painter.Fill(App, x + bt, y + bt, 4f * s, h - 2f * bt,
-                                  UiPalette.CinnabarR, UiPalette.CinnabarG, UiPalette.CinnabarB);
+            // 与设置页入口行、按钮共用同一套 uipack 九宫格底图：
+            // 常态平薄描边、悬停/选中浅灰紫带底部厚度，贴图缺失时退回纯色卡片。
+            float slice = 6f * s;
+            string cardTex = (sel || hov) ? Painter.ButtonHoverTexturePath : Painter.ButtonTexturePath;
+            Image cardImg = App.Content.Icon(cardTex);
+            if (cardImg != null)
+            {
+                Painter.DrawImageSliced(App, cardImg, x, y, w, h, slice, slice, slice, slice);
+            }
+            else
+            {
+                Painter.Fill(App, x, y, w, h,
+                             UiPalette.CardR, UiPalette.CardG, UiPalette.CardB);
+                Painter.Stroke(App, x, y, w, h,
+                               sel ? UiPalette.SelFrameR : (hov ? UiPalette.RowHoverR : UiPalette.RowLineR),
+                               sel ? UiPalette.SelFrameG : (hov ? UiPalette.RowHoverG : UiPalette.RowLineG),
+                               sel ? UiPalette.SelFrameB : (hov ? UiPalette.RowHoverB : UiPalette.RowLineB));
+            }
+            if (sel)
+            {
+                float barPad = 6f * s;
+                Painter.Fill(App, x + 4f * s, y + barPad, 4f * s, h - 2f * barPad,
+                             UiPalette.CinnabarR, UiPalette.CinnabarG, UiPalette.CinnabarB);
+            }
 
             float th = 34f * s;
             float tx = x + 10f * s;
             float ty = y + (h - th) * 0.5f;
-            Painter.Fill(App, tx, ty, th, th, 236, 232, 224);
-            Painter.Stroke(App, tx, ty, th, th, 150, 146, 138);
+            DrawInsetBox(Painter.FieldTexturePath, tx, ty, th, th, 236, 232, 224, 150, 146, 138);
             DrawAvatar(cd, tx + th * 0.5f, ty + th * 0.5f, 30f);
 
             DrawText(App.Content.FontBig, cd.Name, x + 54f * s, y + (h - 24f * s) * 0.5f,
@@ -455,24 +468,32 @@ namespace ProjectProxy2D.Scenes
             if (pw < PanelW * s) pw = PanelW * s;
             float ph = PanelH * s;
 
-            Painter.Fill(App, px + 3f * s, py + 3f * s, pw, ph, 0, 0, 0, 26);
-            Painter.Fill(App, px, py, pw, ph,
-                         UiPalette.PanelFillR, UiPalette.PanelFillG, UiPalette.PanelFillB);
-            Painter.Stroke(App, px, py, pw, ph,
-                           UiPalette.PanelLineR, UiPalette.PanelLineG, UiPalette.PanelLineB);
+            float slice = 6f * s;
+            Image panelImg = App.Content.Icon(Painter.ButtonTexturePath);
+            if (panelImg != null)
+            {
+                Painter.DrawImageSliced(App, panelImg, px, py, pw, ph, slice, slice, slice, slice);
+            }
+            else
+            {
+                Painter.Fill(App, px, py, pw, ph,
+                             UiPalette.PanelFillR, UiPalette.PanelFillG, UiPalette.PanelFillB);
+                Painter.Stroke(App, px, py, pw, ph,
+                               UiPalette.PanelLineR, UiPalette.PanelLineG, UiPalette.PanelLineB);
+            }
 
             float vx = PreviewX * s + App.UiOffsetX;
             float vy = PreviewY * s;
             float vw = px + pw - 8f * s - vx;
             if (vw < PreviewW * s) vw = PreviewW * s;
             float vh = PreviewH * s;
-            Painter.Fill(App, vx, vy, vw, vh, 236, 232, 224);
-            Painter.Stroke(App, vx, vy, vw, vh, 190, 186, 178);
+            DrawInsetBox(Painter.FieldTexturePath, vx, vy, vw, vh, 236, 232, 224, 190, 186, 178);
 
             int cr = (int)((cd.Color >> 16) & 0xFF);
             int cg = (int)((cd.Color >> 8) & 0xFF);
             int cb = (int)(cd.Color & 0xFF);
-            Painter.Fill(App, vx, vy, 4f * s, vh, cr, cg, cb);
+            float previewBarPad = 6f * s;
+            Painter.Fill(App, vx, vy + previewBarPad, 4f * s, vh - 2f * previewBarPad, cr, cg, cb);
             DrawAvatar(cd, vx + vw * 0.5f, vy + vh * 0.5f, 88f);
             // 大立绘按战斗待机姿势把武器握在身前（角色朝左）。
             DrawWeapon(cd, vx + vw * 0.5f, vy + vh * 0.5f, 88f);
@@ -556,6 +577,23 @@ namespace ProjectProxy2D.Scenes
                 _images[path] = img;
             }
             return img;
+        }
+
+        /// <summary>头像/立绘内嵌底框：与输入框共用 uipack 细线圆角底图，贴图缺失时退回纯色描边。</summary>
+        private void DrawInsetBox(string path, float x, float y, float w, float h,
+                                  int fillR, int fillG, int fillB, int lineR, int lineG, int lineB)
+        {
+            Image img = App.Content.Icon(path);
+            float slice = 6f * Scale;
+            if (img != null)
+            {
+                Painter.DrawImageSliced(App, img, x, y, w, h, slice, slice, slice, slice);
+            }
+            else
+            {
+                Painter.Fill(App, x, y, w, h, fillR, fillG, fillB);
+                Painter.Stroke(App, x, y, w, h, lineR, lineG, lineB);
+            }
         }
 
         private void DrawText(Font font, string text, float x, float y, int r, int g, int b)
