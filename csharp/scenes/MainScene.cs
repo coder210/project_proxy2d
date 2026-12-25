@@ -1,9 +1,7 @@
-using System;
-using ProjectProxy2D.Config;
 using ProjectProxy2D.Components;
 using ProjectProxy2D.Input;
 using ProjectProxy2D.Render;
-using Scene = Sloth.Scene.Scene;
+using System;
 
 namespace ProjectProxy2D.Scenes
 {
