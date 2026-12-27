@@ -385,9 +385,8 @@ namespace ProjectProxy2D.Scenes
             float w = App.Width;
             float h = App.Height;
 
-            // 模板 character_select_scene.cpp：米色纸底 + 顶部墨色标题带。
-            Painter.Fill(App, 0f, 0f, w, h,
-                         UiPalette.PageBeigeR, UiPalette.PageBeigeG, UiPalette.PageBeigeB);
+            // 米色纸底 + 顶部墨色标题带。
+            Painter.FillPageBackground(App);
             Painter.Fill(App, 0f, 0f, w, BandH * s,
                          UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
             DrawText(App.Content.FontBig, "选择角色", 16f * s, 10f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);

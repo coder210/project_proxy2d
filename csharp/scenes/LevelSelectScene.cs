@@ -382,9 +382,8 @@ namespace ProjectProxy2D.Scenes
         public override void Render()
         {
             float s = Scale;
-            // 模板 level_select_scene.cpp：米色纸底 + 顶部墨色标题带。
-            Painter.Fill(App, 0f, 0f, App.Width, App.Height,
-                         UiPalette.PageBeigeR, UiPalette.PageBeigeG, UiPalette.PageBeigeB);
+            // 米色纸底 + 顶部墨色标题带。
+            Painter.FillPageBackground(App);
             Painter.Fill(App, 0f, 0f, App.Width, BandH * s,
                          UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
             DrawText(App.Content.FontBig, "选择关卡", 16f * s, 6f * s, UiPalette.OnDarkR, UiPalette.OnDarkG, UiPalette.OnDarkB);
@@ -573,7 +572,8 @@ namespace ProjectProxy2D.Scenes
         private void DrawTip()
         {
             float s = Scale;
-            Painter.Fill(App, 0f, 0f, App.Width, App.Height, 20, 20, 26, 120);
+            Painter.Fill(App, 0f, 0f, App.Width, App.Height,
+                         UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 120);
             float bw = 230f * s;
             float bh = 86f * s;
             float bx = (App.Width - bw) * 0.5f;

@@ -488,9 +488,8 @@ namespace ProjectProxy2D.Scenes
             Font f24 = App.Content.FontBig;
             Font f12 = App.Content.FontSmall;
 
-            // 模板 online_scene.cpp：米色纸底 + 顶部墨色标题带（文字 y=6）。
-            Painter.Fill(App, 0f, 0f, w, h,
-                         UiPalette.PageBeigeR, UiPalette.PageBeigeG, UiPalette.PageBeigeB);
+            // 米色纸底 + 顶部墨色标题带（文字 y=6）。
+            Painter.FillPageBackground(App);
             Painter.Fill(App, 0f, 0f, w, BandH * s,
                          UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
             DrawText(f24, "联机大厅", 16f * s, 6f * s,
@@ -590,7 +589,8 @@ namespace ProjectProxy2D.Scenes
 
         private void DrawDialog(float s, Font f24, Font f12)
         {
-            Painter.Fill(App, 0f, 0f, App.Width, App.Height, 0, 0, 0, 120);
+            Painter.Fill(App, 0f, 0f, App.Width, App.Height,
+                         UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB, 120);
             float dx = DlgX * s + App.UiOffsetX, dy = DlgY * s;
             Painter.Fill(App, dx + 3f * s, dy + 3f * s, DlgW * s, DlgH * s, 0, 0, 0, 40);
             Painter.Fill(App, dx, dy, DlgW * s, DlgH * s,

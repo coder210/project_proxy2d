@@ -267,8 +267,9 @@ namespace ProjectProxy2D.Scenes
             Scenes.Update(dt);
             Scenes.ProcessPending();
 
-            // 模板 main.cpp 的清屏色是纯白，和纸片风 UI 统一。
-            Sloth.R2d.R2dRenderer.SetColorf(R2d, 1f, 1f, 1f, 1f);
+            // 清屏色与全站米色纸底一致，避免场景切换瞬间露出纯白。
+            Sloth.R2d.R2dRenderer.SetColorf(R2d,
+                UiPalette.PageBeigeR / 255f, UiPalette.PageBeigeG / 255f, UiPalette.PageBeigeB / 255f, 1f);
             Sloth.R2d.R2dRenderer.Begin(R2d);
             Scenes.Render();
             Sloth.R2d.R2dRenderer.End(R2d);

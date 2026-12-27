@@ -275,7 +275,7 @@ namespace ProjectProxy2D.Scenes
             float w = App.Width;
             float h = App.Height;
             float s = Scale;
-            Painter.Fill(App, 0f, 0f, w, h, UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
+            Painter.FillPageBackground(App);
 
             // 标题与提示分成两行，留出间距；提示用小字作为次级信息。
             DrawCentered(App.Content.FontTitle, "按键绑定", App.UiOffsetX + w * 0.5f, 24.0f * s);

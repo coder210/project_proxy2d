@@ -65,7 +65,7 @@ namespace ProjectProxy2D.Scenes
             float h = App.Height;
             float s = h / 320.0f;
 
-            Painter.Fill(App, 0f, 0f, w, h, 255, 255, 255, 255);
+            Painter.FillPageBackground(App);
 
             string text = "加载中";
             if (_dotCount == 1) text += ".";

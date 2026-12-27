@@ -164,8 +164,7 @@ namespace ProjectProxy2D.Scenes
             float s = Scale;
 
             // 米色纸底 + 顶部墨色标题带：与选人/选关/联机大厅统一视觉语言。
-            Painter.Fill(App, 0f, 0f, w, h,
-                         UiPalette.PageBeigeR, UiPalette.PageBeigeG, UiPalette.PageBeigeB);
+            Painter.FillPageBackground(App);
             const float BandH = 32f;
             Painter.Fill(App, 0f, 0f, w, BandH * s,
                          UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);

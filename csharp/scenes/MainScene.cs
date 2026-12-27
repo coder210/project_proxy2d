@@ -85,8 +85,8 @@ namespace ProjectProxy2D.Scenes
             float h = App.Height;
             float s = h / 320.0f;
 
-            // 纯白底：与模板主菜单、游戏地图保持一致。
-            Painter.Fill(App, 0f, 0f, w, h, 255, 255, 255, 255);
+            // 全站统一米色纸底。
+            Painter.FillPageBackground(App);
 
             // 极淡闪动粒子（纸底上用墨绿）
             for (int i = 0; i < MaxParticles; i++)

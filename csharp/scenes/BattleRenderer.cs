@@ -233,9 +233,8 @@ namespace ProjectProxy2D.Scenes
         {
             float s = Scale;
             float cell = GameConfig.PixelsPerCell * s;
-            // 模板 draw_map_pass：画瓦片前先整屏铺纯白作为地面底色，
-            // Background 层的空瓦片透明处透出的就是这层白色（不是 UI 的米白纸色）。
-            Painter.Fill(_app, 0f, 0f, _app.Width, _app.Height, 255, 255, 255, 255);
+            // 画瓦片前先整屏铺统一米色纸底，Background 层空瓦片透明处透出此底色。
+            Painter.FillPageBackground(_app);
 
             LevelMap map = view.Map;
             if (map == null) return;

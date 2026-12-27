@@ -63,8 +63,8 @@ namespace ProjectProxy2D.Scenes
             float h = App.Height;
             float s = h / 320.0f;
 
-            // 纯白底：与模板启动页/主菜单保持一致。
-            Painter.Fill(App, 0f, 0f, w, h, 255, 255, 255, 255);
+            // 全站统一米色纸底。
+            Painter.FillPageBackground(App);
 
             // Logo：对齐 16px 格，设计稿边长 96、y=48（480x320）
             if (_logo != null)

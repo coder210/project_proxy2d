@@ -98,7 +98,7 @@ namespace ProjectProxy2D.Scenes
 
         public override void Render()
         {
-            Painter.Fill(App, 0f, 0f, App.Width, App.Height, 255, 255, 255, 255);
+            Painter.FillPageBackground(App);
             float titleW = R2d.TextMeasureW(App.R2d, App.Content.FontTitle, Title);
             UiText.Draw(App, App.Content.FontTitle, Title, (App.Width - titleW) * 0.5f,
                         12.0f * Scale, 30, 30, 40);

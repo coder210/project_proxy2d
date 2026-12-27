@@ -120,7 +120,7 @@ namespace ProjectProxy2D.Scenes
 
         public override void Render()
         {
-            Painter.Fill(App, 0f, 0f, App.Width, App.Height, 255, 255, 255, 255);
+            Painter.FillPageBackground(App);
             ContentRect(App, out float left, out float width);
 
             float titleW = R2d.TextMeasureW(App.R2d, App.Content.FontTitle, "设置");
