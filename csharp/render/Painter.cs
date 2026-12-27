@@ -58,8 +58,8 @@ namespace ProjectProxy2D.Render
         public const string ButtonPressedTexturePath = "sprites/ui/uipack/grey/button_rectangle_depth_border.png";
         /// <summary>输入框/下拉框本体：专用细线输入框底图，与按钮的底部厚度区分。</summary>
         public const string FieldTexturePath = "sprites/ui/uipack/extra/input_rectangle.png";
-        /// <summary>下拉列表弹层：浮起浅灰填充 + 底部厚度，与平薄输入框区分。</summary>
-        public const string DropdownTexturePath = "sprites/ui/uipack/grey/button_rectangle_depth_flat.png";
+        /// <summary>下拉列表弹层：与输入框本体同底图（暖纸白 + 灰线九宫格），保证下拉项与控件配色一致。</summary>
+        public const string DropdownTexturePath = FieldTexturePath;
         /// <summary>列表项选中态底图：与悬停同属灰紫系，但多一圈内外描边，选中更明确。</summary>
         public const string CardSelectedTexturePath = "sprites/ui/uipack/grey/button_rectangle_depth_border.png";
         private const float ButtonTextureSlice = 6f;
@@ -236,10 +236,10 @@ namespace ProjectProxy2D.Render
             Sloth.R2d.ComboboxInput.SetColorU32(combo, 4, Rgba(UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB));
             Sloth.R2d.ComboboxInput.SetColorU32(combo, 5, Rgba(UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB));
             Sloth.R2d.ComboboxInput.SetColorU32(combo, 6, Rgba(UiPalette.CardR, UiPalette.CardG, UiPalette.CardB));
-            Sloth.R2d.ComboboxInput.SetColorU32(combo, 7, Rgba(UiPalette.PanelLineR, UiPalette.PanelLineG, UiPalette.PanelLineB));
-            Sloth.R2d.ComboboxInput.SetColorU32(combo, 8, Rgba(UiPalette.ButtonPressedR, UiPalette.ButtonPressedG, UiPalette.ButtonPressedB));
+            Sloth.R2d.ComboboxInput.SetColorU32(combo, 7, Rgba(UiPalette.LineR, UiPalette.LineG, UiPalette.LineB));
+            Sloth.R2d.ComboboxInput.SetColorU32(combo, 8, Rgba(UiPalette.CardDimR, UiPalette.CardDimG, UiPalette.CardDimB));
             Sloth.R2d.ComboboxInput.SetColorU32(combo, 9, Rgba(UiPalette.LineR, UiPalette.LineG, UiPalette.LineB));
-            Sloth.R2d.ComboboxInput.SetColorU32(combo, 10, Rgba(UiPalette.ButtonHoverR, UiPalette.ButtonHoverG, UiPalette.ButtonHoverB));
+            Sloth.R2d.ComboboxInput.SetColorU32(combo, 10, Rgba(UiPalette.PageBeigeR, UiPalette.PageBeigeG, UiPalette.PageBeigeB));
         }
     }
 
