@@ -47,6 +47,8 @@ namespace ProjectProxy2D.Game
         public int Slot;
         /// <summary>角色配置下标；快照下发与远端玩家渲染用。</summary>
         public readonly int CharId;
+        /// <summary>玩家昵称（仅表现层名牌用，不参与确定性逻辑）。</summary>
+        public string Nickname = string.Empty;
 
         // ---- 每逻辑帧命令：由 MatchState.ApplyNetworkInputs / SetCommand 写入 ----
         public uint MoveBits;          // 低 4 位方向掩码，见 Protocol.InputUp/Down/Left/Right

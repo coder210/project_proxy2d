@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using ProjectProxy2D.Config;
 using ProjectProxy2D.Game;
 using ProjectProxy2D.Scenes;
+using Font = Sloth.R2d.Font;
 using Image = Sloth.R2d.Image;
 
 namespace ProjectProxy2D.Render
@@ -74,6 +75,26 @@ namespace ProjectProxy2D.Render
 
             DrawBar(_track, GetFill(r, g, b, false), PlayerTexW, PlayerTexH,
                     sx, cy, 1f, 0f, 0f, ratio, len, thick);
+
+            // 血条正上方显示玩家昵称，便于联机时分辨各自/他人角色。
+            DrawNameplate(player.Nickname, sx, cy - thick * 0.5f - pad, _app.Height / 320f);
+        }
+
+        /// <summary>名牌：血条上方居中显示昵称，10px 小字 + 深色描边，保证在亮/暗地图都可读且不喧宾夺主。</summary>
+        private void DrawNameplate(string nickname, float cx, float barTopY, float s)
+        {
+            if (string.IsNullOrWhiteSpace(nickname)) return;
+            Font font = _app.Content.FontNameplate ?? _app.Content.FontSmall;
+            if (font == null) return;
+
+            string text = nickname.Length > 10 ? nickname.Substring(0, 10) : nickname;
+            float th = (font == _app.Content.FontNameplate ? 10f : 14f) * s;
+            float y = barTopY - th - 1f * s;
+            float tw = Sloth.R2d.R2dRenderer.TextMeasureW(_app.R2d, font, text);
+            float x = cx - tw * 0.5f;
+
+            Sloth.R2d.Text.Printx(_app.R2d, font, text, 45u, 45u, 55u, 200u, x + 1f, y + 1f);
+            Sloth.R2d.Text.Printx(_app.R2d, font, text, 255u, 255u, 255u, 255u, x, y);
         }
 
         /// <summary>敌人血条：水平悬浮在精灵正上方，固定朱砂红。</summary>

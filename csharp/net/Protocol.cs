@@ -50,6 +50,7 @@ namespace ProjectProxy2D.Net
             public Fp PositionX;
             public Fp PositionY;
             public int CharId;
+            public string Nickname = string.Empty;
         }
 
         public sealed class PlayerLeave
@@ -77,6 +78,7 @@ namespace ProjectProxy2D.Net
             public long Hp;               // 整数血量，非定点
             public int PlayerConv;
             public int PlayerCharId;
+            public string Nickname = string.Empty;   // 仅玩家实体有效，供 loading 快照还原头顶名牌
             public long AiType;           // 枚举值，非定点
             public int AiTimer;
             public int AiState;
@@ -123,7 +125,7 @@ namespace ProjectProxy2D.Net
         private static void PackEntity(MsgPackWriter pk, Entity e)
         {
             int pathLen = e.Path != null ? e.Path.Length : 0;
-            pk.WriteArrayHeader(22);
+            pk.WriteArrayHeader(23);
             pk.WriteInt(e.Id);
             pk.WriteInt(e.Type);
             pk.WriteInt64(e.PositionX);
@@ -147,15 +149,18 @@ namespace ProjectProxy2D.Net
             pk.WriteInt(e.RepathCooldown);
             pk.WriteArrayHeader(pathLen);
             for (int i = 0; i < pathLen; i++) pk.WriteInt(e.Path[i]);
+            // 末尾追加昵称：仅在玩家实体里填，其他实体写空串，保持数组定长 23。
+            pk.WriteString(e.Nickname ?? string.Empty);
         }
 
         private static void PackJoin(MsgPackWriter pk, PlayerJoin j)
         {
-            pk.WriteArrayHeader(4);
+            pk.WriteArrayHeader(5);
             pk.WriteInt(j.Conv);
             pk.WriteInt64(j.PositionX);
             pk.WriteInt64(j.PositionY);
             pk.WriteInt(j.CharId);
+            pk.WriteString(j.Nickname ?? string.Empty);
         }
 
         private static void PackLeave(MsgPackWriter pk, PlayerLeave l)
@@ -173,19 +178,21 @@ namespace ProjectProxy2D.Net
             pk.WriteInt(i.YawQ);
         }
 
-        /// <summary>C2S 打包: [cmd, payload]。</summary>
+        /// <summary>C2S 打包: [cmd, payload]。join 末尾可选追加昵称，兼容旧 3 字段包。</summary>
         public static byte[] PackC2S(int cmd, Fp joinX, Fp joinY, int inputDir, int inputAttack,
-                                     int charId = 0, int inputYaw = AimYawInvalid)
+                                     int charId = 0, int inputYaw = AimYawInvalid,
+                                     string nickname = null)
         {
             using var pk = new MsgPackWriter();
             pk.WriteArrayHeader(2);
             pk.WriteInt(cmd);
             if (cmd == CmdPlayerJoin)
             {
-                pk.WriteArrayHeader(3);
+                pk.WriteArrayHeader(nickname == null ? 3 : 4);
                 pk.WriteInt64(joinX);
                 pk.WriteInt64(joinY);
                 pk.WriteInt(charId);
+                if (nickname != null) pk.WriteString(nickname);
             }
             else if (cmd == CmdPlayerInput)
             {
@@ -281,6 +288,13 @@ namespace ProjectProxy2D.Net
             return v == null ? 0 : v.AsInt();
         }
 
+        private static string StringAt(MsgPackValue array, int index)
+        {
+            if (array == null || !array.IsArray || index >= array.Count) return string.Empty;
+            MsgPackValue v = array.At(index);
+            return v == null ? string.Empty : (v.AsString() ?? string.Empty);
+        }
+
         private static void UnpackEntity(MsgPackValue o, Entity e)
         {
             if (e == null || o == null || !o.IsArray || o.Count < 10) return;
@@ -316,6 +330,8 @@ namespace ProjectProxy2D.Net
             {
                 e.Path = null;
             }
+
+            e.Nickname = o.Count > 22 ? StringAt(o, 22) : string.Empty;
         }
 
         /// <summary>解包 S2C 世界快照: [eid, [entity...]]，返回实体数。</summary>
@@ -422,6 +438,7 @@ namespace ProjectProxy2D.Net
                         PositionX = IntAt(o, 1),
                         PositionY = IntAt(o, 2),
                         CharId = (int)IntAt(o, 3),
+                        Nickname = o.Count >= 5 ? StringAt(o, 4) : string.Empty,
                     });
                 }
                 else if (leaves != null)
@@ -477,7 +494,8 @@ namespace ProjectProxy2D.Net
         public static bool UnpackC2S(byte[] data,
                                      out int cmd, out Fp joinX, out Fp joinY,
                                      out int inputDir, out int inputAttack,
-                                     out int charId, out int inputYaw)
+                                     out int charId, out int inputYaw,
+                                     out string nickname)
         {
             cmd = CmdUnknown;
             joinX = 0;
@@ -486,6 +504,7 @@ namespace ProjectProxy2D.Net
             inputAttack = 0;
             charId = 0;
             inputYaw = AimYawInvalid;
+            nickname = string.Empty;
 
             MsgPackValue root = MsgPack.Parse(data);
             if (root == null || !root.IsArray || root.Count < 2) return false;
@@ -503,6 +522,7 @@ namespace ProjectProxy2D.Net
                         joinY = IntAt(payload, 1);
                     }
                     if (payload.Count >= 3) charId = (int)IntAt(payload, 2);
+                    if (payload.Count >= 4) nickname = StringAt(payload, 3);
                     break;
 
                 case CmdPlayerInput:

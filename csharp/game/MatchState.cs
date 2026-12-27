@@ -57,21 +57,25 @@ namespace ProjectProxy2D.Game
             Rng = null;
         }
 
-        public Player AddLocalPlayer(CharacterDef def)
+        public Player AddLocalPlayer(CharacterDef def, string nickname = null)
         {
             Map.PlayerSpawn(out Fp x, out Fp y);
-            var player = new Player(NextEntityId++, def, x, y);
+            var player = new Player(NextEntityId++, def, x, y)
+            {
+                Nickname = nickname ?? string.Empty,
+            };
             Players.Add(player);
             return player;
         }
 
         /// <summary>模板 input_consume_join_system：按加入帧创建玩家并分配实体 id。</summary>
-        public Player AddPlayerFromJoin(int slot, int charId, Fp x, Fp y)
+        public Player AddPlayerFromJoin(int slot, int charId, Fp x, Fp y, string nickname = null)
         {
             Map.PlayerSpawn(out Fp spawnX, out Fp spawnY);
             var player = new Player(NextEntityId++, CharacterCatalog.Get(charId), spawnX, spawnY)
             {
                 Slot = slot,
+                Nickname = nickname ?? string.Empty,
             };
             player.RestorePosition(x, y);
             Players.Add(player);
@@ -139,6 +143,7 @@ namespace ProjectProxy2D.Game
                     Hp = p.Hp,
                     PlayerConv = p.Slot,
                     PlayerCharId = p.CharId,
+                    Nickname = p.Nickname,
                 });
             }
 

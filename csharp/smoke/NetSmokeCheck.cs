@@ -119,7 +119,7 @@ namespace ProjectProxy2D.Smoke
                     Id = 1, Type = Protocol.S2CTypePlayer,
                     PositionX = 123456789012L, PositionY = -987654321L,
                     Width = 16, Height = 24, Hp = 100,
-                    PlayerConv = 1000, PlayerCharId = 2,
+                    PlayerConv = 1000, PlayerCharId = 2, Nickname = "小明",
                     AiType = -1, AiTimer = 7, AiState = 1,
                     AiTargetX = -5, AiTargetY = 6, AiShootCooldown = 3,
                 },
@@ -146,7 +146,8 @@ namespace ProjectProxy2D.Smoke
                              && parsed[0].PositionY == -987654321L
                              && parsed[0].Width == 16 && parsed[0].Height == 24
                              && parsed[0].Hp == 100 && parsed[0].PlayerConv == 1000
-                             && parsed[0].PlayerCharId == 2 && parsed[0].AiType == -1
+                             && parsed[0].PlayerCharId == 2 && parsed[0].Nickname == "小明"
+                             && parsed[0].AiType == -1
                              && parsed[0].AiTimer == 7 && parsed[0].AiState == 1
                              && parsed[0].AiTargetX == -5 && parsed[0].AiTargetY == 6
                              && parsed[0].AiShootCooldown == 3
@@ -155,7 +156,7 @@ namespace ProjectProxy2D.Smoke
 
             var joins = new List<Protocol.PlayerJoin>
             {
-                new Protocol.PlayerJoin { Conv = 1000, PositionX = 5, PositionY = -6, CharId = 3 },
+                new Protocol.PlayerJoin { Conv = 1000, PositionX = 5, PositionY = -6, CharId = 3, Nickname = "小红" },
             };
             var leaves = new List<Protocol.PlayerLeave> { new Protocol.PlayerLeave { Conv = 999 } };
             var inputs = new List<Protocol.PlayerInput>
@@ -171,22 +172,25 @@ namespace ProjectProxy2D.Smoke
             bool commandOk = commandFrame == 7 && checksum == "abcdef"
                              && rJoins.Count == 1 && rJoins[0].Conv == 1000
                              && rJoins[0].PositionX == 5 && rJoins[0].PositionY == -6
-                             && rJoins[0].CharId == 3
+                             && rJoins[0].CharId == 3 && rJoins[0].Nickname == "小红"
                              && rLeaves.Count == 1 && rLeaves[0].Conv == 999
                              && rInputs.Count == 1 && rInputs[0].Conv == 1000
                              && rInputs[0].Dir == 5 && rInputs[0].Attack == 1
                              && rInputs[0].YawQ == 200;
 
-            byte[] joinPacket = Protocol.PackC2S(Protocol.CmdPlayerJoin, 1234567890123L, -42, 0, 0, 4);
+            byte[] joinPacket = Protocol.PackC2S(Protocol.CmdPlayerJoin, 1234567890123L, -42, 0, 0, 4,
+                                                 nickname: "玩家A");
             bool joinParsed = Protocol.UnpackC2S(joinPacket, out int cmd1, out long jx, out long jy,
-                                                 out int dir1, out int atk1, out int cid, out int yaw1);
+                                                 out int dir1, out int atk1, out int cid, out int yaw1,
+                                                 out string nick1);
             byte[] inputPacket = Protocol.PackC2S(Protocol.CmdPlayerInput, 0, 0,
                                                   Protocol.InputLeft | Protocol.InputRight,
                                                   1, 0, 128);
             bool inputParsed = Protocol.UnpackC2S(inputPacket, out int cmd2, out long ix, out long iy,
-                                                  out int dir2, out int atk2, out int cid2, out int yaw2);
+                                                  out int dir2, out int atk2, out int cid2, out int yaw2,
+                                                  out string nick2);
             bool c2sOk = joinParsed && cmd1 == Protocol.CmdPlayerJoin
-                         && jx == 1234567890123L && jy == -42 && cid == 4
+                         && jx == 1234567890123L && jy == -42 && cid == 4 && nick1 == "玩家A"
                          && inputParsed && cmd2 == Protocol.CmdPlayerInput
                          && dir2 == (Protocol.InputLeft | Protocol.InputRight) && atk2 == 1
                          && yaw2 == 128 && ix == 0 && iy == 0;
@@ -275,7 +279,8 @@ namespace ProjectProxy2D.Smoke
                     {
                         if (ev.Type != NetEventType.Message || ev.Data == null || serverSawJoin) continue;
                         if (!Protocol.UnpackC2S(ev.Data, out int cmd, out long x, out long y,
-                                                out int dir, out int atk, out int cid, out int yaw))
+                                                out int dir, out int atk, out int cid, out int yaw,
+                                                out string nick))
                             continue;
                         if (cmd == Protocol.CmdPlayerJoin && x == 111 && y == -222 && cid == 3)
                         {

@@ -127,13 +127,14 @@ namespace ProjectProxy2D.Scenes
 
             if (_cfg.Transport == NetTransport.None)
             {
-                _player = _battle.AddLocalPlayer(CharacterCatalog.Get(App.SelectedCharId));
+                _player = _battle.AddLocalPlayer(CharacterCatalog.Get(App.SelectedCharId),
+                                                 App.SelectedNickname);
                 _player.Slot = _net.LocalSlot;
             }
             else
             {
                 _battle.Map.PlayerSpawn(out Fp joinX, out Fp joinY);
-                _net.InjectLocalJoin(joinX, joinY, App.SelectedCharId);
+                _net.InjectLocalJoin(joinX, joinY, App.SelectedCharId, App.SelectedNickname);
             }
         }
 

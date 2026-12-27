@@ -154,7 +154,7 @@ namespace ProjectProxy2D.Game
         }
 
         /// <summary>房主本地玩家加入；与客户端 CMD_PLAYER_JOIN 走同一条 joins 管道。</summary>
-        public void InjectLocalJoin(Fp x, Fp y, int charId)
+        public void InjectLocalJoin(Fp x, Fp y, int charId, string nickname = null)
         {
             _pendingJoins.Add(new Protocol.PlayerJoin
             {
@@ -162,6 +162,7 @@ namespace ProjectProxy2D.Game
                 PositionX = x,
                 PositionY = y,
                 CharId = charId,
+                Nickname = nickname ?? string.Empty,
             });
         }
 
@@ -419,8 +420,10 @@ namespace ProjectProxy2D.Game
             {
                 Protocol.PlayerJoin join = _frameJoins[i];
                 if (_world.FindPlayer(join.Conv) != null) continue;
-                _world.AddPlayerFromJoin(join.Conv, join.CharId, join.PositionX, join.PositionY);
-                Sloth.Host.log("[net] player join conv=" + join.Conv + " char=" + join.CharId);
+                _world.AddPlayerFromJoin(join.Conv, join.CharId, join.PositionX, join.PositionY,
+                                         join.Nickname);
+                Sloth.Host.log("[net] player join conv=" + join.Conv + " char=" + join.CharId +
+                             " nick=" + join.Nickname);
             }
 
             for (int i = 0; i < _frameLeaves.Count; i++)
@@ -583,6 +586,7 @@ namespace ProjectProxy2D.Game
                     {
                         Slot = e.PlayerConv,
                         Hp = (int)e.Hp,
+                        Nickname = e.Nickname,
                     };
                     player.RestorePosition(e.PositionX, e.PositionY);
                     _world.Players.Add(player);
@@ -608,7 +612,8 @@ namespace ProjectProxy2D.Game
                          " players=" + _world.Players.Count + " enemies=" + _world.Enemies.Count);
 
             _client.Send(Protocol.PackC2S(Protocol.CmdPlayerJoin,
-                                          spawnX, spawnY, 0, 0, _app.SelectedCharId));
+                                          spawnX, spawnY, 0, 0, _app.SelectedCharId,
+                                          nickname: _app.SelectedNickname));
         }
 
         // ============================================================
@@ -631,7 +636,7 @@ namespace ProjectProxy2D.Game
                 {
                     if (!Protocol.UnpackC2S(ev.Data, out int cmd, out Fp joinX, out Fp joinY,
                                             out int inputDir, out int inputAttack,
-                                            out int charId, out int inputYaw))
+                                            out int charId, out int inputYaw, out string nickname))
                         continue;
 
                     switch (cmd)
@@ -646,8 +651,10 @@ namespace ProjectProxy2D.Game
                                 PositionX = joinX,
                                 PositionY = joinY,
                                 CharId = charId,
+                                Nickname = nickname,
                             });
-                            Sloth.Host.log("[net] recv join conv=" + ev.Conv + " char=" + charId);
+                            Sloth.Host.log("[net] recv join conv=" + ev.Conv + " char=" + charId +
+                                         " nick=" + nickname);
                             break;
                         case Protocol.CmdPlayerInput:
                             _inputsBySlot[ev.Conv] = new Protocol.PlayerInput

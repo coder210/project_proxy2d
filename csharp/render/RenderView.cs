@@ -33,6 +33,7 @@ namespace ProjectProxy2D.Render
     {
         public int Slot;
         public int CharId;
+        public string Nickname = string.Empty;
         public int WeaponKind;
         public WeaponDef WeaponInfo;
         public CombatProfile Primary;
@@ -200,6 +201,7 @@ namespace ProjectProxy2D.Render
 
                 vp.Slot = p.Slot;
                 vp.CharId = p.CharId;
+                vp.Nickname = p.Nickname ?? string.Empty;
                 vp.WeaponKind = p.WeaponKind;
                 vp.WeaponInfo = p.WeaponInfo;
                 vp.Primary = p.Primary;

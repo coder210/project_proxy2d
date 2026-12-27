@@ -54,6 +54,7 @@ namespace ProjectProxy2D.Render
         public Font FontSmall { get; private set; }
         public Font FontBig { get; private set; }
         public Font FontTitle { get; private set; }   // 模板 simhei_font28 = 28px
+        public Font FontNameplate { get; private set; }  // 战斗头顶昵称，10px 小字
 
         /// <summary>是否成功加载到含中文字形的字体；界面文案据此选择中文或 ASCII 兜底。</summary>
         public bool HasCjkFont { get; private set; }
@@ -73,10 +74,10 @@ namespace ProjectProxy2D.Render
                 try
                 {
                     // 模板 display_config.h DISPLAY_SCALE=1：small=14px，main=24px，large=28px
-                    Font small = Sloth.R2d.Font.Create(path, 14);
-                    FontSmall = small;
+                    FontSmall = Sloth.R2d.Font.Create(path, 14);
                     FontBig = Sloth.R2d.Font.Create(path, 24);
                     FontTitle = Sloth.R2d.Font.Create(path, 28);
+                    FontNameplate = Sloth.R2d.Font.Create(path, 10);
                     HasCjkFont = true;
                     break;
                 }
@@ -84,6 +85,8 @@ namespace ProjectProxy2D.Render
                 {
                     FontSmall = null;
                     FontBig = null;
+                    FontTitle = null;
+                    FontNameplate = null;
                 }
             }
 
