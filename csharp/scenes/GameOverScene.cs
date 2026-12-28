@@ -163,7 +163,7 @@ namespace ProjectProxy2D.Scenes
             float h = App.Height;
             float s = Scale;
 
-            // 米色纸底 + 顶部墨色标题带：与选人/选关/联机大厅统一视觉语言。
+            // 中性灰白底 + 顶部墨色标题带：与选人/选关/联机大厅统一视觉语言。
             Painter.FillPageBackground(App);
             const float BandH = 32f;
             Painter.Fill(App, 0f, 0f, w, BandH * s,

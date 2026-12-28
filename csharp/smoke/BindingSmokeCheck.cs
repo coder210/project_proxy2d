@@ -7,7 +7,6 @@ using ProjectProxy2D.Input;
 using ProjectProxy2D.Numerics;
 using ProjectProxy2D.Scenes;
 using ProjectProxy2D.World;
-using ProjectProxy2D.Components;
 using ProjectProxy2D.Net;
 using Scene = Sloth.Scene.Scene;
 

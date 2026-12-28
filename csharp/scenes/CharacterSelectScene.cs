@@ -385,7 +385,7 @@ namespace ProjectProxy2D.Scenes
             float w = App.Width;
             float h = App.Height;
 
-            // 米色纸底 + 顶部墨色标题带。
+            // 中性灰白底 + 顶部墨色标题带。
             Painter.FillPageBackground(App);
             Painter.Fill(App, 0f, 0f, w, BandH * s,
                          UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
@@ -433,7 +433,7 @@ namespace ProjectProxy2D.Scenes
             float th = 34f * s;
             float tx = x + 10f * s;
             float ty = y + (h - th) * 0.5f;
-            Painter.DrawPanel(App, Painter.FieldTexturePath, tx, ty, th, th, 236, 232, 224, 150, 146, 138);
+            Painter.DrawPanel(App, Painter.FieldTexturePath, tx, ty, th, th, 236, 236, 236, 150, 150, 150);
             DrawAvatar(cd, tx + th * 0.5f, ty + th * 0.5f, 30f);
 
             DrawText(App.Content.FontBig, cd.Name, x + 54f * s, y + (h - 24f * s) * 0.5f,
@@ -468,7 +468,7 @@ namespace ProjectProxy2D.Scenes
             float vw = px + pw - 8f * s - vx;
             if (vw < PreviewW * s) vw = PreviewW * s;
             float vh = PreviewH * s;
-            Painter.DrawPanel(App, Painter.FieldTexturePath, vx, vy, vw, vh, 236, 232, 224, 190, 186, 178);
+            Painter.DrawPanel(App, Painter.FieldTexturePath, vx, vy, vw, vh, 236, 236, 236, 190, 190, 190);
 
             int cr = (int)((cd.Color >> 16) & 0xFF);
             int cg = (int)((cd.Color >> 8) & 0xFF);

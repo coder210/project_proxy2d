@@ -382,7 +382,7 @@ namespace ProjectProxy2D.Scenes
         public override void Render()
         {
             float s = Scale;
-            // 米色纸底 + 顶部墨色标题带。
+            // 中性灰白底 + 顶部墨色标题带。
             Painter.FillPageBackground(App);
             Painter.Fill(App, 0f, 0f, App.Width, BandH * s,
                          UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);
@@ -426,7 +426,7 @@ namespace ProjectProxy2D.Scenes
                               sel ? UiPalette.SelFrameG : (hov ? UiPalette.RowHoverG : UiPalette.RowLineG),
                               sel ? UiPalette.SelFrameB : (hov ? UiPalette.RowHoverB : UiPalette.RowLineB));
             // 未就绪关卡叠一层淡灰蒙版，与就绪关卡拉开层次。
-            if (!ready) Painter.Fill(App, x, y, w, h, 210, 208, 202, 90);
+            if (!ready) Painter.Fill(App, x, y, w, h, 210, 210, 210, 90);
             // 选中朱砂左边条（模板 200,60,50），上下内缩避开圆角。
             if (sel)
             {
@@ -473,7 +473,7 @@ namespace ProjectProxy2D.Scenes
             float vw = px + pw - 8f * s - vx;
             if (vw < PreviewW * s) vw = PreviewW * s;
             float vh = PreviewH * s;
-            Painter.DrawPanel(App, Painter.FieldTexturePath, vx, vy, vw, vh, 232, 230, 224, 190, 188, 182);
+            Painter.DrawPanel(App, Painter.FieldTexturePath, vx, vy, vw, vh, 232, 232, 232, 190, 190, 190);
             if (ready) DrawMiniMap(index, vx, vy, vw, vh);
             else
             {
@@ -579,7 +579,7 @@ namespace ProjectProxy2D.Scenes
             float bx = (App.Width - bw) * 0.5f;
             float by = (App.Height - bh) * 0.5f;
             Painter.DrawPanel(App, Painter.ButtonTexturePath, bx, by, bw, bh,
-                              248, 246, 240, 40, 40, 45);
+                              248, 248, 248, 40, 40, 45);
 
             string title = "此关正在制作中";
             string sub = "请改选其他关卡，或稍后再来";

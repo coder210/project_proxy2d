@@ -10,14 +10,14 @@ using Font = Sloth.R2d.Font;
 using R2d = Sloth.R2d.R2dRenderer;
 using Slider = Sloth.R2d.Slider;
 
-namespace ProjectProxy2D.Components
+namespace ProjectProxy2D.Layers
 {
     /// <summary>
     /// 模板 layers/pause_menu_layer.cpp 的 C# 层移植：
     /// 继续 / 设置 / 返回主菜单 / 退出，设置页含音乐与音效滑块。
     /// 按钮与滑块使用引擎 r2d 控件，面板、标题与标签仍由 Painter 绘制。
     /// </summary>
-    internal sealed class PauseComponent
+    internal sealed class PauseLayer
     {
         private enum Page { None, Menu, Confirm, Settings }
         private enum ConfirmAction { MainMenu, Quit }
@@ -60,7 +60,7 @@ namespace ProjectProxy2D.Components
 
         private float Scale => _app.Height / 320.0f;
 
-        public PauseComponent(GameApp app, GameplayInputState input, bool pauseSimOnOpen,
+        public PauseLayer(GameApp app, GameplayInputState input, bool pauseSimOnOpen,
                               BattleRenderer renderer)
         {
             _app = app;
@@ -568,7 +568,7 @@ namespace ProjectProxy2D.Components
             float s = Scale;
             Painter.Fill(_app, r.X - 2f * s, r.Y - 2f * s, r.W + 4f * s, r.H + 4f * s,
                          InkR, InkG, InkB);
-            Painter.Fill(_app, r.X, r.Y, r.W, r.H, 248, 246, 240);
+            Painter.Fill(_app, r.X, r.Y, r.W, r.H, UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
         }
 
         private int TextWidth(Font font, string text)

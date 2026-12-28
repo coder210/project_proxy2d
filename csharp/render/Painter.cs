@@ -26,7 +26,7 @@ namespace ProjectProxy2D.Render
             Sloth.R2d.Shape.DrawRectangle(app.R2d, "fill", x, y, w, h);
         }
 
-        /// <summary>全站统一的中性纸白底：所有场景背景与清屏共用，避免米黄/纯白/纸色混用。</summary>
+        /// <summary>全站统一的中性灰白底：R=G=B，所有场景背景与清屏共用，不带米黄/暖色调。</summary>
         public static void FillPageBackground(GameApp app)
         {
             Fill(app, 0f, 0f, app.Width, app.Height,
@@ -65,7 +65,7 @@ namespace ProjectProxy2D.Render
         public const string ButtonPressedTexturePath = "sprites/ui/uipack/grey/button_rectangle_depth_border.png";
         /// <summary>输入框/下拉框本体：专用细线输入框底图，与按钮的底部厚度区分。</summary>
         public const string FieldTexturePath = "sprites/ui/uipack/extra/input_rectangle.png";
-        /// <summary>下拉列表弹层：与输入框本体同底图（暖纸白 + 灰线九宫格），保证下拉项与控件配色一致。</summary>
+        /// <summary>下拉列表弹层：与输入框本体同底图（中性灰白 + 灰线九宫格），保证下拉项与控件配色一致。</summary>
         public const string DropdownTexturePath = FieldTexturePath;
         /// <summary>列表项选中态底图：与悬停同属灰紫系，但多一圈内外描边，选中更明确。</summary>
         public const string CardSelectedTexturePath = "sprites/ui/uipack/grey/button_rectangle_depth_border.png";
@@ -197,9 +197,9 @@ namespace ProjectProxy2D.Render
             ((uint)r << 24) | ((uint)g << 16) | ((uint)b << 8) | (uint)a;
 
         /// <summary>
-        /// 纸白九宫格输入框/下拉框的统一美化：与按钮共用 button_rectangle_line.png 圆角灰线底图，
-        /// 文字改墨色、选中改深墨底白字、聚焦改浅灰蓝底、下拉列表走暖纸白 + 灰线配色。
-        /// 下拉项：选中项浅灰底深色字、悬停项更浅一档，与整站纸白/浅灰/墨色配色一致。
+        /// 中性灰白九宫格输入框/下拉框的统一美化：与按钮共用 input_rectangle.png 圆角灰线底图，
+        /// 文字改墨色、选中改深墨底白字、聚焦改浅灰蓝底、下拉列表走中性灰白 + 灰线配色。
+        /// 下拉项：选中项浅灰底深色字、悬停项更浅一档，与整站灰白/浅灰/墨色配色一致。
         /// 贴图来自 Content 共享缓存，控件销毁不会释放它。
         /// </summary>
         public static void ApplyStyledField(GameApp app, Sloth.R2d.Inputbox input)
@@ -251,36 +251,36 @@ namespace ProjectProxy2D.Render
     }
 
     /// <summary>
-    /// 与 PlayScene 地图/HUD 共用的调色板：暖白纸底、墨绿墙体、低饱和灰线、暗红点缀。
-    /// 菜单类场景统一取这里的值，避免各自漂移成纯白/亮绿/默认蓝。
+    /// 与 PlayScene 地图/HUD 共用的调色板：中性灰白底（R=G=B）、墨绿墙体、低饱和灰线、暗红点缀。
+    /// 底色/线色/浅字一律中性灰阶，不带米黄或暖色偏移；菜单类场景统一取这里的值。
     /// </summary>
     internal static class UiPalette
     {
-        public const int PaperR = 248, PaperG = 246, PaperB = 240;
-        public const int CardR = 252, CardG = 250, CardB = 244;
+        public const int PaperR = 246, PaperG = 246, PaperB = 246;
+        public const int CardR = 250, CardG = 250, CardB = 250;
         public const int InkR = 38, InkG = 48, InkB = 42;
         public const int SlateR = 40, SlateG = 40, SlateB = 48;
-        public const int LineR = 208, LineG = 206, LineB = 198;
+        public const int LineR = 206, LineG = 206, LineB = 206;
         public const int AccentR = 150, AccentG = 60, AccentB = 60;
         public const int TextR = 60, TextG = 60, TextB = 70;
         public const int MutedTextR = 110, MutedTextG = 110, MutedTextB = 118;
         public const int ButtonHoverR = 232, ButtonHoverG = 234, ButtonHoverB = 240;
         public const int ButtonPressedR = 214, ButtonPressedG = 217, ButtonPressedB = 227;
-        public const int OnDarkR = 245, OnDarkG = 243, OnDarkB = 237;
+        public const int OnDarkR = 245, OnDarkG = 245, OnDarkB = 245;
         public const int HudTextR = 240, HudTextG = 240, HudTextB = 244;
         public const int PlayerR = 60, PlayerG = 100, PlayerB = 150;
 
-        // 以下色值逐项取自 joy_topdown_template（选关/选角/联机大厅/结算共用）。
-        public const int PageBeigeR = 238, PageBeigeG = 234, PageBeigeB = 226;
-        public const int PanelFillR = 250, PanelFillG = 248, PanelFillB = 242;
-        public const int PanelLineR = 150, PanelLineG = 146, PanelLineB = 138;
-        public const int CardDimR = 214, CardDimG = 212, CardDimB = 206;
-        public const int RowLineR = 176, RowLineG = 172, RowLineB = 164;
+        // 底部/面板灰阶：全部 R=G=B，去掉原模板的米黄暖偏。
+        public const int PageBeigeR = 238, PageBeigeG = 238, PageBeigeB = 238;
+        public const int PanelFillR = 250, PanelFillG = 250, PanelFillB = 250;
+        public const int PanelLineR = 150, PanelLineG = 150, PanelLineB = 150;
+        public const int CardDimR = 214, CardDimG = 214, CardDimB = 214;
+        public const int RowLineR = 176, RowLineG = 176, RowLineB = 176;
         public const int RowHoverR = 120, RowHoverG = 120, RowHoverB = 128;
         public const int SelFrameR = 38, SelFrameG = 38, SelFrameB = 46;
         public const int SubInkR = 90, SubInkG = 90, SubInkB = 98;
-        public const int HintInkR = 150, HintInkG = 146, HintInkB = 138;
-        public const int TipInkR = 165, TipInkG = 161, TipInkB = 152;
+        public const int HintInkR = 150, HintInkG = 150, HintInkB = 150;
+        public const int TipInkR = 165, TipInkG = 165, TipInkB = 165;
         public const int MetaInkR = 120, MetaInkG = 120, MetaInkB = 128;
         public const int DeepInkR = 28, DeepInkG = 28, DeepInkB = 32;
         public const int DeepInk2R = 40, DeepInk2G = 40, DeepInk2B = 45;

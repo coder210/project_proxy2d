@@ -101,7 +101,7 @@ PROXY2D_SETTINGS_SMOKE=1 ./build/Debug/project_proxy2d.exe --smoke 1
 | 文件 | 类 / 角色 |
 | --- | --- |
 | `SplashScene.cs` | 3.0s logo 淡入淡出 → `MainScene` |
-| `MainScene.cs` | 星空粒子 + 标题 + `MenuComponent` 四按钮（开始/联机/设置/退出） |
+| `MainScene.cs` | 星空粒子 + 标题 + `MenuLayer` 四按钮（开始/联机/设置/退出） |
 | `CharacterSelectScene.cs` | 定义 `GameModeKind{Single=0,Host=1,Client=2,Server=3}`；角色卡+立绘/武器预览+昵称输入框；确认后 Client→`LoadingScene`，其余→`LevelSelectScene` |
 | `LevelSelectScene.cs` | 8 关主从列表 + 小地图 + 难度点；`selected>=6` 拦截弹窗（模板行为） |
 | `LoadingScene.cs` | 0.5s 设 `App.SetMode` 并建 `PlayScene`，1.5s 切入 |

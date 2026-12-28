@@ -5,7 +5,7 @@ using ProjectProxy2D.Render;
 using ProjectProxy2D.Scenes;
 using Button = Sloth.R2d.Button;
 
-namespace ProjectProxy2D.Components
+namespace ProjectProxy2D.Layers
 {
     /// <summary>
     /// 模板 layers/menu_layer.cpp 的移植：
@@ -14,7 +14,7 @@ namespace ProjectProxy2D.Components
     /// 四枚按钮走 Sloth.R2d 的 Button 控件（Painter.ApplyTexturedButton 九宫格纸白配色），
     /// 每帧同步逻辑像素矩形，命中用窗口像素坐标。
     /// </summary>
-    internal sealed class MenuComponent
+    internal sealed class MenuLayer
     {
         public const int MenuEvent = 0x2;
         public const int MenuStart = 1;
@@ -29,7 +29,7 @@ namespace ProjectProxy2D.Components
         private readonly Button[] _buttons = new Button[Labels.Length];
         private bool _prevMouseLeft;
 
-        public MenuComponent(GameApp app)
+        public MenuLayer(GameApp app)
         {
             _app = app;
 

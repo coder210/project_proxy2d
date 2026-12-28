@@ -1,4 +1,4 @@
-using ProjectProxy2D.Components;
+using ProjectProxy2D.Layers;
 using ProjectProxy2D.Input;
 using ProjectProxy2D.Render;
 using System;
@@ -7,7 +7,7 @@ namespace ProjectProxy2D.Scenes
 {
     /// <summary>
     /// 模板 scenes/main_scene.cpp 的 1:1 移植：
-    /// 30 个闪动粒子、脉冲标题、底部版本号、MenuComponent 四按钮。
+    /// 30 个闪动粒子、脉冲标题、底部版本号、MenuLayer 四按钮。
     /// 键盘/用户事件路由在宿主（对应模板 main.cpp）里处理。
     /// </summary>
     internal sealed class MainScene : Scene
@@ -26,7 +26,7 @@ namespace ProjectProxy2D.Scenes
 
         private readonly Particle[] _particles = new Particle[MaxParticles];
         private float _elapsed;
-        private MenuComponent _menu;
+        private MenuLayer _menu;
         private readonly Random _rng = new Random();
 
         public MainScene(GameApp app) : base(app, "Main") { }
@@ -52,7 +52,7 @@ namespace ProjectProxy2D.Scenes
                 };
             }
 
-            _menu = new MenuComponent(App);
+            _menu = new MenuLayer(App);
         }
 
         public override void HandleUiEvent(InputFrame input)
@@ -85,7 +85,7 @@ namespace ProjectProxy2D.Scenes
             float h = App.Height;
             float s = h / 320.0f;
 
-            // 全站统一米色纸底。
+            // 全站统一中性灰白底。
             Painter.FillPageBackground(App);
 
             // 极淡闪动粒子（纸底上用墨绿）

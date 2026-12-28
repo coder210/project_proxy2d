@@ -1,6 +1,7 @@
 using ProjectProxy2D.Config;
 using ProjectProxy2D.Game;
 using ProjectProxy2D.Components;
+using ProjectProxy2D.Layers;
 using ProjectProxy2D.Net;
 using ProjectProxy2D.World;
 using ProjectProxy2D.Input;
@@ -53,7 +54,7 @@ namespace ProjectProxy2D.Scenes
         private int _aimYawLatch = Protocol.AimYawInvalid;
 
         private GameplayInputState _inputState;
-        private PauseComponent _pauseLayer;
+        private PauseLayer _pauseLayer;
         private TouchControls _gcl;
         private readonly RenderView _view = new RenderView();
         private readonly RenderEffectQueue _effects = new RenderEffectQueue();
@@ -159,7 +160,7 @@ namespace ProjectProxy2D.Scenes
 
             _inputState = new GameplayInputState();
             // 联机暂停不能冻结模拟，否则双端帧号发散；只有单机停表。
-            _pauseLayer = new PauseComponent(App, _inputState,
+            _pauseLayer = new PauseLayer(App, _inputState,
                                              _cfg.Transport == NetTransport.None, _renderer);
             _gcl = new TouchControls(App, _inputState, () => _pauseLayer.Open());
         }

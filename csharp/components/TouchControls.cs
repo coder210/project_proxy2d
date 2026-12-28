@@ -32,7 +32,7 @@ namespace ProjectProxy2D.Components
         private const float AttackBottomDesign = 6f;
         /// <summary>副技能键与普攻键之间的间距。</summary>
         private const float SkillGapDesign = 10f;
-        // 暂停按钮与模板 PauseComponent::syncLayout 一致：右上角 36x36、四周留边 8。
+        // 暂停按钮与模板 pause_menu_layer::syncLayout / PauseLayer 一致：右上角 36x36、四周留边 8。
         private const float PauseSizeDesign = 36f;
         private const float PauseRightDesign = 8f;
         private const float PauseTopDesign = 8f;

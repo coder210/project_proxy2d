@@ -233,7 +233,7 @@ namespace ProjectProxy2D.Scenes
         {
             float s = Scale;
             float cell = GameConfig.PixelsPerCell * s;
-            // 画瓦片前先整屏铺统一米色纸底，Background 层空瓦片透明处透出此底色。
+            // 画瓦片前先整屏铺统一中性灰白底，Background 层空瓦片透明处透出此底色。
             Painter.FillPageBackground(_app);
 
             LevelMap map = view.Map;
@@ -536,7 +536,7 @@ namespace ProjectProxy2D.Scenes
                 float y = (8f + 36f + 8f) * s;
 
                 Painter.Fill(_app, x + 1.5f * s, y + 1.5f * s, w, h, 0, 0, 0, 25);
-                Painter.Fill(_app, x, y, w, h, 250, 248, 242, 150);
+                Painter.Fill(_app, x, y, w, h, 250, 250, 250, 150);
                 Painter.Stroke(_app, x, y, w, h, 70, 70, 80, 150);
                 Painter.Fill(_app, x, y, 3f * s, h, 200, 60, 50, 200);
 

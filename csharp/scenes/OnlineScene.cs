@@ -14,7 +14,7 @@ namespace ProjectProxy2D.Scenes
 {
     /// <summary>
     /// 模板 scenes/online_scene.cpp 的 C# 移植：
-    /// 米色纸底 + 顶部墨色标题带 + 左侧房间列表 + 右侧详情 + 底部四按钮
+    /// 中性灰白底 + 顶部墨色标题带 + 左侧房间列表 + 右侧详情 + 底部四按钮
     /// + 右上角“直连”弹窗；局域网发现走 LanDiscovery（协议与模板一致）。
     /// </summary>
     internal sealed class OnlineScene : Scene
@@ -205,7 +205,7 @@ namespace ProjectProxy2D.Scenes
             Sloth.R2d.Button.SetNormalColor(b, 40, 40, 48, 255);
             Sloth.R2d.Button.SetHoverColor(b, 64, 64, 74, 255);
             Sloth.R2d.Button.SetPressedColor(b, 24, 24, 30, 255);
-            Sloth.R2d.Button.SetTextx(b, font, label, 245, 243, 237, 255);
+            Sloth.R2d.Button.SetTextx(b, font, label, 245, 245, 245, 255);
             Painter.ApplyButtonTexture(App, b);
         }
 
@@ -488,7 +488,7 @@ namespace ProjectProxy2D.Scenes
             Font f24 = App.Content.FontBig;
             Font f12 = App.Content.FontSmall;
 
-            // 米色纸底 + 顶部墨色标题带（文字 y=6）。
+            // 中性灰白底 + 顶部墨色标题带（文字 y=6）。
             Painter.FillPageBackground(App);
             Painter.Fill(App, 0f, 0f, w, BandH * s,
                          UiPalette.SlateR, UiPalette.SlateG, UiPalette.SlateB);

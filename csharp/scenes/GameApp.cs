@@ -2,6 +2,7 @@ using ProjectProxy2D.Scenes;
 using ProjectProxy2D.Audio;
 using ProjectProxy2D.Config;
 using ProjectProxy2D.Input;
+using ProjectProxy2D.Layers;
 using ProjectProxy2D.Render;
 using Window = Sloth.Core.Window;
 using R2d = Sloth.R2d.R2dRenderer;
@@ -161,20 +162,20 @@ namespace ProjectProxy2D.Scenes
         {
             while (Scenes.TryDequeueEvent(out int type, out int code))
             {
-                if (type == Components.MenuComponent.MenuEvent)
+                if (type == MenuLayer.MenuEvent)
                 {
                     switch (code)
                     {
-                        case Components.MenuComponent.MenuStart:
+                        case MenuLayer.MenuStart:
                             Scenes.RequestTransition(new CharacterSelectScene(this, GameModeKind.Single));
                             break;
-                        case Components.MenuComponent.MenuOnline:
+                        case MenuLayer.MenuOnline:
                             Scenes.RequestTransition(new OnlineScene(this));
                             break;
-                        case Components.MenuComponent.MenuSettings:
+                        case MenuLayer.MenuSettings:
                             Scenes.RequestTransition(new SettingsScene(this));
                             break;
-                        case Components.MenuComponent.MenuExit:
+                        case MenuLayer.MenuExit:
                             Sloth.Host.quit();
                             break;
                     }
@@ -267,7 +268,7 @@ namespace ProjectProxy2D.Scenes
             Scenes.Update(dt);
             Scenes.ProcessPending();
 
-            // 清屏色与全站中性纸白底一致，避免场景切换瞬间露出纯白。
+            // 清屏色与全站中性灰白底一致，避免场景切换瞬间露出纯白。
             Sloth.R2d.R2dRenderer.SetColorf(R2d,
                 UiPalette.PaperR / 255f, UiPalette.PaperG / 255f, UiPalette.PaperB / 255f, 1f);
             Sloth.R2d.R2dRenderer.Begin(R2d);

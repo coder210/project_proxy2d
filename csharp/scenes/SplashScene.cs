@@ -63,7 +63,7 @@ namespace ProjectProxy2D.Scenes
             float h = App.Height;
             float s = h / 320.0f;
 
-            // 全站统一米色纸底。
+            // 全站统一中性灰白底。
             Painter.FillPageBackground(App);
 
             // Logo：对齐 16px 格，设计稿边长 96、y=48（480x320）
@@ -79,7 +79,7 @@ namespace ProjectProxy2D.Scenes
                                big: true, r: 30, g: 30, b: 40);
 
             // 版权行：底部，y = 1 - 32/320
-            Painter.TextCenter(App, "Developed by 大懒虫工作室, 228407354@qq.com",
+            Painter.TextCenter(App, "Developed by 大懒虫工作室, 1690140801@qq.com",
                                w * 0.5f, h - 32.0f * s,
                                r: 90, g: 90, b: 100);
         }
