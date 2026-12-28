@@ -87,7 +87,7 @@ namespace ProjectProxy2D.World
             // 本仓库关卡沿用模板的拼写 "Emeny"；把它放第一位，命中即不产生失败日志。
             w.ParseSpawns(FindObjectLayer(tm, "Emeny", "Enemy", "enemy"), tileW, tileH, true);
 
-            // 句柄留给渲染器（PlayScene 用 JtilemapRenderLayer 画 Background/Foreground）。
+            // 句柄留给渲染器（GameScene 用 JtilemapRenderLayer 画 Background/Foreground）。
             w.Tilemap = tm;
             // 本工程的关卡都引用 ../tilesheet.png（渲染器清洗后是 tilesheet.png）。
             w.TileArtAvailable = File.Exists(AssetPaths.Resolve("tilesheet.png"));

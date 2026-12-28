@@ -3,7 +3,7 @@ using ProjectProxy2D.Net;
 namespace ProjectProxy2D.Input
 {
     /// <summary>
-    /// PlayScene 本地玩家的输入状态。键盘、屏幕摇杆、攻击键分别记录，
+    /// GameScene 本地玩家的输入状态。键盘、屏幕摇杆、攻击键分别记录，
     /// 对外暴露 Mask 供后续玩法/网络系统消费，避免任一方清位时误伤另一方。
     /// 语义对齐模板 game_runtime.current_input_mask。
     /// </summary>

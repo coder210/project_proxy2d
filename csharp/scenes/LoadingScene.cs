@@ -11,7 +11,7 @@ namespace ProjectProxy2D.Scenes
     /// 模板 scenes/loading_scene.cpp 的 C# 移植：
     /// - 每 0.4s 切换一个点
     /// - 0.5s 设置运行模式并创建目标场景
-    /// - 1.5s 后 requestTransition 切到目标场景（PlayScene）
+    /// - 1.5s 后 requestTransition 切到目标场景（GameScene）
     /// </summary>
     internal sealed class LoadingScene : Scene
     {
@@ -48,7 +48,7 @@ namespace ProjectProxy2D.Scenes
                 // 模板 reset_context_for_mode(ctx, target_mode) 中的 ctx->mode = mode
                 App.SetMode(_targetMode);
                 // 模板 new GameScene(ctx)
-                _targetScene = new PlayScene(App);
+                _targetScene = new GameScene(App);
                 _loaded = true;
             }
 

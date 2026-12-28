@@ -9,7 +9,7 @@
 
 ## 0. 一句话现状
 
-主仓是「C++ 瘦宿主 + C# 游戏」：`main.cpp`/`clr_host.cpp` 负责加载 CoreCLR，窗口、渲染、玩法、场景、网络全在 `csharp/`（`SlothGame.dll`）。引擎以 git submodule 形式位于 `third_party/slothlite`，通过「源码注入」编进宿主。当前 HEAD 主仓 `d9516ac`、子仓 `2b91f598`（`0.5.0-32-g2b91f598`），**两仓工作区均干净、已提交推送**。默认入口 `splash → main`；`PROXY2D_MODE=server` 或 `PROXY2D_START_PLAY=1` 直达 `PlayScene`。
+主仓是「C++ 瘦宿主 + C# 游戏」：`main.cpp`/`clr_host.cpp` 负责加载 CoreCLR，窗口、渲染、玩法、场景、网络全在 `csharp/`（`SlothGame.dll`）。引擎以 git submodule 形式位于 `third_party/slothlite`，通过「源码注入」编进宿主。当前 HEAD 主仓 `d9516ac`、子仓 `2b91f598`（`0.5.0-32-g2b91f598`），**两仓工作区均干净、已提交推送**。默认入口 `splash → main`；`PROXY2D_MODE=server` 或 `PROXY2D_START_PLAY=1` 直达 `GameScene`。
 
 ---
 
@@ -88,7 +88,7 @@ PROXY2D_SETTINGS_SMOKE=1 ./build/Debug/project_proxy2d.exe --smoke 1
 
 `--smoke N`、`--net-smoke N`、`--assembly <dll>`（默认 `SlothGame.dll`）、`--mode <single|host|client|server>`、`--server-ip <ip>`、`--server-port <port>`。
 
-后三个会写成环境变量 `PROXY2D_MODE` / `PROXY2D_SERVER_IP` / `PROXY2D_SERVER_PORT`，**C# 侧已接通**（`GameApp.ApplyLaunchOverrides()`）。另有一些 C# 直接读取的夹具变量：`PROXY2D_START_PLAY=1`（直达 `PlayScene`）、`PROXY2D_FORCE_GAME_RESULT=1|2|3|4`（直达结算页 Victory/Defeat/Timeout/Aborted）。
+后三个会写成环境变量 `PROXY2D_MODE` / `PROXY2D_SERVER_IP` / `PROXY2D_SERVER_PORT`，**C# 侧已接通**（`GameApp.ApplyLaunchOverrides()`）。另有一些 C# 直接读取的夹具变量：`PROXY2D_START_PLAY=1`（直达 `GameScene`）、`PROXY2D_FORCE_GAME_RESULT=1|2|3|4`（直达结算页 Victory/Defeat/Timeout/Aborted）。
 
 ---
 
@@ -104,8 +104,8 @@ PROXY2D_SETTINGS_SMOKE=1 ./build/Debug/project_proxy2d.exe --smoke 1
 | `MainScene.cs` | 星空粒子 + 标题 + `MenuLayer` 四按钮（开始/联机/设置/退出） |
 | `CharacterSelectScene.cs` | 定义 `GameModeKind{Single=0,Host=1,Client=2,Server=3}`；角色卡+立绘/武器预览+昵称输入框；确认后 Client→`LoadingScene`，其余→`LevelSelectScene` |
 | `LevelSelectScene.cs` | 8 关主从列表 + 小地图 + 难度点；`selected>=6` 拦截弹窗（模板行为） |
-| `LoadingScene.cs` | 0.5s 设 `App.SetMode` 并建 `PlayScene`，1.5s 切入 |
-| `PlayScene.cs` | 战斗主驱动：30Hz 固定步、5 步帧同步、HUD、暂停层、触屏控件、F1 调试 HUD、结算判定、强制结算冒烟夹具 |
+| `LoadingScene.cs` | 0.5s 设 `App.SetMode` 并建 `GameScene`，1.5s 切入 |
+| `GameScene.cs` | 战斗主驱动：30Hz 固定步、5 步帧同步、HUD、暂停层、触屏控件、F1 调试 HUD、结算判定、强制结算冒烟夹具 |
 | `GameOverScene.cs` | 通用结算页（**取代模板 VictoryScene**）：`GameResultKind{None,Victory,Defeat,Timeout,Aborted}` + `GameResult`；「再战一局/重试本关」→`LevelSelectScene`，「回主菜单」/Esc→`MainScene` |
 | `GameResultTracker.cs` | 观测 `MatchState.Result` 与本地死亡，延时后 `App.PostGameResult`；Dedicated Server 不切场景 |
 | `BattleRenderer.cs` | 只读 `RenderView`：瓦片层、玩家/敌人/弹道/治疗与 AOE 特效、血条、HUD、调试 HUD、相机、碰撞叠加 |
@@ -116,7 +116,7 @@ PROXY2D_SETTINGS_SMOKE=1 ./build/Debug/project_proxy2d.exe --smoke 1
 | `BindingsScene.cs` | 键盘/手柄分页重绑 7 个动作（MoveUp..Pause），带冲突重分配与图标显示 |
 | `SettingsNavigation.cs` | 设置页事件码常量 |
 
-场景切换统一用 `App.Scenes.RequestTransition(...)`（延迟到本帧事件末），不要在 `Render` 里直接 `Change`。结果路由：`GameResultTracker.Post` → `GameApp.PostGameResult` → `PlayScene.GameResultEvent (0x8)` → `GameApp.ProcessUserEvents` → `RequestTransition(new GameOverScene(...))`。`PlayScene` 仍保留 `VictoryEvent` 等兼容别名（未使用）。
+场景切换统一用 `App.Scenes.RequestTransition(...)`（延迟到本帧事件末），不要在 `Render` 里直接 `Change`。结果路由：`GameResultTracker.Post` → `GameApp.PostGameResult` → `GameScene.GameResultEvent (0x8)` → `GameApp.ProcessUserEvents` → `RequestTransition(new GameOverScene(...))`。`GameScene` 仍保留 `VictoryEvent` 等兼容别名（未使用）。
 
 ### 2.2 运行时宿主与设施
 
@@ -141,7 +141,7 @@ PROXY2D_SETTINGS_SMOKE=1 ./build/Debug/project_proxy2d.exe --smoke 1
 
 WebSocket（`Sloth.Net.*`）+ msgpack（`Sloth.Codec.Msgpack.*`），4 模式由 `NetModeConfig.ForMode((int)App.Mode)` 决定（Single/Host/Client/Server 的权威、本地玩家、传输、校验和、日志标签）。
 
-每逻辑 tick 严格 5 步（`PlayScene.LogicTick`）：`MatchSession.Tick`（权威打包广播命令帧并算步前 MD5 校验和；客户端发变化输入）→ `ConsumeCommandFrame`（客户端丢弃 `frameId <= ServerFrameId`，校验校验和）→ `ApplyFrame`（join→leave→input）→ `MatchState.Step` → `MatchSession.AfterStep`（权威存 `WorldSnapshot` 含 RNG 状态/配额/击杀）。客户端连接 → `CmdLoading` → `S2CCmdLoading` 重建 `MatchState` 与 `Lcg` 状态后 `CmdPlayerJoin`；支持 1s 自动重连与 5s 连接超时。退出按 `cfg.LogTag` 落盘 `checksum_log*.txt`。LAN 房间走 `LanDiscovery.cs`（UDP 30001 广播，1s beacon，3500ms 过期）。
+每逻辑 tick 严格 5 步（`GameScene.LogicTick`）：`MatchSession.Tick`（权威打包广播命令帧并算步前 MD5 校验和；客户端发变化输入）→ `ConsumeCommandFrame`（客户端丢弃 `frameId <= ServerFrameId`，校验校验和）→ `ApplyFrame`（join→leave→input）→ `MatchState.Step` → `MatchSession.AfterStep`（权威存 `WorldSnapshot` 含 RNG 状态/配额/击杀）。客户端连接 → `CmdLoading` → `S2CCmdLoading` 重建 `MatchState` 与 `Lcg` 状态后 `CmdPlayerJoin`；支持 1s 自动重连与 5s 连接超时。退出按 `cfg.LogTag` 落盘 `checksum_log*.txt`。LAN 房间走 `LanDiscovery.cs`（UDP 30001 广播，1s beacon，3500ms 过期）。
 
 `csharp/net/` 文件：`MsgPack.cs`、`Protocol.cs`、`NetPeer.cs`、`NetMode.cs`、`StateChecksum.cs`、`LanDiscovery.cs`。**销毁语义坑**：`NetServer/NetClient.Dispose` 与 `MsgPackWriter.Dispose`/`MsgPack.Parse` 必须先调对应 `Sloth.Net.*`/`Sloth.Codec.Msgpack.*` 的 `Destroy` 再 `GC.SuppressFinalize(handle)`，避免 double free（`NetSmokeCheck` 会强制 GC 验证）。
 
@@ -166,7 +166,7 @@ WebSocket（`Sloth.Net.*`）+ msgpack（`Sloth.Codec.Msgpack.*`），4 模式由
 1. **关卡占位**：`assets/levels/` 只有 `level1/6/7/8.tmj`，6–8 复用关卡 1 数据，`MetaDescs` 标记 6–8 为「测试占位关」，`LevelEnemyTotal`/`EnemyTotal` 硬编码 100。
 2. **选人页返回分支**：`CharacterSelectScene.GoBack` 非 Single 模式仅打印 `"-> Online (no transition stub)"`，未真正切回 `OnlineScene`。
 3. **CI 覆盖**：`.github/workflows/desktop.yml` 跑 `gen_bindings.js --check` 与 `--smoke 60`（断言 `smoke finished`、`command-line mode`）；`CMakeLists.txt` 注册 CTest `project_proxy2d_smoke --smoke 180`。`--net-smoke` 与 `PROXY2D_SETTINGS_SMOKE` **尚未接入 CI**，需本地手动跑。
-4. **遗留死代码/旧产物**：`GameApp.SmokeFrames`、`InputFrame.SetSimulatedKey/ClearSimulatedKeys`、`PlayScene.VictoryEvent` 等兼容别名、`OnlineScene.OnlineServer` 未使用；`csharp/bin/`、`csharp/obj/` 下有旧工程名 `Joy.dll`/`JoyGame.dll` 构建产物；源码注释/字符串中仍有模板遗留的 `joy` 字样（不影响编译，实际 API 全是 `Sloth.*`）。
+4. **遗留死代码/旧产物**：`GameApp.SmokeFrames`、`InputFrame.SetSimulatedKey/ClearSimulatedKeys`、`GameScene.VictoryEvent` 等兼容别名、`OnlineScene.OnlineServer` 未使用；`csharp/bin/`、`csharp/obj/` 下有旧工程名 `Joy.dll`/`JoyGame.dll` 构建产物；源码注释/字符串中仍有模板遗留的 `joy` 字样（不影响编译，实际 API 全是 `Sloth.*`）。
 5. **手柄菜单导航**：玩法支持手柄，菜单 UI 仍为鼠标/触摸；不做全手柄菜单导航（既定取舍）。
 
 ---

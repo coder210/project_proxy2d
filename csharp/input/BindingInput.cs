@@ -60,7 +60,7 @@ namespace ProjectProxy2D.Input
             return false;
         }
 
-        /// <summary>把当前绑定解析成玩法位，写回 PlayScene 自己的输入状态。</summary>
+        /// <summary>把当前绑定解析成玩法位，写回 GameScene 自己的输入状态。</summary>
         public void Apply(GameplayInputState state, InputFrame input)
         {
             if (state == null) return;

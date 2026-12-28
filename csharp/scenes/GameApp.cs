@@ -48,7 +48,7 @@ namespace ProjectProxy2D.Scenes
         public string SelectedNickname { get; set; } = "玩家";
         /// <summary>模板 Context::mode（Loading 在 0.5s 时设置）。</summary>
         public GameModeKind Mode { get; private set; } = GameModeKind.Single;
-        /// <summary>PlayScene 产出的本局结算数据，由 GameResultEvent 消费后清空。</summary>
+        /// <summary>GameScene 产出的本局结算数据，由 GameResultEvent 消费后清空。</summary>
         public GameResult LastResult { get; set; }
 
         public int Frame { get; private set; }
@@ -136,7 +136,7 @@ namespace ProjectProxy2D.Scenes
         {
             if (result == null) return;
             LastResult = result;
-            Scenes.PostUserEvent(PlayScene.GameResultEvent, (int)result.Kind);
+            Scenes.PostUserEvent(GameScene.GameResultEvent, (int)result.Kind);
         }
 
         public void Initialize()
@@ -145,11 +145,11 @@ namespace ProjectProxy2D.Scenes
             // 首个场景 Load 前先按真实渲染尺寸确定逻辑宽度，避免控件在 Load 里
             // 用初始 480 宽度算坐标、首帧再被 ApplyAdaptivePresentation 改掉。
             ApplyAdaptivePresentation();
-            // 模板 main.cpp：专用服不进菜单；冒烟夹具也可直达 PlayScene。
+            // 模板 main.cpp：专用服不进菜单；冒烟夹具也可直达 GameScene。
             // 直接把当前 Mode 带进去，配合 --mode host/client 做双进程联调。
             if (Mode == GameModeKind.Server ||
                 GameEnv.Get("PROXY2D_START_PLAY") == "1")
-                Scenes.Push(new PlayScene(this));
+                Scenes.Push(new GameScene(this));
             else
                 Scenes.Push(new SplashScene(this));
         }
@@ -220,7 +220,7 @@ namespace ProjectProxy2D.Scenes
                             break;
                     }
                 }
-                else if (type == PlayScene.GameResultEvent)
+                else if (type == GameScene.GameResultEvent)
                 {
                     GameResult result = LastResult;
                     if (result == null)

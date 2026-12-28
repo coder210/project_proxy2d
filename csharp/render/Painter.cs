@@ -251,7 +251,7 @@ namespace ProjectProxy2D.Render
     }
 
     /// <summary>
-    /// 与 PlayScene 地图/HUD 共用的调色板：中性灰白底（R=G=B）、墨绿墙体、低饱和灰线、暗红点缀。
+    /// 与 GameScene 地图/HUD 共用的调色板：中性灰白底（R=G=B）、墨绿墙体、低饱和灰线、暗红点缀。
     /// 底色/线色/浅字一律中性灰阶，不带米黄或暖色偏移；菜单类场景统一取这里的值。
     /// </summary>
     internal static class UiPalette

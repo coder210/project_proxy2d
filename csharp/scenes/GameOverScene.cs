@@ -22,7 +22,7 @@ namespace ProjectProxy2D.Scenes
         Aborted = 4,
     }
 
-    /// <summary>结算数据。由 PlayScene 在逻辑帧生成，经 GameApp 路由给 GameOverScene。</summary>
+    /// <summary>结算数据。由 GameScene 在逻辑帧生成，经 GameApp 路由给 GameOverScene。</summary>
     internal sealed class GameResult
     {
         public GameResultKind Kind;

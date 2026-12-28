@@ -5,7 +5,7 @@ using ProjectProxy2D.World;
 namespace ProjectProxy2D.Scenes
 {
     /// <summary>
-    /// 一局结算的观察与延迟上报（从 PlayScene 拆出）：
+    /// 一局结算的观察与延迟上报（从 GameScene 拆出）：
     /// 清空敌人必判胜利；单机本地玩家死亡判负（由模式能力 EndOnLocalDeath 决定）。
     /// 只读 MatchState / 本地玩家状态，不写任何逻辑；Dedicated Server 不登记结算。
     /// </summary>

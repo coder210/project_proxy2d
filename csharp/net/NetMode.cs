@@ -15,15 +15,23 @@ namespace ProjectProxy2D.Net
     /// </summary>
     public sealed class NetModeConfig
     {
+        /// <summary>是否权威端：自己打包广播命令帧并每帧模拟；非权威端（客户端）必须收到命令帧才锁步模拟。</summary>
         public bool Authoritative;
+        /// <summary>本机是否有真人玩家：决定是否建本地玩家实体、输入状态、暂停层与触屏操作层。</summary>
         public bool LocalPlayer;
+        /// <summary>传输角色：None 单机不建链 / Server 建 WebSocket 服务端 / Client 连服务端。</summary>
         public NetTransport Transport;
+        /// <summary>
+        /// 客户端是否做帧同步校验：ApplyFrame 前用同一公式重算世界指纹并与权威端下发的 checksum 比对，
+        /// 不一致只打 [CHECKSUM] MISMATCH 日志。权威端恒为 false（它负责算 checksum）。
+        /// </summary>
         public bool VerifyChecksum;
         /// <summary>
         /// 本地玩家阵亡是否判负。只有单机成立：联机是多人共享一局，
         /// 单个角色死亡只进入重生倒计时（模板 player_death_system），不能结束整局。
         /// </summary>
         public bool EndOnLocalDeath;
+        /// <summary>checksum 落盘文件名：退出时写出本局帧指纹与实际输入，也用于启动日志。</summary>
         public string LogTag;
 
         private static readonly NetModeConfig[] s_table =

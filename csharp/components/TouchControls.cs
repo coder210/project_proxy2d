@@ -249,7 +249,7 @@ namespace ProjectProxy2D.Components
                     Sloth.R2d.Joystick.TouchUp(_stick);
                     _stickDragging = false;
                     _input.ClearStickDirections();
-                    // 瞄准角 AimStickYawQ 由 PlayScene 按方向掩码锁存，这里不清它。
+                    // 瞄准角 AimStickYawQ 由 GameScene 按方向掩码锁存，这里不清它。
                 }
             }
 
@@ -303,7 +303,7 @@ namespace ProjectProxy2D.Components
 
         /// <summary>
         /// showPauseButton：暂停菜单打开时不绘制/不命中右上角暂停键；
-        /// 键盘方向/攻击只同步控件视觉，玩法位仍由 PlayScene 的 GameplayInputState 维护。
+        /// 键盘方向/攻击只同步控件视觉，玩法位仍由 GameScene 的 GameplayInputState 维护。
         /// </summary>
         public void Render(bool showPauseButton = true)
         {

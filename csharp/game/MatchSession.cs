@@ -18,7 +18,7 @@ namespace ProjectProxy2D.Game
     ///   连上先发 CMD_LOADING → 收到 loading 快照重建世界/RNG/刷怪记账 → 回 CMD_PLAYER_JOIN
     ///   → 每逻辑帧上报变化的输入 → 收到命令帧才模拟（确定性锁步）。
     ///
-    /// 每逻辑帧的固定调用顺序（见 PlayScene.LogicTick，不可调换）：
+    /// 每逻辑帧的固定调用顺序（见 GameScene.LogicTick，不可调换）：
     ///   Tick → ConsumeCommandFrame → ApplyFrame → MatchState.Step → AfterStep
     /// 权威端 Tick 内部打包本帧命令并广播；客户端只有取到命令帧才会进入 Step。
     ///

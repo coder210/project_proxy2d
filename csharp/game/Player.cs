@@ -25,7 +25,7 @@ namespace ProjectProxy2D.Game
 
     internal sealed class Player : Actor
     {
-        // 与当前 PlayScene / input_consume_join_system 一致：0.8 格碰撞盒。
+        // 与当前 GameScene / input_consume_join_system 一致：0.8 格碰撞盒。
         private const float SizeCells = 0.8f;
         // Dash 分步的格长；逻辑内只用 Fp，配置里的 float 在调用侧转换。
         private static readonly Fp DashStepCells = Sloth.Math.Fixed.FromFloat(0.25f);

@@ -1,12 +1,11 @@
+using ProjectProxy2D.Components;
 using ProjectProxy2D.Config;
 using ProjectProxy2D.Game;
-using ProjectProxy2D.Components;
+using ProjectProxy2D.Input;
 using ProjectProxy2D.Layers;
 using ProjectProxy2D.Net;
-using ProjectProxy2D.World;
-using ProjectProxy2D.Input;
 using ProjectProxy2D.Render;
-using Scene = Sloth.Scene.Scene;
+using ProjectProxy2D.World;
 
 namespace ProjectProxy2D.Scenes
 {
@@ -15,7 +14,7 @@ namespace ProjectProxy2D.Scenes
     /// 具体战斗规则在 MatchState，网络收发在 MatchSession，画面在 BattleRenderer，
     /// 结算观察在 GameResultTracker；本类只负责驱动它们，并处理模式差异分支。
     /// </summary>
-    internal sealed class PlayScene : Scene
+    internal sealed class GameScene : Scene
     {
         /// <summary>
         /// 模板 events.h：VICTORY_EVENT = 0x8。本项目把它泛化成通用结算事件，
@@ -59,7 +58,7 @@ namespace ProjectProxy2D.Scenes
         private readonly RenderView _view = new RenderView();
         private readonly RenderEffectQueue _effects = new RenderEffectQueue();
 
-        public PlayScene(GameApp app) : base(app, "game")
+        public GameScene(GameApp app) : base(app, "game")
         {
             _cfg = NetModeConfig.ForMode((int)App.Mode);
         }
