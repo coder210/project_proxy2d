@@ -26,11 +26,11 @@ namespace ProjectProxy2D.Render
             Sloth.R2d.Shape.DrawRectangle(app.R2d, "fill", x, y, w, h);
         }
 
-        /// <summary>全站统一的米色纸底：所有场景背景与清屏共用，避免米黄/纯白/纸色混用。</summary>
+        /// <summary>全站统一的中性纸白底：所有场景背景与清屏共用，避免米黄/纯白/纸色混用。</summary>
         public static void FillPageBackground(GameApp app)
         {
             Fill(app, 0f, 0f, app.Width, app.Height,
-                 UiPalette.PageBeigeR, UiPalette.PageBeigeG, UiPalette.PageBeigeB);
+                 UiPalette.PaperR, UiPalette.PaperG, UiPalette.PaperB);
         }
 
         public static void Stroke(GameApp app, float x, float y, float w, float h,

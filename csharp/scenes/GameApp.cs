@@ -267,9 +267,9 @@ namespace ProjectProxy2D.Scenes
             Scenes.Update(dt);
             Scenes.ProcessPending();
 
-            // 清屏色与全站米色纸底一致，避免场景切换瞬间露出纯白。
+            // 清屏色与全站中性纸白底一致，避免场景切换瞬间露出纯白。
             Sloth.R2d.R2dRenderer.SetColorf(R2d,
-                UiPalette.PageBeigeR / 255f, UiPalette.PageBeigeG / 255f, UiPalette.PageBeigeB / 255f, 1f);
+                UiPalette.PaperR / 255f, UiPalette.PaperG / 255f, UiPalette.PaperB / 255f, 1f);
             Sloth.R2d.R2dRenderer.Begin(R2d);
             Scenes.Render();
             Sloth.R2d.R2dRenderer.End(R2d);
