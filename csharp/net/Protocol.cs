@@ -80,11 +80,15 @@ namespace ProjectProxy2D.Net
             public int PlayerCharId;
             public string Nickname = string.Empty;   // 仅玩家实体有效，供 loading 快照还原头顶名牌
             public long AiType;           // 枚举值，非定点
+            // ActorComponent 的 Sim 段：无敌/击退状态随快照下发，避免中途 loading 偏移。
+            public int InvulnTicks;
+            public int KnockbackTicks;
+            public Fp KnockbackVx;
+            public Fp KnockbackVy;
             public int AiTimer;
             public int AiState;
             public Fp AiTargetX;
             public Fp AiTargetY;
-            public int AiShootCooldown;
             // 寻路内部状态：只在 loading 快照里下发，保证客户端从同一帧继续模拟。
             public int AiAttackTimer;
             public int TargetGx;
@@ -94,6 +98,9 @@ namespace ProjectProxy2D.Net
             public int RepathCooldown;
             public int[] Path;
         }
+
+        /// <summary>实体快照数组定长（PackEntity/UnpackEntity 共用，防止字段增删漏改）。</summary>
+        public const int EntityFieldCount = 26;
 
         // ======================== 辅助函数 ========================
 
@@ -125,7 +132,7 @@ namespace ProjectProxy2D.Net
         private static void PackEntity(MsgPackWriter pk, Entity e)
         {
             int pathLen = e.Path != null ? e.Path.Length : 0;
-            pk.WriteArrayHeader(23);
+            pk.WriteArrayHeader(EntityFieldCount);
             pk.WriteInt(e.Id);
             pk.WriteInt(e.Type);
             pk.WriteInt64(e.PositionX);
@@ -136,11 +143,14 @@ namespace ProjectProxy2D.Net
             pk.WriteInt(e.PlayerConv);
             pk.WriteInt(e.PlayerCharId);
             pk.WriteInt64(e.AiType);
+            pk.WriteInt(e.InvulnTicks);
+            pk.WriteInt(e.KnockbackTicks);
+            pk.WriteInt64(e.KnockbackVx);
+            pk.WriteInt64(e.KnockbackVy);
             pk.WriteInt(e.AiTimer);
             pk.WriteInt(e.AiState);
             pk.WriteInt64(e.AiTargetX);
             pk.WriteInt64(e.AiTargetY);
-            pk.WriteInt(e.AiShootCooldown);
             pk.WriteInt(e.AiAttackTimer);
             pk.WriteInt(e.TargetGx);
             pk.WriteInt(e.TargetGy);
@@ -149,7 +159,7 @@ namespace ProjectProxy2D.Net
             pk.WriteInt(e.RepathCooldown);
             pk.WriteArrayHeader(pathLen);
             for (int i = 0; i < pathLen; i++) pk.WriteInt(e.Path[i]);
-            // 末尾追加昵称：仅在玩家实体里填，其他实体写空串，保持数组定长 23。
+            // 末尾追加昵称：仅在玩家实体里填，其他实体写空串，保持数组定长 EntityFieldCount。
             pk.WriteString(e.Nickname ?? string.Empty);
         }
 
@@ -308,19 +318,22 @@ namespace ProjectProxy2D.Net
             e.PlayerConv = (int)IntAt(o, 7);
             e.PlayerCharId = (int)IntAt(o, 8);
             e.AiType = IntAt(o, 9);
-            e.AiTimer = (int)IntAt(o, 10);
-            e.AiState = (int)IntAt(o, 11);
-            e.AiTargetX = IntAt(o, 12);
-            e.AiTargetY = IntAt(o, 13);
-            e.AiShootCooldown = (int)IntAt(o, 14);
-            e.AiAttackTimer = (int)IntAt(o, 15);
-            e.TargetGx = (int)IntAt(o, 16);
-            e.TargetGy = (int)IntAt(o, 17);
-            e.PathIndex = (int)IntAt(o, 18);
-            e.PathDirty = (int)IntAt(o, 19);
-            e.RepathCooldown = (int)IntAt(o, 20);
+            e.InvulnTicks = (int)IntAt(o, 10);
+            e.KnockbackTicks = (int)IntAt(o, 11);
+            e.KnockbackVx = IntAt(o, 12);
+            e.KnockbackVy = IntAt(o, 13);
+            e.AiTimer = (int)IntAt(o, 14);
+            e.AiState = (int)IntAt(o, 15);
+            e.AiTargetX = IntAt(o, 16);
+            e.AiTargetY = IntAt(o, 17);
+            e.AiAttackTimer = (int)IntAt(o, 18);
+            e.TargetGx = (int)IntAt(o, 19);
+            e.TargetGy = (int)IntAt(o, 20);
+            e.PathIndex = (int)IntAt(o, 21);
+            e.PathDirty = (int)IntAt(o, 22);
+            e.RepathCooldown = (int)IntAt(o, 23);
 
-            MsgPackValue pathVal = o.Count > 21 ? o.At(21) : null;
+            MsgPackValue pathVal = o.Count > 24 ? o.At(24) : null;
             if (pathVal != null && pathVal.IsArray && pathVal.Count > 0)
             {
                 e.Path = new int[pathVal.Count];
@@ -331,7 +344,7 @@ namespace ProjectProxy2D.Net
                 e.Path = null;
             }
 
-            e.Nickname = o.Count > 22 ? StringAt(o, 22) : string.Empty;
+            e.Nickname = o.Count > 25 ? StringAt(o, 25) : string.Empty;
         }
 
         /// <summary>解包 S2C 世界快照: [eid, [entity...]]，返回实体数。</summary>

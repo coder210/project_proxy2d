@@ -7,7 +7,7 @@ namespace ProjectProxy2D.Render
 {
     /// <summary>
     /// 逻辑世界到渲染层的单向视图。这里只存 float / int / 配置引用，
-    /// 渲染器只读这些数据，不接触 MatchState、Player、Enemy、Bullet 等逻辑对象。
+    /// 渲染器只读这些数据，不接触 MatchState、PlayerComponent、EnemyComponent、BulletComponent 等逻辑对象。
     /// </summary>
     internal sealed class RenderView
     {
@@ -173,7 +173,7 @@ namespace ProjectProxy2D.Render
     /// </summary>
     internal static class ViewBuilder
     {
-        public static void Build(RenderView view, MatchState battle, Player localPlayer,
+        public static void Build(RenderView view, MatchState battle, PlayerComponent localPlayer,
                                  float renderAlpha, int logicTicks, int logicFps, int levelId,
                                  RenderEffectQueue effects)
         {
@@ -195,7 +195,7 @@ namespace ProjectProxy2D.Render
 
             for (int i = 0; i < battle.Players.Count; i++)
             {
-                Player p = battle.Players[i];
+                PlayerComponent p = battle.Players[i];
                 ViewPlayer vp = i < view.Players.Count ? view.Players[i] : new ViewPlayer();
                 if (i >= view.Players.Count) view.Players.Add(vp);
 
@@ -227,7 +227,7 @@ namespace ProjectProxy2D.Render
 
             for (int i = 0; i < battle.Enemies.Count; i++)
             {
-                Enemy e = battle.Enemies[i];
+                EnemyComponent e = battle.Enemies[i];
                 ViewEnemy ve = i < view.Enemies.Count ? view.Enemies[i] : new ViewEnemy();
                 if (i >= view.Enemies.Count) view.Enemies.Add(ve);
 
@@ -241,7 +241,7 @@ namespace ProjectProxy2D.Render
 
             for (int i = 0; i < battle.Bullets.Count; i++)
             {
-                Bullet b = battle.Bullets[i];
+                BulletComponent b = battle.Bullets[i];
                 ViewBullet vb = i < view.Bullets.Count ? view.Bullets[i] : new ViewBullet();
                 if (i >= view.Bullets.Count) view.Bullets.Add(vb);
 

@@ -20,7 +20,7 @@ namespace ProjectProxy2D.Game
             for (int i = 0; i < n; i++)
             {
                 int idx = i % defs.Length;
-                world.Enemies.Add(new Enemy(world.NextEntityId++, defs[idx], idx));
+                world.Enemies.Add(new EnemyComponent(world.NextEntityId++, defs[idx], idx));
             }
 
             world.EnemyQuotaRemaining -= n;
@@ -42,7 +42,7 @@ namespace ProjectProxy2D.Game
             {
                 int idx = world.NextEnemySpawnIdx % defs.Length;
                 world.NextEnemySpawnIdx = (world.NextEnemySpawnIdx + 1) % defs.Length;
-                world.Enemies.Add(new Enemy(world.NextEntityId++, defs[idx], idx));
+                world.Enemies.Add(new EnemyComponent(world.NextEntityId++, defs[idx], idx));
             }
 
             world.EnemyQuotaRemaining -= need;

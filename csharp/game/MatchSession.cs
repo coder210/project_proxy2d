@@ -582,24 +582,25 @@ namespace ProjectProxy2D.Game
                 if (e.Type == Protocol.S2CTypePlayer)
                 {
                     CharacterDef def = CharacterCatalog.Get(e.PlayerCharId);
-                    var player = new Player(e.Id, def, spawnX, spawnY)
+                    var player = new PlayerComponent(e.Id, def, spawnX, spawnY)
                     {
                         Slot = e.PlayerConv,
-                        Hp = (int)e.Hp,
                         Nickname = e.Nickname,
                     };
-                    player.RestorePosition(e.PositionX, e.PositionY);
+                    ActorSystem.RestoreState(player, e.PositionX, e.PositionY, (int)e.Hp,
+                                             e.InvulnTicks, e.KnockbackTicks, e.KnockbackVx, e.KnockbackVy);
                     _world.Players.Add(player);
                 }
                 else if (e.Type == Protocol.S2CTypeEnemy && enemyDefs.Length > 0)
                 {
                     int idx = (int)e.AiType;
                     if (idx < 0 || idx >= enemyDefs.Length) idx = 0;
-                    var enemy = new Enemy(e.Id, enemyDefs[idx], idx);
-                    enemy.RestoreState(e.PositionX, e.PositionY, (int)e.Hp,
-                                       e.AiState, e.AiTimer, e.AiTargetX, e.AiTargetY,
-                                       e.AiAttackTimer, e.TargetGx, e.TargetGy,
-                                       e.PathIndex, e.PathDirty != 0, e.RepathCooldown, e.Path);
+                    var enemy = new EnemyComponent(e.Id, enemyDefs[idx], idx);
+                    ActorSystem.RestoreState(enemy, e.PositionX, e.PositionY, (int)e.Hp,
+                                             e.InvulnTicks, e.KnockbackTicks, e.KnockbackVx, e.KnockbackVy);
+                    EnemySystem.RestoreState(enemy, e.AiState, e.AiTimer, e.AiTargetX, e.AiTargetY,
+                                             e.AiAttackTimer, e.TargetGx, e.TargetGy,
+                                             e.PathIndex, e.PathDirty != 0, e.RepathCooldown, e.Path);
                     _world.Enemies.Add(enemy);
                 }
                 // S2C_TYPE_NORMAL（子弹）不进客户端：双方由同一输入确定性生成。

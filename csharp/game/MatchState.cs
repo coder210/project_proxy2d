@@ -23,9 +23,9 @@ namespace ProjectProxy2D.Game
 
         public readonly LevelMap Map;
         public readonly int Level;
-        public readonly List<Player> Players = new List<Player>();
-        public readonly List<Enemy> Enemies = new List<Enemy>();
-        public readonly List<Bullet> Bullets = new List<Bullet>();
+        public readonly List<PlayerComponent> Players = new List<PlayerComponent>();
+        public readonly List<EnemyComponent> Enemies = new List<EnemyComponent>();
+        public readonly List<BulletComponent> Bullets = new List<BulletComponent>();
         /// <summary>治疗波表现事件出站队列：逻辑只发 Fp 数据，不保存特效状态。</summary>
         public readonly List<HealBurstEvent> OutgoingHealBursts = new List<HealBurstEvent>();
         public Lcg Rng;
@@ -40,7 +40,7 @@ namespace ProjectProxy2D.Game
         public bool Started { get; private set; }
 
         // 30Hz 逻辑内的复用缓冲，避免每帧分配临时 List。
-        private readonly List<Enemy> _aliveEnemies = new List<Enemy>();
+        private readonly List<EnemyComponent> _aliveEnemies = new List<EnemyComponent>();
 
         public MatchState(int level, int seed)
         {
@@ -57,10 +57,10 @@ namespace ProjectProxy2D.Game
             Rng = null;
         }
 
-        public Player AddLocalPlayer(CharacterDef def, string nickname = null)
+        public PlayerComponent AddLocalPlayer(CharacterDef def, string nickname = null)
         {
             Map.PlayerSpawn(out Fp x, out Fp y);
-            var player = new Player(NextEntityId++, def, x, y)
+            var player = new PlayerComponent(NextEntityId++, def, x, y)
             {
                 Nickname = nickname ?? string.Empty,
             };
@@ -69,20 +69,20 @@ namespace ProjectProxy2D.Game
         }
 
         /// <summary>模板 input_consume_join_system：按加入帧创建玩家并分配实体 id。</summary>
-        public Player AddPlayerFromJoin(int slot, int charId, Fp x, Fp y, string nickname = null)
+        public PlayerComponent AddPlayerFromJoin(int slot, int charId, Fp x, Fp y, string nickname = null)
         {
             Map.PlayerSpawn(out Fp spawnX, out Fp spawnY);
-            var player = new Player(NextEntityId++, CharacterCatalog.Get(charId), spawnX, spawnY)
+            var player = new PlayerComponent(NextEntityId++, CharacterCatalog.Get(charId), spawnX, spawnY)
             {
                 Slot = slot,
                 Nickname = nickname ?? string.Empty,
             };
-            player.RestorePosition(x, y);
+            PlayerSystem.RestorePosition(player, x, y);
             Players.Add(player);
             return player;
         }
 
-        public Player FindPlayer(int slot)
+        public PlayerComponent FindPlayer(int slot)
         {
             for (int i = 0; i < Players.Count; i++)
             {
@@ -110,10 +110,10 @@ namespace ProjectProxy2D.Game
             for (int i = 0; i < inputs.Count; i++)
             {
                 Protocol.PlayerInput input = inputs[i];
-                Player player = FindPlayer(input.Conv);
+                PlayerComponent player = FindPlayer(input.Conv);
                 if (player == null) continue;
 
-                player.SetCommand(new PlayerCommand(
+                PlayerSystem.SetCommand(player, new PlayerCommand(
                     player.Id,
                     (uint)(input.Dir & Protocol.InputDirMask),
                     input.YawQ,
@@ -131,7 +131,7 @@ namespace ProjectProxy2D.Game
 
             for (int i = 0; i < Players.Count; i++)
             {
-                Player p = Players[i];
+                PlayerComponent p = Players[i];
                 list.Add(new Protocol.Entity
                 {
                     Id = p.Id,
@@ -144,12 +144,16 @@ namespace ProjectProxy2D.Game
                     PlayerConv = p.Slot,
                     PlayerCharId = p.CharId,
                     Nickname = p.Nickname,
+                    InvulnTicks = p.InvulnTicks,
+                    KnockbackTicks = p.KnockbackTicks,
+                    KnockbackVx = p.KnockbackVx,
+                    KnockbackVy = p.KnockbackVy,
                 });
             }
 
             for (int i = 0; i < Enemies.Count; i++)
             {
-                Enemy e = Enemies[i];
+                EnemyComponent e = Enemies[i];
                 list.Add(new Protocol.Entity
                 {
                     Id = e.Id,
@@ -160,6 +164,10 @@ namespace ProjectProxy2D.Game
                     Height = e.Height,
                     Hp = e.Hp,
                     AiType = e.SpawnIdx,
+                    InvulnTicks = e.InvulnTicks,
+                    KnockbackTicks = e.KnockbackTicks,
+                    KnockbackVx = e.KnockbackVx,
+                    KnockbackVy = e.KnockbackVy,
                     AiTimer = e.AiTimer,
                     AiState = e.AiState,
                     AiTargetX = e.TargetX,
@@ -176,7 +184,7 @@ namespace ProjectProxy2D.Game
 
             for (int i = 0; i < Bullets.Count; i++)
             {
-                Bullet b = Bullets[i];
+                BulletComponent b = Bullets[i];
                 list.Add(new Protocol.Entity
                 {
                     Id = b.Id,
@@ -218,7 +226,7 @@ namespace ProjectProxy2D.Game
         }
 
         /// <summary>按单位方向生成一枚投射物；速度/伤害/弹种取自本次施放的技能档案。</summary>
-        public void SpawnBullet(Player owner, Fp dirX, Fp dirY, CombatProfile combat)
+        public void SpawnBullet(PlayerComponent owner, Fp dirX, Fp dirY, CombatProfile combat)
         {
             Fp halfW = Sloth.Math.Fixed.FromFloat(GameConfig.BulletHitWid * 0.5f);
             Fp halfH = Sloth.Math.Fixed.FromFloat(GameConfig.BulletHitLen * 0.5f);
@@ -228,28 +236,28 @@ namespace ProjectProxy2D.Game
             Fp cy = Sloth.Math.Fixed.Add(owner.CenterY, Sloth.Math.Fixed.Mul(dirY, offset));
             Fp speed = Sloth.Math.Fixed.FromFloat(combat.BulletSpeed);
 
-            Bullets.Add(new Bullet(NextEntityId++, owner.Id,
+            Bullets.Add(new BulletComponent(NextEntityId++, owner.Id,
                 Sloth.Math.Fixed.Sub(cx, halfW), Sloth.Math.Fixed.Sub(cy, halfH),
                 Sloth.Math.Fixed.Mul(dirX, speed), Sloth.Math.Fixed.Mul(dirY, speed), combat));
         }
 
         /// <summary>玩家近战：朝指定方向取一个攻击盒，命中第一个敌人。</summary>
-        public void PlayerMeleeAttack(Player player, int attackDir, CombatProfile combat)
+        public void PlayerMeleeAttack(PlayerComponent player, int attackDir, CombatProfile combat)
         {
-            Enemy enemy = FirstEnemyInBox(player, attackDir,
+            EnemyComponent enemy = FirstEnemyInBox(player, attackDir,
                 Sloth.Math.Fixed.FromFloat(combat.Range), out Fp unitX, out Fp unitY);
             if (enemy == null) return;
 
-            enemy.TakeDamage(combat.Damage);
+            ActorSystem.TakeDamage(enemy, combat.Damage);
             if (combat.Knockback > 0f && combat.KnockbackTicks > 0)
             {
-                enemy.ApplyKnockback(unitX, unitY,
+                ActorSystem.ApplyKnockback(enemy, unitX, unitY,
                     Sloth.Math.Fixed.FromFloat(combat.Knockback), combat.KnockbackTicks);
             }
         }
 
         /// <summary>盾撞：前冲结束后朝同一方向横扫攻击盒内的所有敌人。</summary>
-        public void PlayerBash(Player player, int attackDir, CombatProfile combat)
+        public void PlayerBash(PlayerComponent player, int attackDir, CombatProfile combat)
         {
             AttackBox(player, attackDir, Sloth.Math.Fixed.FromFloat(combat.Range),
                       out Fp left, out Fp top, out Fp width, out Fp height,
@@ -257,36 +265,36 @@ namespace ProjectProxy2D.Game
 
             for (int i = 0; i < Enemies.Count; i++)
             {
-                Enemy enemy = Enemies[i];
+                EnemyComponent enemy = Enemies[i];
                 if (enemy.Dead || !OverlapsBox(enemy, left, top, width, height)) continue;
 
-                enemy.TakeDamage(combat.Damage);
+                ActorSystem.TakeDamage(enemy, combat.Damage);
                 if (combat.Knockback > 0f && combat.KnockbackTicks > 0)
                 {
-                    enemy.ApplyKnockback(unitX, unitY,
+                    ActorSystem.ApplyKnockback(enemy, unitX, unitY,
                         Sloth.Math.Fixed.FromFloat(combat.Knockback), combat.KnockbackTicks);
                 }
             }
         }
 
         /// <summary>处决：命中攻击盒内第一个敌人并直接击杀。</summary>
-        public void PlayerExecute(Player player, int attackDir, CombatProfile combat)
+        public void PlayerExecute(PlayerComponent player, int attackDir, CombatProfile combat)
         {
-            Enemy enemy = FirstEnemyInBox(player, attackDir,
+            EnemyComponent enemy = FirstEnemyInBox(player, attackDir,
                 Sloth.Math.Fixed.FromFloat(combat.Range), out _, out _);
             if (enemy == null) return;
-            enemy.TakeDamage(enemy.MaxHp + 1);
+            ActorSystem.TakeDamage(enemy, enemy.MaxHp + 1);
         }
 
         /// <summary>治疗波：给自己和半径内的队友回血，并留下一圈绿色扩散特效。</summary>
-        public void PlayerHeal(Player caster, CombatProfile combat)
+        public void PlayerHeal(PlayerComponent caster, CombatProfile combat)
         {
             Fp radius = Sloth.Math.Fixed.FromFloat(combat.HealRadius);
             Fp radiusSq = Sloth.Math.Fixed.Mul(radius, radius);
 
             for (int i = 0; i < Players.Count; i++)
             {
-                Player p = Players[i];
+                PlayerComponent p = Players[i];
                 if (p.Dead) continue;
 
                 Fp dx = Sloth.Math.Fixed.Sub(p.CenterX, caster.CenterX);
@@ -303,14 +311,14 @@ namespace ProjectProxy2D.Game
 
         /// <summary>周身范围伤害：以施法者为中心，半径内所有敌人受伤并被向外击退，
         /// 同时留下一圈橙红扩散特效（与治疗波共用特效队列，靠 Kind 区分颜色）。</summary>
-        public void PlayerAoe(Player caster, CombatProfile combat)
+        public void PlayerAoe(PlayerComponent caster, CombatProfile combat)
         {
             Fp radius = Sloth.Math.Fixed.FromFloat(combat.AoeRadius);
             Fp radiusSq = Sloth.Math.Fixed.Mul(radius, radius);
 
             for (int i = 0; i < Enemies.Count; i++)
             {
-                Enemy enemy = Enemies[i];
+                EnemyComponent enemy = Enemies[i];
                 if (enemy.Dead || enemy.InvulnTicks > 0) continue;
 
                 Fp dx = Sloth.Math.Fixed.Sub(enemy.CenterX, caster.CenterX);
@@ -318,13 +326,13 @@ namespace ProjectProxy2D.Game
                 Fp dSq = Sloth.Math.Fixed.Add(Sloth.Math.Fixed.Mul(dx, dx), Sloth.Math.Fixed.Mul(dy, dy));
                 if (dSq > radiusSq) continue;
 
-                enemy.TakeDamage(combat.Damage);
+                ActorSystem.TakeDamage(enemy, combat.Damage);
                 if (combat.Knockback > 0f && combat.KnockbackTicks > 0 && dSq > 0)
                 {
                     Fp dist = Sloth.Math.Fixed.Sqrt(dSq);
                     Fp ux = Sloth.Math.Fixed.Div(dx, dist);
                     Fp uy = Sloth.Math.Fixed.Div(dy, dist);
-                    enemy.ApplyKnockback(ux, uy,
+                    ActorSystem.ApplyKnockback(enemy, ux, uy,
                         Sloth.Math.Fixed.FromFloat(combat.Knockback), combat.KnockbackTicks);
                 }
             }
@@ -336,7 +344,7 @@ namespace ProjectProxy2D.Game
         private const int HealBurstLifeTicks = 15;
 
         /// <summary>朝 attackDir 取一个攻击盒，返回第一个进入盒内的存活敌人。</summary>
-        private Enemy FirstEnemyInBox(Player player, int attackDir, Fp range,
+        private EnemyComponent FirstEnemyInBox(PlayerComponent player, int attackDir, Fp range,
                                       out Fp unitX, out Fp unitY)
         {
             AttackBox(player, attackDir, range, out Fp left, out Fp top,
@@ -344,14 +352,14 @@ namespace ProjectProxy2D.Game
 
             for (int i = 0; i < Enemies.Count; i++)
             {
-                Enemy enemy = Enemies[i];
+                EnemyComponent enemy = Enemies[i];
                 if (!enemy.Dead && OverlapsBox(enemy, left, top, width, height)) return enemy;
             }
             return null;
         }
 
         /// <summary>攻击盒几何：起点贴住玩家碰撞盒，长度沿 attackDir。</summary>
-        private static void AttackBox(Player player, int attackDir, Fp range,
+        private static void AttackBox(PlayerComponent player, int attackDir, Fp range,
                                       out Fp left, out Fp top, out Fp width, out Fp height,
                                       out Fp unitX, out Fp unitY)
         {
@@ -387,7 +395,7 @@ namespace ProjectProxy2D.Game
             }
         }
 
-        private static bool OverlapsBox(Enemy enemy, Fp left, Fp top, Fp width, Fp height)
+        private static bool OverlapsBox(EnemyComponent enemy, Fp left, Fp top, Fp width, Fp height)
         {
             return left < Sloth.Math.Fixed.Add(enemy.X, enemy.Width) &&
                    Sloth.Math.Fixed.Add(left, width) > enemy.X &&
@@ -401,7 +409,7 @@ namespace ProjectProxy2D.Game
             {
                 if (Players[i].Id == command.PlayerId)
                 {
-                    Players[i].SetCommand(command);
+                    PlayerSystem.SetCommand(Players[i], command);
                     return;
                 }
             }
@@ -412,16 +420,16 @@ namespace ProjectProxy2D.Game
         {
             FrameId++;
 
-            for (int i = 0; i < Players.Count; i++) Players[i].BeginTick();
-            for (int i = 0; i < Enemies.Count; i++) Enemies[i].BeginTick();
-            for (int i = 0; i < Bullets.Count; i++) Bullets[i].BeginTick();
+            for (int i = 0; i < Players.Count; i++) ActorSystem.BeginTick(Players[i]);
+            for (int i = 0; i < Enemies.Count; i++) ActorSystem.BeginTick(Enemies[i]);
+            for (int i = 0; i < Bullets.Count; i++) BulletSystem.BeginTick(Bullets[i]);
 
-            for (int i = 0; i < Players.Count; i++) Players[i].Tick(this);
-            for (int i = 0; i < Enemies.Count; i++) Enemies[i].Tick(this);
-            for (int i = 0; i < Bullets.Count; i++) Bullets[i].Tick(this);
+            for (int i = 0; i < Players.Count; i++) PlayerSystem.Tick(Players[i], this);
+            for (int i = 0; i < Enemies.Count; i++) EnemySystem.Tick(Enemies[i], this);
+            for (int i = 0; i < Bullets.Count; i++) BulletSystem.Tick(Bullets[i], this);
 
             // 模板 knockback_system：在伤害结算之后统一位移。
-            for (int i = 0; i < Enemies.Count; i++) Enemies[i].TickKnockback(Map);
+            for (int i = 0; i < Enemies.Count; i++) ActorSystem.TickKnockback(Enemies[i], Map);
 
             SeparateEnemies();
 
@@ -446,14 +454,14 @@ namespace ProjectProxy2D.Game
 
             for (int i = 0; i < _aliveEnemies.Count; i++)
             {
-                Enemy a = _aliveEnemies[i];
+                EnemyComponent a = _aliveEnemies[i];
                 Fp ax0 = a.X, ay0 = a.Y;
                 Fp ax1 = Sloth.Math.Fixed.Add(a.X, a.Width);
                 Fp ay1 = Sloth.Math.Fixed.Add(a.Y, a.Height);
 
                 for (int j = i + 1; j < _aliveEnemies.Count; j++)
                 {
-                    Enemy b = _aliveEnemies[j];
+                    EnemyComponent b = _aliveEnemies[j];
 
                     Fp ox = Sloth.Math.Fixed.Sub(Sloth.Math.Fixed.Min(ax1, Sloth.Math.Fixed.Add(b.X, b.Width)), Sloth.Math.Fixed.Max(ax0, b.X));
                     if (ox <= 0) continue;

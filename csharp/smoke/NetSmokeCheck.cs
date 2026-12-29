@@ -120,8 +120,10 @@ namespace ProjectProxy2D.Smoke
                     PositionX = 123456789012L, PositionY = -987654321L,
                     Width = 16, Height = 24, Hp = 100,
                     PlayerConv = 1000, PlayerCharId = 2, Nickname = "小明",
-                    AiType = -1, AiTimer = 7, AiState = 1,
-                    AiTargetX = -5, AiTargetY = 6, AiShootCooldown = 3,
+                    AiType = -1, InvulnTicks = 9, KnockbackTicks = 4,
+                    KnockbackVx = 12, KnockbackVy = -8,
+                    AiTimer = 7, AiState = 1,
+                    AiTargetX = -5, AiTargetY = 6,
                 },
                 new Protocol.Entity
                 {
@@ -129,8 +131,10 @@ namespace ProjectProxy2D.Smoke
                     PositionX = -1, PositionY = 2,
                     Width = 20, Height = 20, Hp = 30,
                     PlayerConv = 0, PlayerCharId = 0,
-                    AiType = 4, AiTimer = 11, AiState = 2,
-                    AiTargetX = 8, AiTargetY = -9, AiShootCooldown = 5,
+                    AiType = 4, InvulnTicks = 2, KnockbackTicks = 6,
+                    KnockbackVx = -3, KnockbackVy = 7,
+                    AiTimer = 11, AiState = 2,
+                    AiTargetX = 8, AiTargetY = -9,
                 },
             };
 
@@ -148,11 +152,14 @@ namespace ProjectProxy2D.Smoke
                              && parsed[0].Hp == 100 && parsed[0].PlayerConv == 1000
                              && parsed[0].PlayerCharId == 2 && parsed[0].Nickname == "小明"
                              && parsed[0].AiType == -1
+                             && parsed[0].InvulnTicks == 9 && parsed[0].KnockbackTicks == 4
+                             && parsed[0].KnockbackVx == 12 && parsed[0].KnockbackVy == -8
                              && parsed[0].AiTimer == 7 && parsed[0].AiState == 1
                              && parsed[0].AiTargetX == -5 && parsed[0].AiTargetY == 6
-                             && parsed[0].AiShootCooldown == 3
                              && parsed[1].Id == 2 && parsed[1].Type == Protocol.S2CTypeEnemy
-                             && parsed[1].AiType == 4 && parsed[1].AiShootCooldown == 5;
+                             && parsed[1].AiType == 4 && parsed[1].InvulnTicks == 2
+                             && parsed[1].KnockbackTicks == 6 && parsed[1].KnockbackVx == -3
+                             && parsed[1].KnockbackVy == 7;
 
             var joins = new List<Protocol.PlayerJoin>
             {

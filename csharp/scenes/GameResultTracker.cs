@@ -36,7 +36,7 @@ namespace ProjectProxy2D.Scenes
         }
 
         /// <summary>每个真正模拟过的逻辑帧调用一次。</summary>
-        public void Update(float dt, MatchState battle, Player localPlayer, int logicTicks)
+        public void Update(float dt, MatchState battle, PlayerComponent localPlayer, int logicTicks)
         {
             if (Posted || !_hasLocalPlayer) return;
 

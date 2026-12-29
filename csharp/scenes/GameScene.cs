@@ -29,7 +29,7 @@ namespace ProjectProxy2D.Scenes
         private readonly NetModeConfig _cfg;
         private LevelMap _map;
         private MatchState _battle;
-        private Player _player;
+        private PlayerComponent _player;
         private float _accumulator;
         // 渲染插值系数：0 = 上一逻辑帧，1 = 当前逻辑帧（= 累加器余量 / 固定步长）。
         private float _renderAlpha = 1f;
