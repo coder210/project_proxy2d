@@ -24,7 +24,7 @@ namespace ProjectProxy2D.Game
     }
 
     /// <summary>
-    /// 玩家的纯数据组件。行为在 PlayerSystem，快照打包/还原在 MatchState / MatchSession。
+    /// 玩家的纯数据组件。行为在 PlayerSystem，快照打包/还原在 BattleWorld / FrameSyncSession。
     /// 配置段只读；Sim 段进快照；表现段仅供渲染/音效，不参与确定性。
     /// </summary>
     internal sealed class PlayerComponent : ActorComponent
@@ -53,7 +53,7 @@ namespace ProjectProxy2D.Game
         /// <summary>玩家昵称（仅表现层名牌用，不参与确定性逻辑）。</summary>
         public string Nickname = string.Empty;
 
-        // ── Sim 段：每逻辑帧命令，由 MatchState.ApplyNetworkInputs / PlayerSystem.SetCommand 写入 ──
+        // ── Sim 段：每逻辑帧命令，由 BattleWorld.ApplyNetworkInputs / PlayerSystem.SetCommand 写入 ──
         public uint MoveBits;          // 低 4 位方向掩码，见 Protocol.InputUp/Down/Left/Right
         public int AimYaw = -1;        // 量化瞄准角 0..255；-1 表示尚未锁定
         public bool AttackPressed;     // 本帧普攻沿，Tick 后清零

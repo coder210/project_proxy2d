@@ -107,7 +107,7 @@ PROXY2D_SETTINGS_SMOKE=1 ./build/Debug/project_proxy2d.exe --smoke 1
 | `LoadingScene.cs` | 0.5s 设 `App.SetMode` 并建 `GameScene`，1.5s 切入 |
 | `GameScene.cs` | 战斗主驱动：30Hz 固定步、5 步帧同步、HUD、暂停层、触屏控件、F1 调试 HUD、结算判定、强制结算冒烟夹具 |
 | `GameOverScene.cs` | 通用结算页（**取代模板 VictoryScene**）：`GameResultKind{None,Victory,Defeat,Timeout,Aborted}` + `GameResult`；「再战一局/重试本关」→`LevelSelectScene`，「回主菜单」/Esc→`MainScene` |
-| `GameResultTracker.cs` | 观测 `MatchState.Result` 与本地死亡，延时后 `App.PostGameResult`；Dedicated Server 不切场景 |
+| `GameResultTracker.cs` | 观测 `BattleWorld.Result` 与本地死亡，延时后 `App.PostGameResult`；Dedicated Server 不切场景 |
 | `BattleRenderer.cs` | 只读 `RenderView`：瓦片层、玩家/敌人/弹道/治疗与 AOE 特效、血条、HUD、调试 HUD、相机、碰撞叠加 |
 | `OnlineScene.cs` | `LanDiscovery` 房间列表 + 直连弹窗 |
 | `SettingsScene.cs` / `SettingsSubScene.cs` | 设置枢纽（网络/声音/画面/按键绑定）与子页公共骨架 |
@@ -131,17 +131,17 @@ PROXY2D_SETTINGS_SMOKE=1 ./build/Debug/project_proxy2d.exe --smoke 1
 
 旧的 `csharp/systems/` 与 ECS 风格组件底稿已删除；当前是 `csharp/game/`（命名空间 `ProjectProxy2D.Game`）的 OOP 聚合根，**没有 ECS**，`Protocol.Entity` 只是联机快照线格式。
 
-- `MatchState.cs`：聚合根，`List<Player>`/`List<Enemy>`/`List<Bullet>`/`LevelMap Map`/`Lcg Rng`/`FrameId`/`EnemyQuotaRemaining`/`Kills`/`Result`。`Step()`：BeginTick → Player/Enemy/Bullet Tick → 击退 → 敌人分离 → 清理死敌（`Kills++`）→ `EnemySpawner.Maintain` + 胜负判定（配额清零且场上无敌人 → Victory）。
+- `BattleWorld.cs`：聚合根，`List<Player>`/`List<Enemy>`/`List<Bullet>`/`LevelMap Map`/`Lcg Rng`/`FrameId`/`EnemyQuotaRemaining`/`Kills`/`Result`。`Step()`：BeginTick → Player/Enemy/Bullet Tick → 击退 → 敌人分离 → 清理死敌（`Kills++`）→ `EnemySpawner.Maintain` + 胜负判定（配额清零且场上无敌人 → Victory）。
 - `Actor.cs` / `Player.cs` / `Enemy.cs` / `Bullet.cs`：Q32.32 坐标、0.8×0.8 格碰撞盒、先 Y 后 X 分轴贴墙；敌人 0=巡逻/1=追击/2=攻击 + A* 寻路；箭矢/法弹扫掠碰撞（10 步二分 + Liang-Barsky），穿透弹用 `HitIds` 去重。
 - 战斗：30Hz 固定逻辑（`GameConfig.FixedTimestep = 1/30`）；每角色双技能 `Primary`（普攻）/`Secondary`（技能），`CombatMode` 含 `Melee/Ranged/Heal/Execute/Bash/Aoe`，数据来自 `data/characters.json`。
 - `AimTable.cs`（255 项定点三角表）、`PathFinder.cs`（4 向 A*，二叉堆）、`EnemySpawner.cs`（维持 `MaintainEnemyCount=10`）。
 - 表现层与逻辑解耦：`RenderView.cs`/`ViewBuilder` 单向导出 float 视图并做 30Hz→渲染帧插值；`PlayerAnimator.cs`（12FPS 序列帧）、`HeldWeaponRenderer.cs`（武器图集裁剪/挥砍/拉弓）、`HpBarRenderer.cs`（胶囊血条 + 10px 头顶名牌）。
 
-### 2.4 帧同步网络（`MatchSession.cs` + `csharp/net/`）
+### 2.4 帧同步网络（`FrameSyncSession.cs` + `csharp/net/`）
 
 WebSocket（`Sloth.Net.*`）+ msgpack（`Sloth.Codec.Msgpack.*`），4 模式由 `NetModeConfig.ForMode((int)App.Mode)` 决定（Single/Host/Client/Server 的权威、本地玩家、传输、校验和、日志标签）。
 
-每逻辑 tick 严格 5 步（`GameScene.LogicTick`）：`MatchSession.Tick`（权威打包广播命令帧并算步前 MD5 校验和；客户端发变化输入）→ `ConsumeCommandFrame`（客户端丢弃 `frameId <= ServerFrameId`，校验校验和）→ `ApplyFrame`（join→leave→input）→ `MatchState.Step` → `MatchSession.AfterStep`（权威存 `WorldSnapshot` 含 RNG 状态/配额/击杀）。客户端连接 → `CmdLoading` → `S2CCmdLoading` 重建 `MatchState` 与 `Lcg` 状态后 `CmdPlayerJoin`；支持 1s 自动重连与 5s 连接超时。退出按 `cfg.LogTag` 落盘 `checksum_log*.txt`。LAN 房间走 `LanDiscovery.cs`（UDP 30001 广播，1s beacon，3500ms 过期）。
+每逻辑 tick 严格 5 步（`GameScene.LogicTick`）：`FrameSyncSession.Tick`（权威打包广播命令帧并算步前 MD5 校验和；客户端发变化输入）→ `ConsumeCommandFrame`（客户端丢弃 `frameId <= ServerFrameId`，校验校验和）→ `ApplyFrame`（join→leave→input）→ `BattleWorld.Step` → `FrameSyncSession.AfterStep`（权威存 `WorldSnapshot` 含 RNG 状态/配额/击杀）。客户端连接 → `CmdLoading` → `S2CCmdLoading` 重建 `BattleWorld` 与 `Lcg` 状态后 `CmdPlayerJoin`；支持 1s 自动重连与 5s 连接超时。退出按 `cfg.LogTag` 落盘 `checksum_log*.txt`。LAN 房间走 `LanDiscovery.cs`（UDP 30001 广播，1s beacon，3500ms 过期）。
 
 `csharp/net/` 文件：`MsgPack.cs`、`Protocol.cs`、`NetPeer.cs`、`NetMode.cs`、`StateChecksum.cs`、`LanDiscovery.cs`。**销毁语义坑**：`NetServer/NetClient.Dispose` 与 `MsgPackWriter.Dispose`/`MsgPack.Parse` 必须先调对应 `Sloth.Net.*`/`Sloth.Codec.Msgpack.*` 的 `Destroy` 再 `GC.SuppressFinalize(handle)`，避免 double free（`NetSmokeCheck` 会强制 GC 验证）。
 

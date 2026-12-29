@@ -16,7 +16,7 @@ namespace ProjectProxy2D.Scenes
     /// GameScene 的战场绘制与相机（模板 draw_map_pass / draw_player_pass / draw_enemy_pass /
     /// draw_bullet_pass / frame_display_pass 的移植）：
     /// 瓦片地图、玩家/敌人/箭、HUD、调试文字，以及 30Hz 逻辑帧之间的位置插值。
-    /// 只读 RenderView，不接触 MatchState/Player/Enemy/Bullet，不修改任何逻辑状态。
+    /// 只读 RenderView，不接触 BattleWorld/Player/Enemy/Bullet，不修改任何逻辑状态。
     /// </summary>
     internal sealed class BattleRenderer
     {

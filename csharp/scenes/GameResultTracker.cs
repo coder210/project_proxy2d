@@ -7,7 +7,7 @@ namespace ProjectProxy2D.Scenes
     /// <summary>
     /// 一局结算的观察与延迟上报（从 GameScene 拆出）：
     /// 清空敌人必判胜利；单机本地玩家死亡判负（由模式能力 EndOnLocalDeath 决定）。
-    /// 只读 MatchState / 本地玩家状态，不写任何逻辑；Dedicated Server 不登记结算。
+    /// 只读 BattleWorld / 本地玩家状态，不写任何逻辑；Dedicated Server 不登记结算。
     /// </summary>
     internal sealed class GameResultTracker
     {
@@ -36,7 +36,7 @@ namespace ProjectProxy2D.Scenes
         }
 
         /// <summary>每个真正模拟过的逻辑帧调用一次。</summary>
-        public void Update(float dt, MatchState battle, PlayerComponent localPlayer, int logicTicks)
+        public void Update(float dt, BattleWorld battle, PlayerComponent localPlayer, int logicTicks)
         {
             if (Posted || !_hasLocalPlayer) return;
 
@@ -61,12 +61,12 @@ namespace ProjectProxy2D.Scenes
         }
 
         /// <summary>冒烟夹具：跳过观察延迟直接上报。</summary>
-        public void PostImmediate(GameResultKind kind, MatchState battle, int logicTicks)
+        public void PostImmediate(GameResultKind kind, BattleWorld battle, int logicTicks)
         {
             Post(kind, battle, logicTicks);
         }
 
-        private void Post(GameResultKind kind, MatchState battle, int logicTicks)
+        private void Post(GameResultKind kind, BattleWorld battle, int logicTicks)
         {
             if (Posted) return;
             Posted = true;

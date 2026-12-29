@@ -36,7 +36,7 @@ namespace ProjectProxy2D.Game
             e.RepathCooldown = repathCooldown;
         }
 
-        public static void Tick(EnemyComponent e, MatchState world)
+        public static void Tick(EnemyComponent e, BattleWorld world)
         {
             if (e.Dead) return;
             if (e.AttackTimer > 0) e.AttackTimer--;
@@ -77,7 +77,7 @@ namespace ProjectProxy2D.Game
         }
 
         /// <summary>选出最近的存活玩家，顺带把距离平方带出去，省掉 Tick 里重复计算。</summary>
-        private static PlayerComponent NearestAlivePlayer(EnemyComponent e, MatchState world, out Fp bestDist)
+        private static PlayerComponent NearestAlivePlayer(EnemyComponent e, BattleWorld world, out Fp bestDist)
         {
             PlayerComponent best = null;
             bestDist = 0;
@@ -97,7 +97,7 @@ namespace ProjectProxy2D.Game
             return best;
         }
 
-        private static void UpdatePatrol(EnemyComponent e, MatchState world)
+        private static void UpdatePatrol(EnemyComponent e, BattleWorld world)
         {
             e.AiTimer--;
             if (e.AiTimer <= 0)

@@ -10,7 +10,7 @@ namespace ProjectProxy2D.Game
     /// </summary>
     internal static class EnemySpawner
     {
-        public static void SpawnInitial(MatchState world)
+        public static void SpawnInitial(BattleWorld world)
         {
             LevelMap.SpawnDef[] defs = world.Map.EnemyDefs();
             world.EnemyQuotaRemaining = LevelMap.EnemyTotal(world.Level);
@@ -27,7 +27,7 @@ namespace ProjectProxy2D.Game
             world.NextEnemySpawnIdx = n % defs.Length;
         }
 
-        public static void Maintain(MatchState world)
+        public static void Maintain(BattleWorld world)
         {
             LevelMap.SpawnDef[] defs = world.Map.EnemyDefs();
             if (defs.Length == 0) return;
@@ -48,7 +48,7 @@ namespace ProjectProxy2D.Game
             world.EnemyQuotaRemaining -= need;
         }
 
-        private static int AliveCount(MatchState world)
+        private static int AliveCount(BattleWorld world)
         {
             int alive = 0;
             for (int i = 0; i < world.Enemies.Count; i++)

@@ -7,7 +7,7 @@ namespace ProjectProxy2D.Render
 {
     /// <summary>
     /// 逻辑世界到渲染层的单向视图。这里只存 float / int / 配置引用，
-    /// 渲染器只读这些数据，不接触 MatchState、PlayerComponent、EnemyComponent、BulletComponent 等逻辑对象。
+    /// 渲染器只读这些数据，不接触 BattleWorld、PlayerComponent、EnemyComponent、BulletComponent 等逻辑对象。
     /// </summary>
     internal sealed class RenderView
     {
@@ -173,7 +173,7 @@ namespace ProjectProxy2D.Render
     /// </summary>
     internal static class ViewBuilder
     {
-        public static void Build(RenderView view, MatchState battle, PlayerComponent localPlayer,
+        public static void Build(RenderView view, BattleWorld battle, PlayerComponent localPlayer,
                                  float renderAlpha, int logicTicks, int logicFps, int levelId,
                                  RenderEffectQueue effects)
         {

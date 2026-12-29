@@ -28,7 +28,7 @@ namespace ProjectProxy2D.Game
             p.SkillPressed = command.SkillPressed;
         }
 
-        public static void Tick(PlayerComponent p, MatchState world)
+        public static void Tick(PlayerComponent p, BattleWorld world)
         {
             p.FiredKind = -1;
 
@@ -77,7 +77,7 @@ namespace ProjectProxy2D.Game
         /// 普攻/技能分派：两档共用一套攻击动作计时，但冷却各自独立。
         /// 同帧两者都按下时普攻优先（触屏/键盘同时按住的极端情况）。
         /// </summary>
-        private static void UpdateAttack(PlayerComponent p, MatchState world)
+        private static void UpdateAttack(PlayerComponent p, BattleWorld world)
         {
             bool primary = p.AttackPressed;
             bool skill = !primary && p.SkillPressed;
@@ -96,20 +96,20 @@ namespace ProjectProxy2D.Game
             switch (combat.Mode)
             {
                 case CombatMode.Heal:
-                    world.PlayerHeal(p, combat);
+                    CombatSystem.PlayerHeal(world, p, combat);
                     break;
 
                 case CombatMode.Aoe:
-                    world.PlayerAoe(p, combat);
+                    CombatSystem.PlayerAoe(world, p, combat);
                     break;
 
                 case CombatMode.Execute:
-                    world.PlayerExecute(p, p.AttackDir, combat);
+                    CombatSystem.PlayerExecute(world, p, p.AttackDir, combat);
                     break;
 
                 case CombatMode.Bash:
                     Dash(p, world.Map, p.AttackDir, Sloth.Math.Fixed.FromFloat(combat.Dash));
-                    world.PlayerBash(p, p.AttackDir, combat);
+                    CombatSystem.PlayerBash(world, p, p.AttackDir, combat);
                     break;
 
                 case CombatMode.Ranged:
@@ -117,7 +117,7 @@ namespace ProjectProxy2D.Game
                     break;
 
                 default:
-                    world.PlayerMeleeAttack(p, AimTable.SnapDirection(p.AimYaw, p.FaceDir), combat);
+                    CombatSystem.PlayerMeleeAttack(world, p, AimTable.SnapDirection(p.AimYaw, p.FaceDir), combat);
                     break;
             }
 
@@ -125,7 +125,7 @@ namespace ProjectProxy2D.Game
             else p.PrimaryCooldown = combat.Cooldown;
         }
 
-        private static void FireBullet(PlayerComponent p, MatchState world, CombatProfile combat)
+        private static void FireBullet(PlayerComponent p, BattleWorld world, CombatProfile combat)
         {
             Fp dirX;
             Fp dirY;
@@ -139,7 +139,7 @@ namespace ProjectProxy2D.Game
                 FaceVector(p.FaceDir, out dirX, out dirY);
             }
 
-            world.SpawnBullet(p, dirX, dirY, combat);
+            CombatSystem.SpawnBullet(world, p, dirX, dirY, combat);
             p.ArrowGoneTicks = GameConfig.ArrowGoneTicks;
             // 与模板一致：只有真正生成箭才播弓弦声，被冷却吞掉的连点不响。
             p.FiredKind = combat.BulletKind;

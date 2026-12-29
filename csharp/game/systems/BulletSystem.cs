@@ -18,7 +18,7 @@ namespace ProjectProxy2D.Game
             b.PrevY = b.Y;
         }
 
-        public static void Tick(BulletComponent b, MatchState world)
+        public static void Tick(BulletComponent b, BattleWorld world)
         {
             if (b.Removed) return;
 
@@ -109,7 +109,7 @@ namespace ProjectProxy2D.Game
             }
         }
 
-        private static bool TipBlocked(MatchState world, BulletComponent b, Fp cx, Fp cy, Fp ux, Fp uy)
+        private static bool TipBlocked(BattleWorld world, BulletComponent b, Fp cx, Fp cy, Fp ux, Fp uy)
         {
             Fp halfLen = Sloth.Math.Fixed.Mul(b.Height, Half);
             Fp wx = Sloth.Math.Fixed.Add(cx, Sloth.Math.Fixed.Mul(ux, halfLen));
