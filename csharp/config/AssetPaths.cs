@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace ProjectProxy2D.Render
+namespace ProjectProxy2D.Config
 {
     /// <summary>
     /// 数据文件根目录：桌面 CWD 就是仓库根，直接返回相对路径；

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using ProjectProxy2D.Net;
 
-namespace ProjectProxy2D.Game
+namespace ProjectProxy2D.Game.Session
 {
     /// <summary>
     /// 帧同步状态指纹的计算、比对与落盘（对应模板 state_checksum.h + VerifyFrameSync）。

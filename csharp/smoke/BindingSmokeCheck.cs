@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using ProjectProxy2D.Config;
-using ProjectProxy2D.Game;
 using ProjectProxy2D.Input;
 using ProjectProxy2D.Numerics;
 using ProjectProxy2D.Scenes;

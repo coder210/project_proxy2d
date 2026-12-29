@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
-using ProjectProxy2D.Render;
 
 namespace ProjectProxy2D.Config
 {

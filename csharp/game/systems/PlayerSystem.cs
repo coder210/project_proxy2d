@@ -1,7 +1,8 @@
 using ProjectProxy2D.Config;
 using ProjectProxy2D.World;
 
-namespace ProjectProxy2D.Game
+using ProjectProxy2D.Game.Components;
+namespace ProjectProxy2D.Game.Systems
 {
     /// <summary>
     /// PlayerComponent 的行为：输入命令、移动、攻击分派、死亡复活。

@@ -5,7 +5,8 @@ using ProjectProxy2D.Numerics;
 using ProjectProxy2D.Scenes;
 using ProjectProxy2D.World;
 
-namespace ProjectProxy2D.Game
+using ProjectProxy2D.Game.Systems;
+namespace ProjectProxy2D.Game.Session
 {
     /// <summary>
     /// 客户端会话：建链/重连、发 loading 与上报输入、收快照重建世界、按命令帧锁步模拟并校验指纹。

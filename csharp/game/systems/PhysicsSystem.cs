@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 
-namespace ProjectProxy2D.Game
+using ProjectProxy2D.Game.Components;
+namespace ProjectProxy2D.Game.Systems
 {
     /// <summary>
     /// 逻辑帧末尾的实体分离与清理（对应模板 separation_system / Cleanup）。

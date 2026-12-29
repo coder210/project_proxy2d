@@ -3,7 +3,8 @@ using ProjectProxy2D.Net;
 using ProjectProxy2D.Scenes;
 using ProjectProxy2D.World;
 
-namespace ProjectProxy2D.Game
+using ProjectProxy2D.Game.Systems;
+namespace ProjectProxy2D.Game.Session
 {
     /// <summary>
     /// 权威端会话（单机 / 房主 / 专用服）：

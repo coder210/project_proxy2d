@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using ProjectProxy2D.Config;
-using ProjectProxy2D.Game;
 using ProjectProxy2D.Scenes;
 using Font = Sloth.R2d.Font;
 using Image = Sloth.R2d.Image;

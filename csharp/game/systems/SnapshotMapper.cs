@@ -3,7 +3,8 @@ using ProjectProxy2D.Config;
 using ProjectProxy2D.Net;
 using ProjectProxy2D.World;
 
-namespace ProjectProxy2D.Game
+using ProjectProxy2D.Game.Components;
+namespace ProjectProxy2D.Game.Systems
 {
     /// <summary>
     /// 世界状态 ↔ Protocol.Entity 快照的双向映射（对应模板 snapshot_system）。

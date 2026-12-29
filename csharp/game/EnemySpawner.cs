@@ -2,6 +2,7 @@ using System;
 using ProjectProxy2D.Config;
 using ProjectProxy2D.World;
 
+using ProjectProxy2D.Game.Components;
 namespace ProjectProxy2D.Game
 {
     /// <summary>

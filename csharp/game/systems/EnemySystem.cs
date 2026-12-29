@@ -1,7 +1,8 @@
 using ProjectProxy2D.Config;
 using ProjectProxy2D.World;
 
-namespace ProjectProxy2D.Game
+using ProjectProxy2D.Game.Components;
+namespace ProjectProxy2D.Game.Systems
 {
     /// <summary>
     /// EnemyComponent 的行为：AI 状态机 + A* 追击 + 近战攻击。

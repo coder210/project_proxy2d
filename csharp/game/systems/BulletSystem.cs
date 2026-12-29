@@ -1,6 +1,7 @@
 using ProjectProxy2D.Config;
 
-namespace ProjectProxy2D.Game
+using ProjectProxy2D.Game.Components;
+namespace ProjectProxy2D.Game.Systems
 {
     /// <summary>
     /// BulletComponent 的行为：按秒速度推进，扫掠检测敌人 AABB 与墙体。

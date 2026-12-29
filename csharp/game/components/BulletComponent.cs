@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using ProjectProxy2D.Config;
 
-namespace ProjectProxy2D.Game
+namespace ProjectProxy2D.Game.Components
 {
     /// <summary>
     /// 箭/子弹的纯数据组件。行为在 BulletSystem。

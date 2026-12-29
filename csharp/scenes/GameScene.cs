@@ -1,10 +1,13 @@
 using ProjectProxy2D.Components;
 using ProjectProxy2D.Config;
 using ProjectProxy2D.Game;
+using ProjectProxy2D.Game.Components;
+using ProjectProxy2D.Game.Session;
 using ProjectProxy2D.Input;
 using ProjectProxy2D.Layers;
 using ProjectProxy2D.Net;
 using ProjectProxy2D.Render;
+using ProjectProxy2D.Render.Passes;
 using ProjectProxy2D.World;
 
 namespace ProjectProxy2D.Scenes
@@ -262,7 +265,7 @@ namespace ProjectProxy2D.Scenes
         {
             if (!simPaused) _effects.Advance(dt);
             if (_battle != null) _effects.Consume(_battle.OutgoingHealBursts);
-            ViewBuilder.Build(_view, _battle, _player, _renderAlpha, _logicTicks, _logicFps,
+            InterpolatePass.Build(_view, _battle, _player, _renderAlpha, _logicTicks, _logicFps,
                               App.SelectedLevel, _effects);
             if (!simPaused)
             {

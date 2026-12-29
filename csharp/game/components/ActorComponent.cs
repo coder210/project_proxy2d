@@ -1,4 +1,5 @@
-namespace ProjectProxy2D.Game
+using ProjectProxy2D.Game.Systems;
+namespace ProjectProxy2D.Game.Components
 {
     /// <summary>
     /// 所有逻辑实体的纯数据基类（取代原 Actor 的数据部分）。

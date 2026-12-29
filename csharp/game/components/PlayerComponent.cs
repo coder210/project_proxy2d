@@ -1,7 +1,8 @@
 using ProjectProxy2D.Config;
 using ProjectProxy2D.World;
 
-namespace ProjectProxy2D.Game
+using ProjectProxy2D.Game.Systems;
+namespace ProjectProxy2D.Game.Components
 {
     /// <summary>一帧玩家输入；单机与联机共用同一条命令管道。</summary>
     internal readonly struct PlayerCommand

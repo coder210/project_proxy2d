@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using ProjectProxy2D.Config;
-using ProjectProxy2D.Render;
 using AudioBgm = Sloth.Audio.AudioBgm;
 using AudioShot = Sloth.Audio.AudioShot;
 

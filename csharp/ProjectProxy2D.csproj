@@ -39,9 +39,9 @@
     <Compile Include="net\**\*.cs" />
     <!-- 关卡数据：tilemap → 格网/出生点（纯逻辑，不依赖 ECS/渲染） -->
     <Compile Include="world\**\*.cs" />
-    <!-- 纯渲染辅助：玩家动画（状态机走 joy Janimator）/ 手持武器 -->
+    <!-- 纯渲染辅助与 pass：玩家动画（状态机走 joy Janimator）/ 手持武器 / 各 *Pass -->
     <Compile Include="render\**\*.cs" />
-    <!-- OOP 战斗骨架：Actor/Player/Enemy/Bullet/BattleWorld/EnemySpawner/PathFinder -->
+    <!-- OOP 战斗骨架：components/（纯数据）/ systems/（逻辑）/ session/（帧同步会话）+ BattleWorld 等 -->
     <Compile Include="game\**\*.cs" />
     <Compile Include="scenes\**\*.cs" />
     <!-- 场景所用的纯 UI 组件（触屏控件） -->

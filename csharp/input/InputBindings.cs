@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using ProjectProxy2D.Render;
+using ProjectProxy2D.Config;
 
 namespace ProjectProxy2D.Input
 {

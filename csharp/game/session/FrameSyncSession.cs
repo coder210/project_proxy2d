@@ -3,7 +3,7 @@ using ProjectProxy2D.Config;
 using ProjectProxy2D.Net;
 using ProjectProxy2D.Scenes;
 
-namespace ProjectProxy2D.Game
+namespace ProjectProxy2D.Game.Session
 {
     /// <summary>
     /// 帧同步会话门面（对应模板 network_manager + game_scene_common 的对外入口）。

@@ -1,4 +1,3 @@
-using ProjectProxy2D.Game;
 using ProjectProxy2D.Net;
 
 namespace ProjectProxy2D.Scenes

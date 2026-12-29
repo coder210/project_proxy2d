@@ -1,6 +1,7 @@
 using ProjectProxy2D.Config;
 
-namespace ProjectProxy2D.Game
+using ProjectProxy2D.Game.Components;
+namespace ProjectProxy2D.Game.Systems
 {
     /// <summary>
     /// 玩家技能结算与攻击盒几何（从 BattleWorld 拆出）。

@@ -4,7 +4,7 @@ using ProjectProxy2D.Config;
 using ProjectProxy2D.Net;
 using ProjectProxy2D.Scenes;
 
-namespace ProjectProxy2D.Game
+namespace ProjectProxy2D.Game.Session
 {
     /// <summary>
     /// 权威端与客户端会话的共同骨架：持有世界/配置/校验记录器、帧缓冲与公共消费逻辑。

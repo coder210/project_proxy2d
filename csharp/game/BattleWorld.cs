@@ -4,6 +4,8 @@ using ProjectProxy2D.Net;
 using ProjectProxy2D.Numerics;
 using ProjectProxy2D.World;
 
+using ProjectProxy2D.Game.Components;
+using ProjectProxy2D.Game.Systems;
 namespace ProjectProxy2D.Game
 {
     internal enum BattleResult

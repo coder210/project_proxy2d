@@ -2,7 +2,8 @@ using System.Collections.Generic;
 using ProjectProxy2D.Config;
 using ProjectProxy2D.World;
 
-namespace ProjectProxy2D.Game
+using ProjectProxy2D.Game.Systems;
+namespace ProjectProxy2D.Game.Components
 {
     /// <summary>
     /// 敌人的纯数据组件（碰撞盒尺寸沿用模板 spawn_enemy_system.h 的可见贴图 bbox）。

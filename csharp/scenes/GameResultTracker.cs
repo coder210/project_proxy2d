@@ -1,5 +1,6 @@
 using ProjectProxy2D.Config;
 using ProjectProxy2D.Game;
+using ProjectProxy2D.Game.Components;
 using ProjectProxy2D.World;
 
 namespace ProjectProxy2D.Scenes

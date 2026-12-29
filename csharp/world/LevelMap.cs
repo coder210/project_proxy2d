@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using ProjectProxy2D.Render;
+using ProjectProxy2D.Config;
 using Tilemap = Sloth.Scene.Tilemap;
 using TilemapObjectLayer = Sloth.Scene.TilemapObjectLayer;
 using Scene = Sloth.Scene.Scene;

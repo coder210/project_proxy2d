@@ -1,7 +1,8 @@
 using ProjectProxy2D.Config;
 using ProjectProxy2D.World;
 
-namespace ProjectProxy2D.Game
+using ProjectProxy2D.Game.Components;
+namespace ProjectProxy2D.Game.Systems
 {
     /// <summary>
     /// ActorComponent 的公共行为：移动、碰撞、伤害、击退（对应原 Actor 的方法）。

@@ -1,7 +1,6 @@
 using System;
 using System.Globalization;
 using System.IO;
-using ProjectProxy2D.Render;
 
 namespace ProjectProxy2D.Config
 {
