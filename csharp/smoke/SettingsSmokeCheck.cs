@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using ProjectProxy2D.Config;
 using ProjectProxy2D.Input;
+using ProjectProxy2D.Layers;
 using ProjectProxy2D.Render;
 using ProjectProxy2D.Scenes;
 using ComboboxInput = Sloth.R2d.ComboboxInput;
@@ -186,9 +187,9 @@ namespace ProjectProxy2D.Smoke
                     Painter.DropdownTexturePath,
                     Painter.CardSelectedTexturePath,
                     "sprites/ui/uipack/grey/arrow_basic_e_dark.png",
-                    AudioSettingsScene.SliderGrooveTexturePath,
-                    AudioSettingsScene.SliderThumbTexturePath,
-                    AudioSettingsScene.SliderThumbHoverTexturePath })
+                    UiVolumeSlider.GrooveTexturePath,
+                    UiVolumeSlider.ThumbTexturePath,
+                    UiVolumeSlider.ThumbHoverTexturePath })
                 {
                     Check(AssetPaths.Exists(path), "missing UI texture: " + path);
                     Check(app.Content.Icon(path) != null, "failed to load UI texture: " + path);
@@ -208,16 +209,34 @@ namespace ProjectProxy2D.Smoke
                 Check(slx + slw <= pctCellX + pctCellW - pct100W,
                       "audio slider overlaps percent text");
                 // 首行 thumb 顶边与标题底边（约 y=40）之间留出呼吸间距。
-                Check(sly - AudioSettingsScene.ThumbD * 0.5f >= 48.0f,
+                Check(sly - UiVolumeSlider.ThumbD * 0.5f >= 48.0f,
                       "audio slider too close to title");
-                float centerMin = slx + AudioSettingsScene.ThumbD * 0.5f;
-                float centerMax = slx + slw - AudioSettingsScene.ThumbD * 0.5f;
+                float centerMin = slx + UiVolumeSlider.ThumbD * 0.5f;
+                float centerMax = slx + slw - UiVolumeSlider.ThumbD * 0.5f;
                 Click(app, centerMin + 0.63f * (centerMax - centerMin), sly + slh * 0.5f);
                 Check(Math.Abs(app.Settings.BgmVolume - 0.65f) < 0.0001f,
                       "bgm slider did not snap to 5% step: " + app.Settings.BgmVolume);
                 Frame(app);
                 Check(Math.Abs(app.Settings.BgmVolume - 0.65f) < 0.0001f,
                       "bgm slider drifted after release");
+
+                stage = "pause-slider";
+                // 游戏内暂停设置页复用 UiVolumeSlider：同样 5% 吸附、逻辑坐标命中。
+                var pause = new PauseLayer(app, new GameplayInputState(), false, null);
+                pause.Open();
+                Sloth.Core.InputState.Reset();
+                PauseLayer.SettingsButton(app, out float psetX, out float psetY,
+                                          out float psetW, out float psetH);
+                PauseClick(app, pause, psetX + psetW * 0.5f, psetY + psetH * 0.5f);
+                PauseLayer.SliderRect(app, 1, out float pfx, out float pfy,
+                                      out float pfw, out float pfh);
+                float pCenterMin = pfx + UiVolumeSlider.ThumbD * 0.5f;
+                float pCenterMax = pfx + pfw - UiVolumeSlider.ThumbD * 0.5f;
+                PauseClick(app, pause, pCenterMin + 0.63f * (pCenterMax - pCenterMin),
+                           pfy + pfh * 0.5f);
+                Check(Math.Abs(app.Settings.SfxVolume - 0.65f) < 0.0001f,
+                      "pause sfx slider did not snap to 5% step: " + app.Settings.SfxVolume);
+                pause.Destroy();
 
                 stage = "character-combat";
                 // 法师：普攻=周身 3m 范围伤害，技能=治疗自己与队友（冷却 75 tick）。
@@ -279,7 +298,7 @@ namespace ProjectProxy2D.Smoke
                 Passed = true;
                 Detail = "nav=ok ip-dots=ok ip-prefix=ok ip-save=ok port-range=ok focus=ok" +
                          " local-ips=" + count + (fallback ? " fallback=127.0.0.1" : string.Empty) +
-                         " icons=ok button-tex=ok audio-slider=ok bindings-kb+gp=ok";
+                         " icons=ok button-tex=ok audio-slider=ok pause-slider=ok bindings-kb+gp=ok";
                 Sloth.Host.log("[settings-smoke] PASS " + Detail);
                 Sloth.Host.set_exit_code(0);
             }
@@ -356,6 +375,18 @@ namespace ProjectProxy2D.Smoke
             Frame(app);
             Sloth.Core.InputState.FeedMouseButton(1, false);
             Frame(app);
+        }
+
+        /// <summary>暂停层不由 SceneManager 驱动，喂完输入后需手动转发 HandleUiEvent。</summary>
+        private static void PauseClick(GameApp app, PauseLayer pause, float x, float y)
+        {
+            Sloth.Core.InputState.FeedMouseMove(x, y);
+            Sloth.Core.InputState.FeedMouseButton(1, true);
+            Frame(app);
+            pause.HandleUiEvent(app.Input);
+            Sloth.Core.InputState.FeedMouseButton(1, false);
+            Frame(app);
+            pause.HandleUiEvent(app.Input);
         }
 
         private static string Text(ComboboxInput ci)

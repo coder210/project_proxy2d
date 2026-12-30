@@ -8,14 +8,14 @@ using ProjectProxy2D.Render;
 using Button = Sloth.R2d.Button;
 using Font = Sloth.R2d.Font;
 using R2d = Sloth.R2d.R2dRenderer;
-using Slider = Sloth.R2d.Slider;
 
 namespace ProjectProxy2D.Layers
 {
     /// <summary>
     /// 模板 layers/pause_menu_layer.cpp 的 C# 层移植：
     /// 继续 / 设置 / 返回主菜单 / 退出，设置页含音乐与音效滑块。
-    /// 按钮与滑块使用引擎 r2d 控件，面板、标题与标签仍由 Painter 绘制。
+    /// 按钮使用引擎 r2d 控件，滑块复用 UiVolumeSlider（与声音设置页一致），
+    /// 面板、标题与标签仍由 Painter 绘制。
     /// </summary>
     internal sealed class PauseLayer
     {
@@ -52,8 +52,8 @@ namespace ProjectProxy2D.Layers
         private Button _settingsBackButton;
         private Button _debugButton;
         private Button _collisionButton;
-        private Slider _bgmSlider;
-        private Slider _sfxSlider;
+        private UiVolumeSlider _bgmSlider;
+        private UiVolumeSlider _sfxSlider;
 
         public bool IsOpen => _page != Page.None;
         public bool ShouldPauseSim => _pauseSimOnOpen && IsOpen;
@@ -110,8 +110,7 @@ namespace ProjectProxy2D.Layers
 
             if (_page == Page.Settings)
             {
-                HandleSlider(_bgmSlider, mx, my, click, held);
-                HandleSlider(_sfxSlider, mx, my, click, held);
+                HandleSliders(input, click, held, released);
                 SyncSettingsFromSliders();
             }
 
@@ -252,8 +251,8 @@ namespace ProjectProxy2D.Layers
             _debugButton = CreateButton(DebugButton(), DebugText(), false);
             _collisionButton = CreateButton(CollisionButton(), CollisionText(), false);
 
-            _bgmSlider = CreateSlider(SliderRect(0), _app.Settings.BgmVolume);
-            _sfxSlider = CreateSlider(SliderRect(1), _app.Settings.SfxVolume);
+            _bgmSlider = new UiVolumeSlider(_app, _app.Settings.BgmVolume);
+            _sfxSlider = new UiVolumeSlider(_app, _app.Settings.SfxVolume);
         }
 
         private Button CreateButton(UiRect rect, string text, bool danger)
@@ -273,20 +272,6 @@ namespace ProjectProxy2D.Layers
             return button;
         }
 
-        private Slider CreateSlider(UiRect rect, float initial)
-        {
-            Slider slider = Sloth.R2d.Slider.Create(_app.R2d,
-                rect.X / _app.Width, rect.Y / _app.Height,
-                rect.W / _app.Width, rect.H / _app.Height,
-                0f, 1f, initial);
-            Sloth.R2d.Slider.SetColorU32(slider, 0, Rgba(UiPalette.LineR, UiPalette.LineG, UiPalette.LineB));
-            Sloth.R2d.Slider.SetColorU32(slider, 1, Rgba(UiPalette.InkR, UiPalette.InkG, UiPalette.InkB));
-            Sloth.R2d.Slider.SetColorU32(slider, 2, Rgba(UiPalette.CardR, UiPalette.CardG, UiPalette.CardB));
-            Sloth.R2d.Slider.SetColorU32(slider, 3, Rgba(UiPalette.AccentR, UiPalette.AccentG, UiPalette.AccentB));
-            SyncSlider(slider, rect);
-            return slider;
-        }
-
         private void SyncControlLayout()
         {
             SyncButton(_resumeButton, ResumeButton());
@@ -298,8 +283,6 @@ namespace ProjectProxy2D.Layers
             SyncButton(_settingsBackButton, SettingsBackButton());
             SyncButton(_debugButton, DebugButton());
             SyncButton(_collisionButton, CollisionButton());
-            SyncSlider(_bgmSlider, SliderRect(0));
-            SyncSlider(_sfxSlider, SliderRect(1));
         }
 
         private void SyncButton(Button button, UiRect rect)
@@ -308,12 +291,6 @@ namespace ProjectProxy2D.Layers
             Sloth.R2d.Button.SetPosition(button, rect.X, rect.Y);
             Sloth.R2d.Button.SetSize(button, rect.W, rect.H);
             Sloth.R2d.Button.SetTextOffset(button, 0f, 0f);
-        }
-
-        private static void SyncSlider(Slider slider, UiRect rect)
-        {
-            if (slider == null) return;
-            Sloth.R2d.Slider.SetRect(slider, rect.X, rect.Y, rect.W, rect.H);
         }
 
         private static bool ButtonPressed(Button button, float mx, float my)
@@ -326,19 +303,39 @@ namespace ProjectProxy2D.Layers
             if (button != null) Sloth.R2d.Button.IsHovered(button, mx, my);
         }
 
-        private void HandleSlider(Slider slider, float mx, float my, bool click, bool held)
+        private void HandleSliders(InputFrame input, bool click, bool held, bool released)
         {
-            if (slider == null) return;
-            Sloth.R2d.Slider.IsHovered(slider, mx, my);
-            if (click) Sloth.R2d.Slider.IsPressed(slider, mx, my);
-            if (held) Sloth.R2d.Slider.DragMove(slider, mx, my);
+            float mx = input.MouseX;
+            float my = input.MouseY;
+            float s = Scale;
+
+            UiRect bgm = SliderRect(0);
+            UiRect sfx = SliderRect(1);
+            _bgmSlider.UpdateHover(bgm.X, bgm.Y, bgm.W, bgm.H, mx, my, s);
+            _sfxSlider.UpdateHover(sfx.X, sfx.Y, sfx.W, sfx.H, mx, my, s);
+
+            if (click)
+            {
+                if (_bgmSlider.IsHovered) { _bgmSlider.OnPress(bgm.X, bgm.W, mx, s); _sfxSlider.SetPressed(false); }
+                else if (_sfxSlider.IsHovered) { _sfxSlider.OnPress(sfx.X, sfx.W, mx, s); _bgmSlider.SetPressed(false); }
+            }
+            else if (held)
+            {
+                if (_bgmSlider.IsDragging) _bgmSlider.OnDrag(bgm.X, bgm.W, mx, s);
+                if (_sfxSlider.IsDragging) _sfxSlider.OnDrag(sfx.X, sfx.W, mx, s);
+            }
+            if (released)
+            {
+                _bgmSlider.SetPressed(false);
+                _sfxSlider.SetPressed(false);
+            }
         }
 
         private void SyncSettingsFromSliders()
         {
             if (_bgmSlider != null)
             {
-                float v = Sloth.R2d.Slider.GetValue(_bgmSlider);
+                float v = _bgmSlider.Value;
                 if (Math.Abs(v - _app.Settings.BgmVolume) >= 0.001f)
                 {
                     _app.Settings.BgmVolume = v;
@@ -349,7 +346,7 @@ namespace ProjectProxy2D.Layers
 
             if (_sfxSlider != null)
             {
-                float v = Sloth.R2d.Slider.GetValue(_sfxSlider);
+                float v = _sfxSlider.Value;
                 if (Math.Abs(v - _app.Settings.SfxVolume) >= 0.001f)
                 {
                     _app.Settings.SfxVolume = v;
@@ -370,23 +367,13 @@ namespace ProjectProxy2D.Layers
             ButtonSetPressed(_settingsBackButton, false);
             ButtonSetPressed(_debugButton, false);
             ButtonSetPressed(_collisionButton, false);
-            SliderSetPressed(_bgmSlider, false);
-            SliderSetPressed(_sfxSlider, false);
+            _bgmSlider?.SetPressed(false);
+            _sfxSlider?.SetPressed(false);
         }
 
         private static void ButtonSetPressed(Button button, bool pressed)
         {
             if (button != null) Sloth.R2d.Button.SetPressed(button, pressed);
-        }
-
-        private static void SliderSetPressed(Slider slider, bool pressed)
-        {
-            if (slider != null) Sloth.R2d.Slider.SetPressed(slider, pressed);
-        }
-
-        private static uint Rgba(int r, int g, int b)
-        {
-            return ((uint)(byte)r << 24) | ((uint)(byte)g << 16) | ((uint)(byte)b << 8) | 255u;
         }
 
         public void Render()
@@ -431,17 +418,21 @@ namespace ProjectProxy2D.Layers
 
             if (_page == Page.Settings)
             {
-                UiRect panel = PanelRect(300f, 272f);
+                UiRect panel = PanelRect(SettingsPanelW, SettingsPanelH);
                 DrawPanel(panel);
                 DrawTextCentered(_app.Content.FontBig, "设 置",
                                  panel.X + panel.W * 0.5f, panel.Y + 16f * s,
                                  InkR, InkG, InkB);
-                DrawText(_app.Content.FontBig, "音乐", panel.X + 22f * s, panel.Y + 64f * s,
+                DrawText(_app.Content.FontBig, "音乐",
+                         panel.X + SettingsPadX * s, panel.Y + SettingsRowLabelY0 * s,
                          InkR, InkG, InkB);
-                DrawText(_app.Content.FontBig, "音效", panel.X + 22f * s, panel.Y + 112f * s,
+                DrawText(_app.Content.FontBig, "音效",
+                         panel.X + SettingsPadX * s, panel.Y + SettingsRowLabelY1 * s,
                          InkR, InkG, InkB);
-                Sloth.R2d.Slider.Draw(_bgmSlider);
-                Sloth.R2d.Slider.Draw(_sfxSlider);
+                UiRect bgm = SliderRect(0);
+                UiRect sfx = SliderRect(1);
+                _bgmSlider.Draw(bgm.X, bgm.Y, bgm.W, bgm.H);
+                _sfxSlider.Draw(sfx.X, sfx.Y, sfx.W, sfx.H);
                 UpdateDebugButtonText();
                 UpdateCollisionButtonText();
                 Sloth.R2d.Button.Draw(_debugButton);
@@ -453,27 +444,55 @@ namespace ProjectProxy2D.Layers
         // 模板 draw_panel / ink 色值。
         private const int InkR = 28, InkG = 28, InkB = 32;
 
-        private UiRect PanelRect(float designW, float designH)
+        // 设置页统一栅格（设计稿 480×320 口径）：面板 300×272，内容左右各留 24。
+        // 标签左缘 24、轨道/按钮右缘 276 对齐到同两条竖线；纵向按均匀节奏排布。
+        private const float SettingsPanelW = 300f;
+        private const float SettingsPanelH = 272f;
+        private const float SettingsPadX = 24f;
+        private const float SettingsTrackLeft = 84f;   // 标签(24..72) 后留 12 间距
+        private const float SettingsTrackCenter0 = 74f; // 音乐行中心
+        private const float SettingsTrackCenter1 = 118f;// 音效行中心
+        private const float SettingsRowLabelY0 = 62f;   // FontBig 24 高，中心与轨道 74 对齐
+        private const float SettingsRowLabelY1 = 106f;  // 中心与轨道 118 对齐
+        private const float SettingsDebugY = 142f;
+        private const float SettingsCollisionY = 182f;
+        private const float SettingsSwitchH = 30f;
+        private const float SettingsBackH = 30f;
+        private const float SettingsBackBottomGap = 16f;
+
+        private UiRect PanelRect(float designW, float designH) =>
+            PanelRect(_app, designW, designH);
+
+        private static UiRect PanelRect(GameApp app, float designW, float designH)
         {
-            float s = Scale;
+            float s = app.Height / 320.0f;
             float w = designW * s;
             float h = designH * s;
-            return new UiRect((_app.Width - w) * 0.5f, (_app.Height - h) * 0.5f, w, h);
+            return new UiRect((app.Width - w) * 0.5f, (app.Height - h) * 0.5f, w, h);
         }
 
-        private UiRect ResumeButton()
+        private UiRect ResumeButton() => ResumeButton(_app);
+
+        private static UiRect ResumeButton(GameApp app)
         {
-            UiRect p = PanelRect(230f, 268f);
-            float s = Scale;
+            UiRect p = PanelRect(app, 230f, 268f);
+            float s = app.Height / 320.0f;
             float bw = 190f * s, bh = 40f * s;
             return new UiRect(p.X + (p.W - bw) * 0.5f, p.Y + 66f * s, bw, bh);
         }
 
         private UiRect SettingsButton()
         {
-            UiRect b = ResumeButton();
-            float s = Scale;
-            return new UiRect(b.X, b.Y + 52f * s, b.W, b.H);
+            SettingsButton(_app, out float x, out float y, out float w, out float h);
+            return new UiRect(x, y, w, h);
+        }
+
+        internal static void SettingsButton(GameApp app,
+                                            out float x, out float y, out float w, out float h)
+        {
+            UiRect b = ResumeButton(app);
+            float s = app.Height / 320.0f;
+            x = b.X; y = b.Y + 52f * s; w = b.W; h = b.H;
         }
 
         private UiRect MainMenuButton()
@@ -504,38 +523,50 @@ namespace ProjectProxy2D.Layers
             return new UiRect(p.X + p.W - 120f * s, p.Y + p.H - 56f * s, 96f * s, 36f * s);
         }
 
+        /// <summary>设置页音量滑条轨道：与「音乐/音效」标签（y=64/112、FontBig 约 24 高）垂直居中对齐。</summary>
         private UiRect SliderRect(int index)
         {
-            UiRect p = PanelRect(300f, 272f);
-            float s = Scale;
-            return new UiRect(p.X + 70f * s,
-                              p.Y + (index == 0 ? 70f : 118f) * s,
-                              p.W - 100f * s, 18f * s);
+            SliderRect(_app, index, out float x, out float y, out float w, out float h);
+            return new UiRect(x, y, w, h);
+        }
+
+        internal static void SliderRect(GameApp app, int index,
+                                        out float x, out float y, out float w, out float h)
+        {
+            UiRect p = PanelRect(app, SettingsPanelW, SettingsPanelH);
+            float s = app.Height / 320.0f;
+            h = UiVolumeSlider.TrackH * s;
+            float centerY = p.Y + (index == 0 ? SettingsTrackCenter0 : SettingsTrackCenter1) * s;
+            x = p.X + SettingsTrackLeft * s;
+            y = centerY - h * 0.5f;
+            w = p.W - (SettingsTrackLeft + SettingsPadX) * s;
         }
 
         private UiRect SettingsBackButton()
         {
-            UiRect p = PanelRect(300f, 272f);
+            UiRect p = PanelRect(SettingsPanelW, SettingsPanelH);
             float s = Scale;
-            float bw = 100f * s, bh = 34f * s;
+            float bw = 100f * s, bh = SettingsBackH * s;
             return new UiRect(p.X + (p.W - bw) * 0.5f,
-                              p.Y + p.H - bh - 16f * s, bw, bh);
+                              p.Y + p.H - bh - SettingsBackBottomGap * s, bw, bh);
         }
 
         /// <summary>模板 pause_menu_layer：设置页「调试信息」开关，位于滑块下方。</summary>
         private UiRect DebugButton()
         {
-            UiRect p = PanelRect(300f, 272f);
+            UiRect p = PanelRect(SettingsPanelW, SettingsPanelH);
             float s = Scale;
-            return new UiRect(p.X + 24f * s, p.Y + 142f * s, p.W - 48f * s, 26f * s);
+            return new UiRect(p.X + SettingsPadX * s, p.Y + SettingsDebugY * s,
+                              p.W - 2f * SettingsPadX * s, SettingsSwitchH * s);
         }
 
         /// <summary>设置页「显示碰撞框」开关，紧接在调试信息下方。</summary>
         private UiRect CollisionButton()
         {
-            UiRect p = PanelRect(300f, 272f);
+            UiRect p = PanelRect(SettingsPanelW, SettingsPanelH);
             float s = Scale;
-            return new UiRect(p.X + 24f * s, p.Y + 172f * s, p.W - 48f * s, 26f * s);
+            return new UiRect(p.X + SettingsPadX * s, p.Y + SettingsCollisionY * s,
+                              p.W - 2f * SettingsPadX * s, SettingsSwitchH * s);
         }
 
         private string DebugText()
@@ -602,8 +633,8 @@ namespace ProjectProxy2D.Layers
             Free(_settingsBackButton, Sloth.R2d.Button.Destroy);
             Free(_debugButton, Sloth.R2d.Button.Destroy);
             Free(_collisionButton, Sloth.R2d.Button.Destroy);
-            Free(_bgmSlider, Sloth.R2d.Slider.Destroy);
-            Free(_sfxSlider, Sloth.R2d.Slider.Destroy);
+            _bgmSlider = null;
+            _sfxSlider = null;
             _resumeButton = null;
             _settingsButton = null;
             _mainMenuButton = null;
@@ -613,8 +644,6 @@ namespace ProjectProxy2D.Layers
             _settingsBackButton = null;
             _debugButton = null;
             _collisionButton = null;
-            _bgmSlider = null;
-            _sfxSlider = null;
             if (_input != null) _input.ClearAll();
         }
 
