@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Text.Json;
 
 namespace ProjectProxy2D.Config
@@ -58,9 +57,8 @@ namespace ProjectProxy2D.Config
             _loaded = true;
             try
             {
-                string path = AssetPaths.Resolve("data/weapons.json");
-                if (!File.Exists(path)) return;
-                using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path)))
+                if (!AssetPaths.Exists("data/weapons.json")) return;
+                using (JsonDocument doc = JsonDocument.Parse(AssetPaths.ReadText("data/weapons.json")))
                 {
                     JsonElement root = doc.RootElement;
                     JsonElement v;

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Text;
 using ProjectProxy2D.Config;
 using ProjectProxy2D.World;
@@ -94,7 +93,7 @@ namespace ProjectProxy2D.Scenes
 
         private static bool LevelMapAvailable(int level)
         {
-            return File.Exists(AssetPaths.Resolve(Path.Combine("levels", "level" + level + ".tmj")));
+            return AssetPaths.Exists("levels/level" + level + ".tmj");
         }
 
         private static int LevelEnemyTotal(int level) => 100;

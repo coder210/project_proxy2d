@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using ProjectProxy2D.Config;
 using Tilemap = Sloth.Scene.Tilemap;
 using TilemapObjectLayer = Sloth.Scene.TilemapObjectLayer;
@@ -48,12 +47,11 @@ namespace ProjectProxy2D.World
             if (Cache[level] != null) return Cache[level];
 
             var w = new LevelMap { Level = level };
-            string path = AssetPaths.Resolve(
-                Path.Combine("levels", "level" + level.ToString(CultureInfo.InvariantCulture) + ".tmj"));
-            // .tmj 的解析交给 joy 的 Tiled JSON 加载器（joy_scene_tilemap_load_file_json），
+            string path = "levels/level" + level.ToString(CultureInfo.InvariantCulture) + ".tmj";
+            // .tmj 的解析交给 joy 的 Tiled JSON 加载器（走 SDL IO，安卓直读 APK assets），
             // 本类只负责把对象层栅格化成游戏用的字符格网。
             Tilemap tm = null;
-            if (File.Exists(path))
+            if (AssetPaths.Exists(path))
             {
                 try
                 {
@@ -90,7 +88,7 @@ namespace ProjectProxy2D.World
             // 句柄留给渲染器（GameScene 用 JtilemapRenderLayer 画 Background/Foreground）。
             w.Tilemap = tm;
             // 本工程的关卡都引用 ../tilesheet.png（渲染器清洗后是 tilesheet.png）。
-            w.TileArtAvailable = File.Exists(AssetPaths.Resolve("tilesheet.png"));
+            w.TileArtAvailable = AssetPaths.Exists("tilesheet.png");
 
             Cache[level] = w;
             return w;

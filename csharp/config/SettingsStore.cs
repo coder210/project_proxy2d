@@ -1,6 +1,6 @@
 using System;
 using System.Globalization;
-using System.IO;
+using System.Text;
 
 namespace ProjectProxy2D.Config
 {
@@ -28,14 +28,13 @@ namespace ProjectProxy2D.Config
         {
             try
             {
-                using (var w = new StreamWriter(FilePath, false))
-                {
-                    w.Write("server_ip=" + ServerIp + "\n");
-                    w.Write("server_port=" + ServerPort.ToString(CultureInfo.InvariantCulture) + "\n");
-                    w.Write("bgm_volume=" + BgmVolume.ToString("0.000000", CultureInfo.InvariantCulture) + "\n");
-                    w.Write("sfx_volume=" + SfxVolume.ToString("0.000000", CultureInfo.InvariantCulture) + "\n");
-                    w.Write("show_collision=" + (ShowCollision ? 1 : 0) + "\n");
-                }
+                var sb = new StringBuilder();
+                sb.Append("server_ip=").Append(ServerIp).Append('\n');
+                sb.Append("server_port=").Append(ServerPort.ToString(CultureInfo.InvariantCulture)).Append('\n');
+                sb.Append("bgm_volume=").Append(BgmVolume.ToString("0.000000", CultureInfo.InvariantCulture)).Append('\n');
+                sb.Append("sfx_volume=").Append(SfxVolume.ToString("0.000000", CultureInfo.InvariantCulture)).Append('\n');
+                sb.Append("show_collision=").Append(ShowCollision ? 1 : 0).Append('\n');
+                AssetPaths.WriteText(FilePath, sb.ToString());
             }
             catch (Exception ex)
             {
@@ -47,8 +46,8 @@ namespace ProjectProxy2D.Config
         {
             try
             {
-                if (!File.Exists(FilePath)) return;
-                foreach (string raw in File.ReadAllLines(FilePath))
+                if (!AssetPaths.Exists(FilePath)) return;
+                foreach (string raw in AssetPaths.ReadLines(FilePath))
                 {
                     int eq = raw.IndexOf('=');
                     if (eq <= 0) continue;

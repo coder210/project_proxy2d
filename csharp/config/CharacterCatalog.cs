@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Text.Json;
 
 namespace ProjectProxy2D.Config
@@ -117,9 +116,8 @@ namespace ProjectProxy2D.Config
             AddBuiltinDefault();
             try
             {
-                string path = AssetPaths.Resolve("data/characters.json");
-                if (!File.Exists(path)) return;
-                using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path)))
+                if (!AssetPaths.Exists("data/characters.json")) return;
+                using (JsonDocument doc = JsonDocument.Parse(AssetPaths.ReadText("data/characters.json")))
                 {
                     var parsed = new List<CharacterDef>();
                     foreach (JsonProperty ch in doc.RootElement.EnumerateObject())

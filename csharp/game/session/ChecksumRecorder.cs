@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ProjectProxy2D.Config;
 using ProjectProxy2D.Net;
 
 namespace ProjectProxy2D.Game.Session
@@ -87,7 +88,7 @@ namespace ProjectProxy2D.Game.Session
                       .Append(r.Inputs).Append('\t')
                       .Append(r.Entities).Append('\n');
                 }
-                System.IO.File.WriteAllText(logTag, sb.ToString());
+                AssetPaths.WriteText(AssetPaths.Resolve(logTag), sb.ToString());
                 Sloth.Host.log("[net] checksum log written: " + logTag +
                              " records=" + _records.Count);
             }

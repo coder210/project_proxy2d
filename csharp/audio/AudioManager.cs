@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using ProjectProxy2D.Config;
 using AudioBgm = Sloth.Audio.AudioBgm;
 using AudioShot = Sloth.Audio.AudioShot;
@@ -226,17 +225,22 @@ namespace ProjectProxy2D.Audio
         }
 
         // 按扩展名分派解码器：audio_shot_create 只能读 WAV，ogg/mp3/flac 走各自变体。
+        private static string Ext(string path)
+        {
+            int dot = path.LastIndexOf('.');
+            return dot < 0 ? string.Empty : path.Substring(dot).ToLowerInvariant();
+        }
+
         private static AudioShot CreateShot(string relative, uint device)
         {
-            string path = AssetPaths.Resolve(relative);
             try
             {
-                switch (Path.GetExtension(path).ToLowerInvariant())
+                switch (Ext(relative))
                 {
-                    case ".ogg": return Sloth.Audio.Shot.CreateOgg(path, device);
-                    case ".mp3": return Sloth.Audio.Shot.CreateMp3(path, device);
-                    case ".flac": return Sloth.Audio.Shot.CreateFlac(path, device);
-                    default: return Sloth.Audio.Shot.Create(path, device);
+                    case ".ogg": return Sloth.Audio.Shot.CreateOgg(relative, device);
+                    case ".mp3": return Sloth.Audio.Shot.CreateMp3(relative, device);
+                    case ".flac": return Sloth.Audio.Shot.CreateFlac(relative, device);
+                    default: return Sloth.Audio.Shot.Create(relative, device);
                 }
             }
             catch (Exception)
@@ -248,15 +252,14 @@ namespace ProjectProxy2D.Audio
 
         private static AudioBgm CreateBgm(string relative, uint device)
         {
-            string path = AssetPaths.Resolve(relative);
             try
             {
-                switch (Path.GetExtension(path).ToLowerInvariant())
+                switch (Ext(relative))
                 {
-                    case ".ogg": return Sloth.Audio.Bgm.CreateOgg(path, device);
-                    case ".mp3": return Sloth.Audio.Bgm.CreateMp3(path, device);
-                    case ".flac": return Sloth.Audio.Bgm.CreateFlac(path, device);
-                    default: return Sloth.Audio.Bgm.Create(path, device);
+                    case ".ogg": return Sloth.Audio.Bgm.CreateOgg(relative, device);
+                    case ".mp3": return Sloth.Audio.Bgm.CreateMp3(relative, device);
+                    case ".flac": return Sloth.Audio.Bgm.CreateFlac(relative, device);
+                    default: return Sloth.Audio.Bgm.Create(relative, device);
                 }
             }
             catch (Exception)

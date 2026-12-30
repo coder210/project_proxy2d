@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
+using System.Text;
 using ProjectProxy2D.Config;
 
 namespace ProjectProxy2D.Input
@@ -276,12 +276,11 @@ namespace ProjectProxy2D.Input
         {
             try
             {
-                using (var w = new StreamWriter(FilePath, false))
-                {
-                    w.Write("v=" + Version.ToString(CultureInfo.InvariantCulture) + "\n");
-                    WriteSection(w, "[keyboard]", _keyboard);
-                    WriteSection(w, "[gamepad]", _gamepad);
-                }
+                var sb = new StringBuilder();
+                sb.Append("v=").Append(Version.ToString(CultureInfo.InvariantCulture)).Append('\n');
+                WriteSection(sb, "[keyboard]", _keyboard);
+                WriteSection(sb, "[gamepad]", _gamepad);
+                AssetPaths.WriteText(FilePath, sb.ToString());
             }
             catch (Exception ex)
             {
@@ -289,21 +288,21 @@ namespace ProjectProxy2D.Input
             }
         }
 
-        private static void WriteSection(StreamWriter w, string header,
+        private static void WriteSection(StringBuilder sb, string header,
                                          Dictionary<InputAction, List<InputBinding>> map)
         {
-            w.Write(header + "\n");
+            sb.Append(header).Append('\n');
             foreach (InputAction action in Enum.GetValues(typeof(InputAction)))
             {
                 if (action == InputAction.Count) continue;
                 if (!map.TryGetValue(action, out List<InputBinding> list) || list.Count == 0) continue;
-                var text = new System.Text.StringBuilder();
+                var text = new StringBuilder();
                 for (int i = 0; i < list.Count; i++)
                 {
                     if (i > 0) text.Append('|');
                     text.Append(list[i].Serialize());
                 }
-                w.Write(action.ToString().ToLowerInvariant() + "=" + text + "\n");
+                sb.Append(action.ToString().ToLowerInvariant()).Append('=').Append(text).Append('\n');
             }
         }
 
@@ -311,13 +310,13 @@ namespace ProjectProxy2D.Input
         {
             try
             {
-                if (!File.Exists(FilePath)) return;
+                if (!AssetPaths.Exists(FilePath)) return;
                 int version = 0;
                 bool legacy = false;
                 InputDevice section = InputDevice.Keyboard;
                 bool inSection = false;
 
-                foreach (string raw in File.ReadAllLines(FilePath))
+                foreach (string raw in AssetPaths.ReadLines(FilePath))
                 {
                     string line = raw.Trim();
                     if (line.Length == 0) continue;

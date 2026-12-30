@@ -170,7 +170,7 @@ namespace ProjectProxy2D.Smoke
                             string icon = UiIcons.PathFor(b);
                             Check(!string.IsNullOrEmpty(icon),
                                   "missing icon mapping for " + b.DisplayName);
-                            Check(File.Exists(AssetPaths.Resolve(icon)),
+                            Check(AssetPaths.Exists(icon),
                                   "missing icon file for " + b.DisplayName + ": " + icon);
                             Check(app.Content.Icon(icon) != null, "failed to load icon: " + icon);
                         }
@@ -185,11 +185,39 @@ namespace ProjectProxy2D.Smoke
                     Painter.FieldTexturePath,
                     Painter.DropdownTexturePath,
                     Painter.CardSelectedTexturePath,
-                    "sprites/ui/uipack/grey/arrow_basic_e_dark.png" })
+                    "sprites/ui/uipack/grey/arrow_basic_e_dark.png",
+                    AudioSettingsScene.SliderGrooveTexturePath,
+                    AudioSettingsScene.SliderThumbTexturePath,
+                    AudioSettingsScene.SliderThumbHoverTexturePath })
                 {
-                    Check(File.Exists(AssetPaths.Resolve(path)), "missing UI texture: " + path);
+                    Check(AssetPaths.Exists(path), "missing UI texture: " + path);
                     Check(app.Content.Icon(path) != null, "failed to load UI texture: " + path);
                 }
+
+                stage = "audio-slider";
+                // 音量滑条按 5% 一档吸附（20 档），点击 63% 处应落到 65%，而非线性 63%。
+                app.Scenes.Push(new AudioSettingsScene(app));
+                Sloth.Core.InputState.Reset();
+                AudioSettingsScene.SliderRect(app, 0, out float slx, out float sly,
+                                              out float slw, out float slh);
+                // 轨道与右侧 "100%" 之间必须留白、不重叠。
+                UiLayout.Cell(app, 0, 1, out float pctCellX, out float _,
+                              out float pctCellW, out float _);
+                float pct100W = Sloth.R2d.R2dRenderer.TextMeasureW(
+                    app.R2d, app.Content.FontBig, "100%");
+                Check(slx + slw <= pctCellX + pctCellW - pct100W,
+                      "audio slider overlaps percent text");
+                // 首行 thumb 顶边与标题底边（约 y=40）之间留出呼吸间距。
+                Check(sly - AudioSettingsScene.ThumbD * 0.5f >= 48.0f,
+                      "audio slider too close to title");
+                float centerMin = slx + AudioSettingsScene.ThumbD * 0.5f;
+                float centerMax = slx + slw - AudioSettingsScene.ThumbD * 0.5f;
+                Click(app, centerMin + 0.63f * (centerMax - centerMin), sly + slh * 0.5f);
+                Check(Math.Abs(app.Settings.BgmVolume - 0.65f) < 0.0001f,
+                      "bgm slider did not snap to 5% step: " + app.Settings.BgmVolume);
+                Frame(app);
+                Check(Math.Abs(app.Settings.BgmVolume - 0.65f) < 0.0001f,
+                      "bgm slider drifted after release");
 
                 stage = "character-combat";
                 // 法师：普攻=周身 3m 范围伤害，技能=治疗自己与队友（冷却 75 tick）。
@@ -251,7 +279,7 @@ namespace ProjectProxy2D.Smoke
                 Passed = true;
                 Detail = "nav=ok ip-dots=ok ip-prefix=ok ip-save=ok port-range=ok focus=ok" +
                          " local-ips=" + count + (fallback ? " fallback=127.0.0.1" : string.Empty) +
-                         " icons=ok button-tex=ok bindings-kb+gp=ok";
+                         " icons=ok button-tex=ok audio-slider=ok bindings-kb+gp=ok";
                 Sloth.Host.log("[settings-smoke] PASS " + Detail);
                 Sloth.Host.set_exit_code(0);
             }
