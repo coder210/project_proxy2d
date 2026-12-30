@@ -1,40 +1,24 @@
 using ProjectProxy2D.Config;
+using ProjectProxy2D.Game.Components;
+using ProjectProxy2D.Game.Rules;
 using ProjectProxy2D.World;
 
-using ProjectProxy2D.Game.Components;
 namespace ProjectProxy2D.Game.Systems
 {
     /// <summary>
     /// EnemyComponent 的行为：AI 状态机 + A* 追击 + 近战攻击。
-    /// 全部只读写传入的组件与世界，不持有实体状态。
+    /// 只调用纯规则与读写组件/世界，不调用其它 System。
     /// </summary>
     internal static class EnemySystem
     {
         private static readonly Fp ArriveThreshold = Sloth.Math.Fixed.FromFloat(GameConfig.AiArriveThreshold);
         private static readonly Fp Two = Sloth.Math.Fixed.FromInt(2);
 
-        /// <summary>
-        /// 快照恢复 AI 与寻路状态（位置/血量/无敌/击退由 ActorSystem.RestoreState 恢复）。
-        /// 路径必须一并恢复，否则客户端会在 loading 后按不同时刻重新寻路，造成永久位置偏移。
-        /// </summary>
-        public static void RestoreState(EnemyComponent e, int aiState, int aiTimer,
-                                        Fp targetX, Fp targetY, int attackTimer,
-                                        int targetGx, int targetGy, int pathIndex,
-                                        bool pathDirty, int repathCooldown, int[] path)
+        /// <summary>统一系统入口（对应模板 ai + pathfinding system）：遍历本类实体。</summary>
+        public static void TickAll(BattleWorld world)
         {
-            e.AiState = aiState;
-            e.AiTimer = aiTimer;
-            e.AttackTimer = attackTimer;
-            e.TargetX = targetX;
-            e.TargetY = targetY;
-            e.TargetGx = targetGx;
-            e.TargetGy = targetGy;
-
-            e.Path.Clear();
-            if (path != null && path.Length > 0) e.Path.AddRange(path);
-            e.PathIndex = pathIndex;
-            e.PathDirty = pathDirty;
-            e.RepathCooldown = repathCooldown;
+            for (int i = 0; i < world.Enemies.Count; i++)
+                Tick(world.Enemies[i], world);
         }
 
         public static void Tick(EnemyComponent e, BattleWorld world)
@@ -56,7 +40,7 @@ namespace ProjectProxy2D.Game.Systems
                 if (e.AttackTimer == 0)
                 {
                     e.AttackTimer = GameConfig.AttackDuration;
-                    PlayerSystem.TakeDamage(target, GameConfig.EnemyMeleeDamage);
+                    CombatRules.TakePlayerDamage(target, GameConfig.EnemyMeleeDamage);
                 }
                 return;
             }
@@ -88,7 +72,7 @@ namespace ProjectProxy2D.Game.Systems
                 PlayerComponent p = world.Players[i];
                 if (p.Dead) continue;
 
-                Fp dist = ActorSystem.DistanceSqTopLeftTo(e, p);
+                Fp dist = GeometryRules.DistanceSqTopLeftTo(e, p);
                 if (best == null || dist < bestDist)
                 {
                     best = p;
@@ -163,19 +147,35 @@ namespace ProjectProxy2D.Game.Systems
 
             Fp adx = Sloth.Math.Fixed.Abs(dx);
             Fp ady = Sloth.Math.Fixed.Abs(dy);
-            if (adx <= e.MoveStep && ady <= e.MoveStep)
+            bool arrive = adx <= e.MoveStep && ady <= e.MoveStep;
+            Fp stepX = 0;
+            Fp stepY = 0;
+            if (arrive)
             {
-                e.X = tx;
-                e.Y = ty;
-                e.PathIndex++;
+                stepX = dx;
+                stepY = dy;
             }
             else if (adx > ady)
             {
-                e.X = dx > 0 ? Sloth.Math.Fixed.Add(e.X, e.MoveStep) : Sloth.Math.Fixed.Sub(e.X, e.MoveStep);
+                stepX = dx > 0 ? e.MoveStep : Sloth.Math.Fixed.Sub(0, e.MoveStep);
             }
             else
             {
-                e.Y = dy > 0 ? Sloth.Math.Fixed.Add(e.Y, e.MoveStep) : Sloth.Math.Fixed.Sub(e.Y, e.MoveStep);
+                stepY = dy > 0 ? e.MoveStep : Sloth.Math.Fixed.Sub(0, e.MoveStep);
+            }
+
+            // 击退贴墙后坐标可能带小数，寻路直写坐标会擦进墙角；统一走撞墙即停的 Move。
+            Fp oldX = e.X;
+            Fp oldY = e.Y;
+            MovementRules.Move(e, map, stepX, stepY);
+            if (arrive && e.X == tx && e.Y == ty)
+            {
+                e.PathIndex++;
+            }
+            else if (e.X == oldX && e.Y == oldY)
+            {
+                e.PathDirty = true;
+                e.RepathCooldown = 0;
             }
         }
 

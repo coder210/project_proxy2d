@@ -53,6 +53,13 @@ namespace ProjectProxy2D
                 return;
             }
 
+            // 击退贴墙穿墙回归：纯逻辑定点模拟，不进入游戏流程。
+            if (GameEnv.Get("PROXY2D_WALL_SMOKE") == "1")
+            {
+                WallSmokeCheck.Run();
+                return;
+            }
+
             _app = new GameApp(width, height, smokeFrames);
             if (smokeFrames > 0) BindingSmokeCheck.Run();
             _app.Initialize();

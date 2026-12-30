@@ -1,11 +1,13 @@
 using ProjectProxy2D.Config;
-
 using ProjectProxy2D.Game.Components;
+using ProjectProxy2D.Game.Rules;
+
 namespace ProjectProxy2D.Game.Systems
 {
     /// <summary>
     /// BulletComponent 的行为：按秒速度推进，扫掠检测敌人 AABB 与墙体。
     /// 命中/撞墙后先保留一个 tick 供渲染，再移除。
+    /// 只调用纯规则与读写组件/世界，不调用其它 System。
     /// </summary>
     internal static class BulletSystem
     {
@@ -13,10 +15,11 @@ namespace ProjectProxy2D.Game.Systems
         private static readonly Fp Half = Sloth.Math.Fixed.FromFloat(0.5f);
         private static readonly Fp Dt = Sloth.Math.Fixed.FromFloat(GameConfig.FixedTimestep);
 
-        public static void BeginTick(BulletComponent b)
+        /// <summary>统一系统入口（对应模板 bullet_system）：遍历本类实体。</summary>
+        public static void TickAll(BattleWorld world)
         {
-            b.PrevX = b.X;
-            b.PrevY = b.Y;
+            for (int i = 0; i < world.Bullets.Count; i++)
+                Tick(world.Bullets[i], world);
         }
 
         public static void Tick(BulletComponent b, BattleWorld world)
@@ -92,12 +95,12 @@ namespace ProjectProxy2D.Game.Systems
                 Fp rw = Sloth.Math.Fixed.Add(enemy.Width, Sloth.Math.Fixed.Mul(pad, Two));
                 Fp rh = Sloth.Math.Fixed.Add(enemy.Height, Sloth.Math.Fixed.Mul(pad, Two));
 
-                if (!SegmentHitsRect(startCx, startCy, endCx, endCy, rx, ry, rw, rh)) continue;
+                if (!GeometryRules.SegmentHitsRect(startCx, startCy, endCx, endCy, rx, ry, rw, rh)) continue;
 
-                ActorSystem.TakeDamage(enemy, b.Damage);
+                CombatRules.TakeDamage(enemy, b.Damage);
                 if (b.Knockback > 0 && b.KnockbackTicks > 0)
                 {
-                    ActorSystem.ApplyKnockback(enemy, ux, uy, b.Knockback, b.KnockbackTicks);
+                    CombatRules.ApplyKnockback(enemy, ux, uy, b.Knockback, b.KnockbackTicks);
                 }
 
                 if (!b.Pierce)
@@ -116,40 +119,6 @@ namespace ProjectProxy2D.Game.Systems
             Fp wx = Sloth.Math.Fixed.Add(cx, Sloth.Math.Fixed.Mul(ux, halfLen));
             Fp wy = Sloth.Math.Fixed.Add(cy, Sloth.Math.Fixed.Mul(uy, halfLen));
             return world.Map.Collidable(Sloth.Math.Fixed.FloorToInt(wx), Sloth.Math.Fixed.FloorToInt(wy));
-        }
-
-        /// <summary>Liang-Barsky 线段-AABB；全部定点，避免浮点误差。</summary>
-        private static bool SegmentHitsRect(Fp ax, Fp ay, Fp bx, Fp by,
-                                            Fp rx, Fp ry, Fp rw, Fp rh)
-        {
-            Fp t0 = 0;
-            Fp t1 = Sloth.Math.Fixed.One();
-            Fp dx = Sloth.Math.Fixed.Sub(bx, ax);
-            Fp dy = Sloth.Math.Fixed.Sub(by, ay);
-
-            if (!Clip(Sloth.Math.Fixed.Sub(0, dx), Sloth.Math.Fixed.Sub(ax, rx), ref t0, ref t1)) return false;
-            if (!Clip(dx, Sloth.Math.Fixed.Sub(Sloth.Math.Fixed.Add(rx, rw), ax), ref t0, ref t1)) return false;
-            if (!Clip(Sloth.Math.Fixed.Sub(0, dy), Sloth.Math.Fixed.Sub(ay, ry), ref t0, ref t1)) return false;
-            if (!Clip(dy, Sloth.Math.Fixed.Sub(Sloth.Math.Fixed.Add(ry, rh), ay), ref t0, ref t1)) return false;
-            return true;
-        }
-
-        private static bool Clip(Fp p, Fp q, ref Fp t0, ref Fp t1)
-        {
-            if (p == 0) return q >= 0;
-
-            Fp r = Sloth.Math.Fixed.Div(q, p);
-            if (p < 0)
-            {
-                if (r > t1) return false;
-                if (r > t0) t0 = r;
-            }
-            else
-            {
-                if (r < t0) return false;
-                if (r < t1) t1 = r;
-            }
-            return true;
         }
     }
 }

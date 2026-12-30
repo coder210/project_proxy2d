@@ -1,15 +1,15 @@
 using System;
 using ProjectProxy2D.Config;
 using ProjectProxy2D.World;
-
 using ProjectProxy2D.Game.Components;
-namespace ProjectProxy2D.Game
+
+namespace ProjectProxy2D.Game.Systems
 {
     /// <summary>
     /// 模板 spawn_enemy_system + enemy_maintain_system 的 OOP 版本：
     /// 开局铺满 MaintainEnemyCount，之后死一个补一个，直到击杀配额用完。
     /// </summary>
-    internal static class EnemySpawner
+    internal static class EnemySpawnSystem
     {
         public static void SpawnInitial(BattleWorld world)
         {

@@ -1,17 +1,17 @@
 using System.Collections.Generic;
-
 using ProjectProxy2D.Game.Components;
+using ProjectProxy2D.Game.Rules;
+
 namespace ProjectProxy2D.Game.Systems
 {
     /// <summary>
-    /// 逻辑帧末尾的实体分离与清理（对应模板 separation_system / Cleanup）。
-    /// 只读写传入的 BattleWorld 列表，不持有世界状态。
+    /// 模板 separation_system：两两 AABB，沿渗透更浅的轴对半推开。
+    /// 位移统一走 MovementRules.Move，撞墙即停；不调用其它 System。
     /// </summary>
-    internal static class PhysicsSystem
+    internal static class SeparationSystem
     {
         private static readonly Fp Two = Sloth.Math.Fixed.FromInt(2);
 
-        /// <summary>模板 separation_system：两两 AABB，沿渗透更浅的轴对半推开。</summary>
         public static void SeparateEnemies(BattleWorld world)
         {
             List<EnemyComponent> alive = world.AliveEnemiesBuffer;
@@ -42,15 +42,17 @@ namespace ProjectProxy2D.Game.Systems
                         Fp half = Sloth.Math.Fixed.Div(ox, Two);
                         Fp acx = Sloth.Math.Fixed.Add(ax0, Sloth.Math.Fixed.Div(a.Width, Two));
                         Fp bcx = Sloth.Math.Fixed.Add(b.X, Sloth.Math.Fixed.Div(b.Width, Two));
+                        // 分离位移同样要撞墙即停，避免击退贴墙后把敌人挤进墙格。
+                        Fp negHalf = Sloth.Math.Fixed.Sub(0, half);
                         if (bcx >= acx)
                         {
-                            a.X = Sloth.Math.Fixed.Sub(a.X, half);
-                            b.X = Sloth.Math.Fixed.Add(b.X, half);
+                            MovementRules.Move(a, world.Map, negHalf, 0);
+                            MovementRules.Move(b, world.Map, half, 0);
                         }
                         else
                         {
-                            a.X = Sloth.Math.Fixed.Add(a.X, half);
-                            b.X = Sloth.Math.Fixed.Sub(b.X, half);
+                            MovementRules.Move(a, world.Map, half, 0);
+                            MovementRules.Move(b, world.Map, negHalf, 0);
                         }
                         ax0 = a.X;
                         ax1 = Sloth.Math.Fixed.Add(a.X, a.Width);
@@ -58,40 +60,23 @@ namespace ProjectProxy2D.Game.Systems
                     else
                     {
                         Fp half = Sloth.Math.Fixed.Div(oy, Two);
+                        Fp negHalf = Sloth.Math.Fixed.Sub(0, half);
                         Fp acy = Sloth.Math.Fixed.Add(ay0, Sloth.Math.Fixed.Div(a.Height, Two));
                         Fp bcy = Sloth.Math.Fixed.Add(b.Y, Sloth.Math.Fixed.Div(b.Height, Two));
                         if (bcy >= acy)
                         {
-                            a.Y = Sloth.Math.Fixed.Sub(a.Y, half);
-                            b.Y = Sloth.Math.Fixed.Add(b.Y, half);
+                            MovementRules.Move(a, world.Map, 0, negHalf);
+                            MovementRules.Move(b, world.Map, 0, half);
                         }
                         else
                         {
-                            a.Y = Sloth.Math.Fixed.Add(a.Y, half);
-                            b.Y = Sloth.Math.Fixed.Sub(b.Y, half);
+                            MovementRules.Move(a, world.Map, 0, half);
+                            MovementRules.Move(b, world.Map, 0, negHalf);
                         }
                         ay0 = a.Y;
                         ay1 = Sloth.Math.Fixed.Add(a.Y, a.Height);
                     }
                 }
-            }
-        }
-
-        /// <summary>回收死亡敌人并累计击杀、回收已移除的子弹。</summary>
-        public static void Cleanup(BattleWorld world)
-        {
-            for (int i = world.Enemies.Count - 1; i >= 0; i--)
-            {
-                if (world.Enemies[i].Dead)
-                {
-                    world.Enemies.RemoveAt(i);
-                    world.Kills++;
-                }
-            }
-
-            for (int i = world.Bullets.Count - 1; i >= 0; i--)
-            {
-                if (world.Bullets[i].Removed) world.Bullets.RemoveAt(i);
             }
         }
     }

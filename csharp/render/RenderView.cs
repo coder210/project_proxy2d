@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using ProjectProxy2D.Config;
-using ProjectProxy2D.Game.Systems;
+using ProjectProxy2D.Game.Components;
 using ProjectProxy2D.World;
 
 namespace ProjectProxy2D.Render

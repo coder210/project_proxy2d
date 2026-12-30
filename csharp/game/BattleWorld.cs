@@ -3,9 +3,10 @@ using ProjectProxy2D.Config;
 using ProjectProxy2D.Net;
 using ProjectProxy2D.Numerics;
 using ProjectProxy2D.World;
-
 using ProjectProxy2D.Game.Components;
+using ProjectProxy2D.Game.Rules;
 using ProjectProxy2D.Game.Systems;
+
 namespace ProjectProxy2D.Game
 {
     internal enum BattleResult
@@ -17,8 +18,10 @@ namespace ProjectProxy2D.Game
 
     /// <summary>
     /// 一局战斗的状态容器与固定步调度器（取代模板 registry + 调度骨架）。
-    /// 职责只有三件：持有全部实体与进度字段、承接命令落到世界、按固定顺序驱动各 System。
-    /// 战斗规则在 CombatSystem/各 *System，快照读写在 SnapshotMapper，物理在 PhysicsSystem。
+    /// 分层约定：
+    /// - Components/ 纯数据（字段 + 只读派生属性，不引用任何 System/Rules）
+    /// - Rules/      纯无状态规则函数（只读写入参组件/地图，不扫描实体列表）
+    /// - Systems/    业务编排（每帧按注册顺序执行，系统之间互不调用，只调用 Rules）
     /// 单机/联机都只调用 Step()，输入经 PlayerCommand 进入。
     /// </summary>
     internal sealed class BattleWorld
@@ -46,12 +49,16 @@ namespace ProjectProxy2D.Game
         // ── 复用缓冲：避免 30Hz 内每帧分配临时 List ──
         internal readonly List<EnemyComponent> AliveEnemiesBuffer = new List<EnemyComponent>();
 
+        // ── 系统调度注册表：与实体列表并列，随本局构造时装配一次 ──
+        public readonly SystemRegistry Systems = new SystemRegistry();
+
         public BattleWorld(int level, int seed)
         {
             Level = level;
             RandomSeed = seed;
             Map = LevelMap.Load(level);
             Rng = new Lcg((ulong)(uint)seed);
+            RegisterSystems();
         }
 
         /// <summary>释放本局持有的随机数句柄。</summary>
@@ -85,7 +92,7 @@ namespace ProjectProxy2D.Game
                 Slot = slot,
                 Nickname = nickname ?? string.Empty,
             };
-            PlayerSystem.RestorePosition(player, x, y);
+            PlayerRules.RestorePosition(player, x, y);
             Players.Add(player);
             return player;
         }
@@ -121,7 +128,7 @@ namespace ProjectProxy2D.Game
                 PlayerComponent player = FindPlayer(input.Conv);
                 if (player == null) continue;
 
-                PlayerSystem.SetCommand(player, new PlayerCommand(
+                PlayerRules.SetCommand(player, new PlayerCommand(
                     player.Id,
                     (uint)(input.Dir & Protocol.InputDirMask),
                     input.YawQ,
@@ -136,7 +143,7 @@ namespace ProjectProxy2D.Game
             {
                 if (Players[i].Id == command.PlayerId)
                 {
-                    PlayerSystem.SetCommand(Players[i], command);
+                    PlayerRules.SetCommand(Players[i], command);
                     return;
                 }
             }
@@ -169,50 +176,61 @@ namespace ProjectProxy2D.Game
         {
             if (Started) return;
             Started = true;
-            EnemySpawner.SpawnInitial(this);
+            Systems.RunPhase(this, Phase.OnStart);
         }
 
         // ============================================================
-        // 固定步调度
+        // 系统装配清单（对应模板 GameScene::Load 的 add_system 列表）
+        // 所有系统统一签名 void(BattleWorld)，按注册顺序执行；顺序即语义，不可调换。
         // ============================================================
 
-        /// <summary>固定 30Hz 逻辑帧；顺序与模板一致，不可调换。</summary>
+        private void RegisterSystems()
+        {
+            // OnStart：开局一次性铺初始敌人。
+            Systems.Add(Phase.OnStart, "spawn_initial", EnemySpawnSystem.SpawnInitial);
+
+            // PreUpdate：保留上一帧坐标供渲染插值（模拟前）。
+            Systems.Add(Phase.PreUpdate, "begin_tick", BeginTickSystem.BeginTickAll);
+
+            // OnUpdate：固定步玩法推进；系统之间互不调用，只经 Rules 读写数据。
+            Systems.Add(Phase.OnUpdate, "player_system", PlayerSystem.TickAll);
+            // 消费玩家本帧攻击请求（PlayerSystem 只写 PendingAttack）。
+            Systems.Add(Phase.OnUpdate, "combat_system", CombatSystem.TickAll);
+            Systems.Add(Phase.OnUpdate, "enemy_system", EnemySystem.TickAll);
+            Systems.Add(Phase.OnUpdate, "bullet_system", BulletSystem.TickAll);
+            // 模板 knockback_system：在伤害结算之后统一位移。
+            Systems.Add(Phase.OnUpdate, "knockback_system", KnockbackSystem.TickAll);
+            // 敌人两两分离；必须在 knockback 之后、collision 之前，
+            // 万一被推入墙格，随后的 collision_system 会按最小渗透方向推出。
+            Systems.Add(Phase.OnUpdate, "separation_system", SeparationSystem.SeparateEnemies);
+            Systems.Add(Phase.OnUpdate, "collision_system", CollisionSystem.ResolveWallCollisions);
+            Systems.Add(Phase.OnUpdate, "cleanup_system", CleanupSystem.Cleanup);
+
+            // PostUpdate：开局后维持刷怪并判定胜负；未开局时只推进已有实体。
+            Systems.Add(Phase.PostUpdate, "enemy_maintain", EnemySpawnSystem.Maintain);
+            Systems.Add(Phase.PostUpdate, "evaluate_result", EvaluateResult);
+        }
+
+        // ============================================================
+        // 固定步调度：只驱动阶段，具体顺序见上方清单
+        // ============================================================
+
+        /// <summary>固定 30Hz 逻辑帧；阶段顺序与模板一致，系统顺序见 RegisterSystems。</summary>
         public void Step()
         {
             FrameId++;
-
-            // 1. 保留上一帧坐标供渲染插值
-            for (int i = 0; i < Players.Count; i++) ActorSystem.BeginTick(Players[i]);
-            for (int i = 0; i < Enemies.Count; i++) ActorSystem.BeginTick(Enemies[i]);
-            for (int i = 0; i < Bullets.Count; i++) BulletSystem.BeginTick(Bullets[i]);
-
-            // 2. 各实体推进（玩家技能结算经 CombatSystem 回调本世界）
-            for (int i = 0; i < Players.Count; i++) PlayerSystem.Tick(Players[i], this);
-            for (int i = 0; i < Enemies.Count; i++) EnemySystem.Tick(Enemies[i], this);
-            for (int i = 0; i < Bullets.Count; i++) BulletSystem.Tick(Bullets[i], this);
-
-            // 3. 模板 knockback_system：在伤害结算之后统一位移
-            for (int i = 0; i < Enemies.Count; i++) ActorSystem.TickKnockback(Enemies[i], Map);
-
-            // 4. 分离与清理
-            PhysicsSystem.SeparateEnemies(this);
-            PhysicsSystem.Cleanup(this);
-
-            // 5. 开局后维持刷怪并判定胜负；未开局时只推进已有实体
-            if (Started)
-            {
-                EnemySpawner.Maintain(this);
-                EvaluateResult();
-            }
+            Systems.RunPhase(this, Phase.PreUpdate);
+            Systems.RunPhase(this, Phase.OnUpdate);
+            if (Started) Systems.RunPhase(this, Phase.PostUpdate);
         }
 
-        private void EvaluateResult()
+        private static void EvaluateResult(BattleWorld world)
         {
-            if (Result != BattleResult.None) return;
+            if (world.Result != BattleResult.None) return;
 
             // 模板胜利条件：击杀配额刷完 + 场上清空。
-            if (EnemyQuotaRemaining == 0 && Enemies.Count == 0)
-                Result = BattleResult.Victory;
+            if (world.EnemyQuotaRemaining == 0 && world.Enemies.Count == 0)
+                world.Result = BattleResult.Victory;
         }
     }
 }

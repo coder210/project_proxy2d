@@ -1,37 +1,31 @@
 using ProjectProxy2D.Config;
+using ProjectProxy2D.Game.Components;
+using ProjectProxy2D.Game.Rules;
 using ProjectProxy2D.World;
 
-using ProjectProxy2D.Game.Components;
 namespace ProjectProxy2D.Game.Systems
 {
     /// <summary>
-    /// PlayerComponent 的行为：输入命令、移动、攻击分派、死亡复活。
-    /// 全部只读写传入的组件与世界，不持有实体状态。
+    /// PlayerComponent 的输入/移动/存活编排：冷却计时、移动、死亡复活，
+    /// 攻击输入只写入 PendingAttack / AttackDir，由同帧的 CombatSystem 消费结算。
+    /// 只调用纯规则与读写组件，不调用其它 System。
     /// </summary>
     internal static class PlayerSystem
     {
         private static readonly Fp DashStepCells = Sloth.Math.Fixed.FromFloat(0.25f);
+        private static readonly Fp Half = Sloth.Math.Fixed.FromFloat(0.5f);
 
-        /// <summary>快照/加入帧恢复：直接落到指定左上角，重生点仍沿用地图出生点。</summary>
-        public static void RestorePosition(PlayerComponent p, Fp x, Fp y)
+        /// <summary>统一系统入口（对应模板 input_consume + movement）：遍历本类实体。</summary>
+        public static void TickAll(BattleWorld world)
         {
-            p.X = x;
-            p.Y = y;
-            p.PrevX = x;
-            p.PrevY = y;
-        }
-
-        public static void SetCommand(PlayerComponent p, PlayerCommand command)
-        {
-            p.MoveBits = command.MoveBits & 0x0Fu;
-            p.AimYaw = command.AimYaw;
-            p.AttackPressed = command.AttackPressed;
-            p.SkillPressed = command.SkillPressed;
+            for (int i = 0; i < world.Players.Count; i++)
+                Tick(world.Players[i], world);
         }
 
         public static void Tick(PlayerComponent p, BattleWorld world)
         {
             p.FiredKind = -1;
+            p.PendingAttack = false;
 
             if (p.Dead)
             {
@@ -63,7 +57,7 @@ namespace ProjectProxy2D.Game.Systems
                 if (left) dx = Sloth.Math.Fixed.Sub(dx, step);
                 if (right) dx = Sloth.Math.Fixed.Add(dx, step);
 
-                ActorSystem.Move(p, world.Map, dx, dy);
+                MovementRules.Move(p, world.Map, dx, dy);
 
                 if (dx < 0) p.FaceDir = 1;
                 else if (dx > 0) p.FaceDir = 2;
@@ -91,63 +85,22 @@ namespace ProjectProxy2D.Game.Systems
             p.AttackTimer = GameConfig.AttackDuration;
             p.AttackSkill = skill ? 1 : 0;
             // 与模板 input_consume_input_system 一致：移动中锁定当前方向，站桩沿用身体朝向。
-            p.AttackDir = p.MoveBits != 0 ? InputToDir(p.MoveBits) : p.FaceDir;
+            p.AttackDir = p.MoveBits != 0 ? PlayerRules.InputToDir(p.MoveBits) : p.FaceDir;
             if (cooldown > 0) return;
 
-            switch (combat.Mode)
-            {
-                case CombatMode.Heal:
-                    CombatSystem.PlayerHeal(world, p, combat);
-                    break;
+            // 盾撞的前冲位移属于移动，先在本系统完成；命中结算交给 CombatSystem。
+            if (combat.Mode == CombatMode.Bash)
+                Dash(p, world.Map, p.AttackDir, Sloth.Math.Fixed.FromFloat(combat.Dash));
 
-                case CombatMode.Aoe:
-                    CombatSystem.PlayerAoe(world, p, combat);
-                    break;
-
-                case CombatMode.Execute:
-                    CombatSystem.PlayerExecute(world, p, p.AttackDir, combat);
-                    break;
-
-                case CombatMode.Bash:
-                    Dash(p, world.Map, p.AttackDir, Sloth.Math.Fixed.FromFloat(combat.Dash));
-                    CombatSystem.PlayerBash(world, p, p.AttackDir, combat);
-                    break;
-
-                case CombatMode.Ranged:
-                    FireBullet(p, world, combat);
-                    break;
-
-                default:
-                    CombatSystem.PlayerMeleeAttack(world, p, AimTable.SnapDirection(p.AimYaw, p.FaceDir), combat);
-                    break;
-            }
+            // 请求结算：CombatSystem 按 AttackSkill 选择主/副档案、按 AttackDir/瞄准角结算。
+            p.PendingAttack = true;
 
             if (skill) p.SkillCooldown = combat.Cooldown;
             else p.PrimaryCooldown = combat.Cooldown;
         }
 
-        private static void FireBullet(PlayerComponent p, BattleWorld world, CombatProfile combat)
-        {
-            Fp dirX;
-            Fp dirY;
-            if (p.AimYaw >= 0 && p.AimYaw <= 254)
-            {
-                AimTable.Direction(p.AimYaw, out dirX, out dirY);
-            }
-            else
-            {
-                // 键盘玩家没有摇杆瞄准数据，退回最后一次移动朝向。
-                FaceVector(p.FaceDir, out dirX, out dirY);
-            }
-
-            CombatSystem.SpawnBullet(world, p, dirX, dirY, combat);
-            p.ArrowGoneTicks = GameConfig.ArrowGoneTicks;
-            // 与模板一致：只有真正生成箭才播弓弦声，被冷却吞掉的连点不响。
-            p.FiredKind = combat.BulletKind;
-        }
-
         /// <summary>盾撞前冲：分小步调用 Move，避免一次跨过墙体/穿过敌人。</summary>
-        public static void Dash(PlayerComponent p, LevelMap map, int dir, Fp cells)
+        private static void Dash(PlayerComponent p, LevelMap map, int dir, Fp cells)
         {
             if (map == null || cells <= 0) return;
 
@@ -158,46 +111,16 @@ namespace ProjectProxy2D.Game.Systems
             if (steps < 1) steps = 1;
 
             Fp stepLen = Sloth.Math.Fixed.Div(cells, Sloth.Math.Fixed.FromInt(steps));
-            FaceVector(dir, out Fp ux, out Fp uy);
+            PlayerRules.FaceVector(dir, out Fp ux, out Fp uy);
             for (int i = 0; i < steps; i++)
-                ActorSystem.Move(p, map, Sloth.Math.Fixed.Mul(ux, stepLen), Sloth.Math.Fixed.Mul(uy, stepLen));
+                MovementRules.Move(p, map, Sloth.Math.Fixed.Mul(ux, stepLen), Sloth.Math.Fixed.Mul(uy, stepLen));
         }
 
-        /// <summary>模板 protocol.h 的 input_to_dir：0=下 1=左 2=右 3=上。</summary>
-        private static int InputToDir(uint bits)
-        {
-            if ((bits & (uint)ProjectProxy2D.Net.Protocol.InputDown) != 0) return 0;
-            if ((bits & (uint)ProjectProxy2D.Net.Protocol.InputLeft) != 0) return 1;
-            if ((bits & (uint)ProjectProxy2D.Net.Protocol.InputRight) != 0) return 2;
-            if ((bits & (uint)ProjectProxy2D.Net.Protocol.InputUp) != 0) return 3;
-            return 0;
-        }
-
-        private static void FaceVector(int faceDir, out Fp dx, out Fp dy)
-        {
-            dx = 0;
-            dy = 0;
-            switch (faceDir)
-            {
-                case 0: dy = Sloth.Math.Fixed.One(); break;                              // 下
-                case 1: dx = Sloth.Math.Fixed.Sub(0, Sloth.Math.Fixed.One()); break;      // 左
-                case 2: dx = Sloth.Math.Fixed.One(); break;                              // 右
-                default: dy = Sloth.Math.Fixed.Sub(0, Sloth.Math.Fixed.One()); break;     // 上
-            }
-        }
-
-        public static void TakeDamage(PlayerComponent p, int amount)
-        {
-            if (p.Dead || p.InvulnTicks > 0) return;
-            ActorSystem.TakeDamage(p, amount);
-            if (p.Hp <= 0) p.DeathTimer = GameConfig.PlayerRespawnTicks;
-        }
-
-        public static void Revive(PlayerComponent p)
+        private static void Revive(PlayerComponent p)
         {
             p.Hp = p.MaxHp;
-            p.X = Sloth.Math.Fixed.Sub(p.SpawnX, Sloth.Math.Fixed.Mul(p.Width, ActorSystem.Half));
-            p.Y = Sloth.Math.Fixed.Sub(p.SpawnY, Sloth.Math.Fixed.Mul(p.Height, ActorSystem.Half));
+            p.X = Sloth.Math.Fixed.Sub(p.SpawnX, Sloth.Math.Fixed.Mul(p.Width, Half));
+            p.Y = Sloth.Math.Fixed.Sub(p.SpawnY, Sloth.Math.Fixed.Mul(p.Height, Half));
             p.PrevX = p.X;
             p.PrevY = p.Y;
             p.InvulnTicks = GameConfig.SpawnInvulnTicks;

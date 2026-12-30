@@ -2,13 +2,13 @@ using System.Collections.Generic;
 using ProjectProxy2D.Config;
 using ProjectProxy2D.Net;
 using ProjectProxy2D.World;
-
 using ProjectProxy2D.Game.Components;
-namespace ProjectProxy2D.Game.Systems
+
+namespace ProjectProxy2D.Game.Snapshot
 {
     /// <summary>
     /// 世界状态 ↔ Protocol.Entity 快照的双向映射（对应模板 snapshot_system）。
-    /// 「同步整个场景要同步哪些数据」看本文件即可：只取 *Component 的 Sim 段 + 必要的配置身份字段。
+    /// 纯数据搬运层：只读写组件的 Sim 段与配置身份字段，不调用任何 System。
     /// 打包由权威端 AfterStep 调用，还原由客户端 loading 调用，两端字段集严格对称。
     /// </summary>
     internal static class SnapshotMapper
@@ -98,8 +98,15 @@ namespace ProjectProxy2D.Game.Systems
                 Slot = e.PlayerConv,
                 Nickname = e.Nickname,
             };
-            ActorSystem.RestoreState(player, e.PositionX, e.PositionY, (int)e.Hp,
-                                     e.InvulnTicks, e.KnockbackTicks, e.KnockbackVx, e.KnockbackVy);
+            player.X = e.PositionX;
+            player.Y = e.PositionY;
+            player.PrevX = e.PositionX;
+            player.PrevY = e.PositionY;
+            if (e.Hp > 0) player.Hp = (int)e.Hp;
+            player.InvulnTicks = e.InvulnTicks;
+            player.KnockbackTicks = e.KnockbackTicks;
+            player.KnockbackVx = e.KnockbackVx;
+            player.KnockbackVy = e.KnockbackVy;
             return player;
         }
 
@@ -109,11 +116,28 @@ namespace ProjectProxy2D.Game.Systems
             int idx = (int)e.AiType;
             if (idx < 0 || idx >= enemyDefs.Length) idx = 0;
             var enemy = new EnemyComponent(e.Id, enemyDefs[idx], idx);
-            ActorSystem.RestoreState(enemy, e.PositionX, e.PositionY, (int)e.Hp,
-                                     e.InvulnTicks, e.KnockbackTicks, e.KnockbackVx, e.KnockbackVy);
-            EnemySystem.RestoreState(enemy, e.AiState, e.AiTimer, e.AiTargetX, e.AiTargetY,
-                                     e.AiAttackTimer, e.TargetGx, e.TargetGy,
-                                     e.PathIndex, e.PathDirty != 0, e.RepathCooldown, e.Path);
+            enemy.X = e.PositionX;
+            enemy.Y = e.PositionY;
+            enemy.PrevX = e.PositionX;
+            enemy.PrevY = e.PositionY;
+            if (e.Hp > 0) enemy.Hp = (int)e.Hp;
+            enemy.InvulnTicks = e.InvulnTicks;
+            enemy.KnockbackTicks = e.KnockbackTicks;
+            enemy.KnockbackVx = e.KnockbackVx;
+            enemy.KnockbackVy = e.KnockbackVy;
+
+            enemy.AiState = e.AiState;
+            enemy.AiTimer = e.AiTimer;
+            enemy.AttackTimer = e.AiAttackTimer;
+            enemy.TargetX = e.AiTargetX;
+            enemy.TargetY = e.AiTargetY;
+            enemy.TargetGx = e.TargetGx;
+            enemy.TargetGy = e.TargetGy;
+            enemy.Path.Clear();
+            if (e.Path != null && e.Path.Length > 0) enemy.Path.AddRange(e.Path);
+            enemy.PathIndex = e.PathIndex;
+            enemy.PathDirty = e.PathDirty != 0;
+            enemy.RepathCooldown = e.RepathCooldown;
             return enemy;
         }
     }

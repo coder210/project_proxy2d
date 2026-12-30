@@ -2,13 +2,12 @@ using System.Collections.Generic;
 using ProjectProxy2D.Config;
 using ProjectProxy2D.World;
 
-using ProjectProxy2D.Game.Systems;
 namespace ProjectProxy2D.Game.Components
 {
     /// <summary>
     /// 敌人的纯数据组件（碰撞盒尺寸沿用模板 spawn_enemy_system.h 的可见贴图 bbox）。
     /// 三段划分决定同步边界：配置段不传、Sim 段进快照/校验和、表现段不传。
-    /// 行为在 EnemySystem，快照打包/还原在 BattleWorld / FrameSyncSession。
+    /// 行为在 EnemySystem，快照搬运在 SnapshotMapper。
     /// </summary>
     internal sealed class EnemyComponent : ActorComponent
     {
@@ -44,7 +43,7 @@ namespace ProjectProxy2D.Game.Components
 
         public EnemyComponent(int id, LevelMap.SpawnDef def, int spawnIdx)
         {
-            Fp half = ActorSystem.Half;
+            Fp half = Half;
             Id = id;
             SpawnIdx = spawnIdx;
             Width = Sloth.Math.Fixed.FromFloat(HitW);

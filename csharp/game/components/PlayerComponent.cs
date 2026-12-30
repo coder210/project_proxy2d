@@ -1,7 +1,6 @@
 using ProjectProxy2D.Config;
 using ProjectProxy2D.World;
 
-using ProjectProxy2D.Game.Systems;
 namespace ProjectProxy2D.Game.Components
 {
     /// <summary>一帧玩家输入；单机与联机共用同一条命令管道。</summary>
@@ -25,7 +24,7 @@ namespace ProjectProxy2D.Game.Components
     }
 
     /// <summary>
-    /// 玩家的纯数据组件。行为在 PlayerSystem，快照打包/还原在 BattleWorld / FrameSyncSession。
+    /// 玩家的纯数据组件。行为在 PlayerSystem / CombatSystem，快照搬运在 SnapshotMapper。
     /// 配置段只读；Sim 段进快照；表现段仅供渲染/音效，不参与确定性。
     /// </summary>
     internal sealed class PlayerComponent : ActorComponent
@@ -54,12 +53,14 @@ namespace ProjectProxy2D.Game.Components
         /// <summary>玩家昵称（仅表现层名牌用，不参与确定性逻辑）。</summary>
         public string Nickname = string.Empty;
 
-        // ── Sim 段：每逻辑帧命令，由 BattleWorld.ApplyNetworkInputs / PlayerSystem.SetCommand 写入 ──
+        // ── Sim 段：每逻辑帧命令，由 BattleWorld.ApplyNetworkInputs / PlayerRules.SetCommand 写入 ──
         public uint MoveBits;          // 低 4 位方向掩码，见 Protocol.InputUp/Down/Left/Right
         public int AimYaw = -1;        // 量化瞄准角 0..255；-1 表示尚未锁定
         public bool AttackPressed;     // 本帧普攻沿，Tick 后清零
         public bool SkillPressed;      // 本帧技能沿，Tick 后清零
 
+        // ── Sim 段：本帧待结算攻击（PlayerSystem 写入，CombatSystem 同帧消费并清零）──
+        public bool PendingAttack;
         // ── Sim 段：攻击与生存计时 ──
         public int AttackTimer;        // 攻击动作剩余 tick
         public int AttackDir;          // 攻击爆发时锁定的 4 向（0=下 1=左 2=右 3=上）
@@ -83,8 +84,8 @@ namespace ProjectProxy2D.Game.Components
             Height = Width;
             SpawnX = spawnCenterX;
             SpawnY = spawnCenterY;
-            X = Sloth.Math.Fixed.Sub(spawnCenterX, Sloth.Math.Fixed.Mul(Width, ActorSystem.Half));
-            Y = Sloth.Math.Fixed.Sub(spawnCenterY, Sloth.Math.Fixed.Mul(Height, ActorSystem.Half));
+            X = Sloth.Math.Fixed.Sub(spawnCenterX, Sloth.Math.Fixed.Mul(Width, Half));
+            Y = Sloth.Math.Fixed.Sub(spawnCenterY, Sloth.Math.Fixed.Mul(Height, Half));
             PrevX = X;
             PrevY = Y;
 

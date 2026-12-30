@@ -1,13 +1,14 @@
-using ProjectProxy2D.Game.Systems;
 namespace ProjectProxy2D.Game.Components
 {
     /// <summary>
     /// 所有逻辑实体的纯数据基类（取代原 Actor 的数据部分）。
     /// 坐标约定：X/Y 是碰撞盒左上角，全部 Q32.32 定点。
-    /// 行为一律在 ActorSystem / 各 *System 中，本类只有字段与只读派生属性。
+    /// 本类只有字段与只读派生属性，不引用任何 System/Rules。
     /// </summary>
     internal abstract class ActorComponent
     {
+        protected static readonly Fp Half = Sloth.Math.Fixed.FromFloat(0.5f);
+
         // ── 身份与坐标：Sim 段（进快照/校验和）──
         public int Id;                 // NextEntityId 分配的实体 ID；快照/校验和按它关联
         public Fp X;
@@ -33,7 +34,7 @@ namespace ProjectProxy2D.Game.Components
         public Fp KnockbackVy;
 
         public bool Dead => Hp <= 0;
-        public Fp CenterX => Sloth.Math.Fixed.Add(X, Sloth.Math.Fixed.Mul(Width, ActorSystem.Half));
-        public Fp CenterY => Sloth.Math.Fixed.Add(Y, Sloth.Math.Fixed.Mul(Height, ActorSystem.Half));
+        public Fp CenterX => Sloth.Math.Fixed.Add(X, Sloth.Math.Fixed.Mul(Width, Half));
+        public Fp CenterY => Sloth.Math.Fixed.Add(Y, Sloth.Math.Fixed.Mul(Height, Half));
     }
 }
