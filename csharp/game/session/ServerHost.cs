@@ -1,17 +1,17 @@
 using System.Collections.Generic;
+using ProjectProxy2D.Config;
+using ProjectProxy2D.Game.Snapshot;
 using ProjectProxy2D.Net;
-using ProjectProxy2D.Scenes;
 using ProjectProxy2D.World;
 
-using ProjectProxy2D.Game.Snapshot;
 namespace ProjectProxy2D.Game.Session
 {
     /// <summary>
-    /// 权威端会话（单机 / 房主 / 专用服）：
-    /// 建服与收包、每帧打包并广播命令帧、消费本地队列、存世界快照供后加入者回放。
-    /// 单机时 _server == null，除不建链/不算指纹外走同一套命令帧管线。
+    /// 权威 WebSocket 服务端的共享机制（建服、收包、命令帧历史、转发、loading、快照库）。
+    /// 只含服务端通用机制，没有任何模式判断：HostSession 与 DedicatedServerSession
+    /// 各自按自己的线性流程组合调用本类；单机与客户端完全不接触它。
     /// </summary>
-    internal sealed class ServerSession : SessionPeer
+    internal sealed class ServerHost : System.IDisposable
     {
         private const int MaxHistory = 300;
         private const int MaxEntities = 512;
@@ -46,48 +46,40 @@ namespace ProjectProxy2D.Game.Session
         private readonly SortedDictionary<int, WorldSnapshot> _snapshots =
             new SortedDictionary<int, WorldSnapshot>();
         private readonly Queue<byte[]> _recvCommands = new Queue<byte[]>();
-        private int _nextFrameId = 1;
+        public int NextFrameId = 1;
 
         // 30Hz 热路径复用缓冲，避免每帧分配 List。
         private readonly List<Protocol.PlayerInput> _packInputs =
-            new List<Protocol.PlayerInput>(MaxInputs);
+            new List<Protocol.PlayerInput>(64);
         private readonly List<Protocol.Entity> _snapshotEntities =
             new List<Protocol.Entity>(MaxEntities);
         private readonly List<Protocol.Entity> _loadingEntities =
             new List<Protocol.Entity>(MaxEntities);
 
-        public ServerSession(GameApp app, BattleWorld world, NetModeConfig cfg,
-                             ChecksumRecorder checksums)
-            : base(app, world, cfg, checksums)
-        {
-        }
+        public int ConnectionCount => _server.ConnectionCount;
 
-        public override void Start()
+        public void StartServer(int port)
         {
-            if (_cfg.Transport != NetTransport.Server) return;
-            _server = NetFactory.CreateServer(NetServerType.WebSocket, "0.0.0.0",
-                                              _app.Settings.ServerPort);
+            _server = NetFactory.CreateServer(NetServerType.WebSocket, "0.0.0.0", port);
             Sloth.Host.log(_server != null
-                ? "[net] server listening on " + _app.Settings.ServerPort
-                : "[net] server create FAILED on " + _app.Settings.ServerPort);
+                ? "[net] server listening on " + port
+                : "[net] server create FAILED on " + port);
         }
 
-        public override int VisiblePlayerCount
+        /// <summary>驱动收发并解包客户端消息到内部缓冲。</summary>
+        public void Update()
         {
-            get
-            {
-                int n = _cfg.LocalPlayer ? 1 : 0;
-                if (_server != null) n += _server.ConnectionCount;
-                return n < 1 ? 1 : n;
-            }
+            if (_server == null) return;
+            _server.Update();
+            ServerReceive();
         }
 
         /// <summary>房主本地玩家加入；与客户端 CMD_PLAYER_JOIN 走同一条 joins 管道。</summary>
-        public override void InjectLocalJoin(Fp x, Fp y, int charId, string nickname = null)
+        public void InjectLocalJoin(int slot, Fp x, Fp y, int charId, string nickname)
         {
             _pendingJoins.Add(new Protocol.PlayerJoin
             {
-                Conv = LocalSlot,
+                Conv = slot,
                 PositionX = x,
                 PositionY = y,
                 CharId = charId,
@@ -95,41 +87,21 @@ namespace ProjectProxy2D.Game.Session
             });
         }
 
-        public override void NetworkUpdate(float dt)
+        /// <summary>仅由持有本地玩家的权威端（房主）在 Tick 首调用。</summary>
+        public void SetLocalInput(Protocol.PlayerInput input)
         {
-            if (_server == null) return;
-            _server.Update();
-            ServerReceive();
+            _inputsBySlot[input.Conv] = input;
         }
 
-        public override void Tick(int localMask, int localYaw)
-        {
-            if (_cfg.LocalPlayer)
-            {
-                _inputsBySlot[LocalSlot] = new Protocol.PlayerInput
-                {
-                    Conv = LocalSlot,
-                    Dir = localMask & Protocol.InputDirMask,
-                    Attack = ActionOf(localMask),
-                    YawQ = localYaw,
-                };
-            }
-
-            int frameId = _nextFrameId++;
-            CollectInput(frameId);
-            if (_server != null) ForwardInputs();
-        }
-
-        private void CollectInput(int frameId)
+        /// <summary>
+        /// 汇总本帧全部输入、算权威指纹、打包命令帧，存入历史供回放并压入本地消费队列。
+        /// </summary>
+        public void CommitCommandFrame(int frameId, ChecksumRecorder checksums, BattleWorld world)
         {
             _packInputs.Clear();
             foreach (Protocol.PlayerInput input in _inputsBySlot.Values) _packInputs.Add(input);
 
-            // 模拟前算世界指纹供客户端比对；单机 (_server == null) 跳过。
-            string checksum = _server != null
-                ? _checksums.RecordAuthoritative(frameId, _world, _packInputs)
-                : string.Empty;
-
+            string checksum = checksums.RecordAuthoritative(frameId, world, _packInputs);
             byte[] data = Protocol.PackS2CCommand(frameId, _pendingJoins, _pendingLeaves,
                                                   _packInputs, checksum);
             _pendingJoins.Clear();
@@ -140,18 +112,8 @@ namespace ProjectProxy2D.Game.Session
             _recvCommands.Enqueue(data);
         }
 
-        private void EvictCommands()
-        {
-            int oldest = int.MaxValue;
-            foreach (int key in _commands.Keys)
-            {
-                if (key < oldest) oldest = key;
-            }
-            if (oldest != int.MaxValue) _commands.Remove(oldest);
-        }
-
-        /// <summary>模板 input_forwarding_system。</summary>
-        private void ForwardInputs()
+        /// <summary>模板 input_forwarding_system：把命令帧发给已加载客户端，未加载者先发 loading。</summary>
+        public void ForwardInputs()
         {
             for (int i = 0; i < _connections.Count; i++)
             {
@@ -163,7 +125,7 @@ namespace ProjectProxy2D.Game.Session
                 }
 
                 int sent = 0;
-                while (conn.FrameId < _nextFrameId && sent < MaxFramesPerForward)
+                while (conn.FrameId < NextFrameId && sent < MaxFramesPerForward)
                 {
                     if (_commands.TryGetValue(conn.FrameId, out byte[] data))
                         _server.Send(conn.Conv, data);
@@ -171,6 +133,68 @@ namespace ProjectProxy2D.Game.Session
                     sent++;
                 }
             }
+        }
+
+        /// <summary>取本端待消费的命令帧字节；队列空返回 false。</summary>
+        public bool TryDequeueCommand(out byte[] data)
+        {
+            if (_recvCommands.Count == 0)
+            {
+                data = null;
+                return false;
+            }
+            data = _recvCommands.Dequeue();
+            return true;
+        }
+
+        /// <summary>模板 snapshot_system::PostUpdate：存一帧世界快照供后加入者回放。</summary>
+        public void StoreSnapshot(int frame, BattleWorld world)
+        {
+            List<Protocol.Entity> entities = SnapshotMapper.Capture(world, _snapshotEntities);
+            _snapshots[frame] = new WorldSnapshot
+            {
+                Data = Protocol.PackWorld(world.NextEntityId, entities, entities.Count),
+                Seed = world.RandomSeed,
+                RandomState = (long)world.Rng.State,
+                EnemyQuota = world.EnemyQuotaRemaining,
+                NextSpawnIdx = world.NextEnemySpawnIdx,
+                Kills = world.Kills,
+            };
+
+            while (_snapshots.Count > MaxHistory)
+            {
+                // SortedDictionary 的键按帧号有序，枚举器第一个键就是最老的快照。
+                int oldest = 0;
+                foreach (int key in _snapshots.Keys)
+                {
+                    oldest = key;
+                    break;
+                }
+                _snapshots.Remove(oldest);
+            }
+        }
+
+        public void Dispose()
+        {
+            _server?.Dispose();
+            _server = null;
+            _connections.Clear();
+            _inputsBySlot.Clear();
+            _pendingJoins.Clear();
+            _pendingLeaves.Clear();
+            _commands.Clear();
+            _snapshots.Clear();
+            _recvCommands.Clear();
+        }
+
+        private void EvictCommands()
+        {
+            int oldest = int.MaxValue;
+            foreach (int key in _commands.Keys)
+            {
+                if (key < oldest) oldest = key;
+            }
+            if (oldest != int.MaxValue) _commands.Remove(oldest);
         }
 
         /// <summary>模板 send_loading：取不大于请求帧号的最近快照。</summary>
@@ -195,49 +219,6 @@ namespace ProjectProxy2D.Game.Session
             conn.FrameId = key + 1;
             Sloth.Host.log("[net] send loading conv=" + conn.Conv + " frame=" + key +
                          " entities=" + _loadingEntities.Count);
-        }
-
-        /// <summary>权威端消费自己刚入队的命令帧。</summary>
-        public override bool ConsumeCommandFrame()
-        {
-            if (_recvCommands.Count == 0) return false;
-            byte[] data = _recvCommands.Dequeue();
-            int frameId = UnpackFrame(data, out _);
-            if (frameId < 0) return false;
-
-            FrameId = frameId;
-            return true;
-        }
-
-        /// <summary>模板 snapshot_system::PostUpdate（仅权威端给后加入的客户端回放）。</summary>
-        public override void AfterStep()
-        {
-            // 没有已连接客户端时不必每帧分配；客户端连上后下一帧就会重新开始记录。
-            if (_server == null || _server.ConnectionCount == 0) return;
-
-            int frame = _nextFrameId - 1;
-            List<Protocol.Entity> entities = SnapshotMapper.Capture(_world, _snapshotEntities);
-            _snapshots[frame] = new WorldSnapshot
-            {
-                Data = Protocol.PackWorld(_world.NextEntityId, entities, entities.Count),
-                Seed = _world.RandomSeed,
-                RandomState = (long)_world.Rng.State,
-                EnemyQuota = _world.EnemyQuotaRemaining,
-                NextSpawnIdx = _world.NextEnemySpawnIdx,
-                Kills = _world.Kills,
-            };
-
-            while (_snapshots.Count > MaxHistory)
-            {
-                // SortedDictionary 的键按帧号有序，枚举器第一个键就是最老的快照。
-                int oldest = 0;
-                foreach (int key in _snapshots.Keys)
-                {
-                    oldest = key;
-                    break;
-                }
-                _snapshots.Remove(oldest);
-            }
         }
 
         private void ServerReceive()
@@ -299,8 +280,8 @@ namespace ProjectProxy2D.Game.Session
                 _connections.Add(conn);
             }
             conn.Loaded = false;
-            conn.FrameId = _nextFrameId;
-            Sloth.Host.log("[net] recv loading request conv=" + conv + " at frame=" + _nextFrameId);
+            conn.FrameId = NextFrameId;
+            Sloth.Host.log("[net] recv loading request conv=" + conv + " at frame=" + NextFrameId);
         }
 
         private void HandleDisconnect(int conv)
@@ -322,19 +303,6 @@ namespace ProjectProxy2D.Game.Session
                 if (_connections[i].Conv == conv) return _connections[i];
             }
             return null;
-        }
-
-        public override void Dispose()
-        {
-            _server?.Dispose();
-            _server = null;
-            _connections.Clear();
-            _inputsBySlot.Clear();
-            _pendingJoins.Clear();
-            _pendingLeaves.Clear();
-            _commands.Clear();
-            _snapshots.Clear();
-            _recvCommands.Clear();
         }
     }
 }

@@ -28,11 +28,9 @@ namespace ProjectProxy2D.Scenes
         public const int VictoryEvent = GameResultEvent;
         public const int VictoryTriggered = GameResultTriggered;
 
-        // 模式配置是唯一事实来源；分支直接读 _cfg，不再复制派生字段。
-        private readonly NetModeConfig _cfg;
         private BattleWorld _battle;
         private PlayerComponent _player;
-        private FrameSyncSession _net;
+        private SessionPeer _net;
 
         // 固定步长时钟与渲染插值
         private float _accumulator;
@@ -54,15 +52,12 @@ namespace ProjectProxy2D.Scenes
         private readonly RenderView _view = new RenderView();
         private readonly RenderEffectQueue _effects = new RenderEffectQueue();
 
-        public GameScene(GameApp app) : base(app, "game")
-        {
-            _cfg = NetModeConfig.ForMode((int)App.Mode);
-        }
+        public GameScene(GameApp app) : base(app, "game") { }
 
         public override void Load()
         {
             Sloth.Host.log("[game scene] start level=" + App.SelectedLevel +
-                         " mode=" + App.Mode + " cfg=" + _cfg.LogTag);
+                         " mode=" + App.Mode);
             _battle = new BattleWorld(App.SelectedLevel, SeedForLevel(App.SelectedLevel));
             _accumulator = 0f;
             _logicTicks = 0;
@@ -72,18 +67,20 @@ namespace ProjectProxy2D.Scenes
             _renderAlpha = 1f;
             _renderer = new BattleRenderer(App);
             _renderer.Reset();
-            _results = new GameResultTracker(App, _cfg.LocalPlayer, _cfg.EndOnLocalDeath);
-            _beacon = new LanBeaconHost();
 
-            // 权威端先铺初始敌人；单机直接建本地玩家，房主/专用服通过 join 命令
-            // 在第一个逻辑帧创建；客户端不 spawn，等 loading 快照重建世界后再回 join。
-            BeginMatch();
+            // 唯一一处模式分流：选出会话类后，开局与每帧流程都在该类里线性展开。
+            _net = FrameSyncSession.Create(App, _battle, App.Mode);
             _net.Start();
+            _player = _battle.FindPlayer(_net.LocalSlot);
+
+            _results = new GameResultTracker(App, _net.HasLocalPlayer, _net.EndOnLocalDeath);
+            _beacon = new LanBeaconHost();
 
             // 进关卡创建循环 BGM（离开时在 Destroy 停止）
             App.Audio.StartBgm();
             // 房主/专用服启动局域网广播，让大厅能发现本房间。
-            _beacon.Start(_cfg, App.SelectedNickname, App.Settings.ServerPort, App.SelectedLevel);
+            if (_net.StartBeacon)
+                _beacon.Start(App.SelectedNickname, App.Settings.ServerPort, App.SelectedLevel);
 
             // 只有本地玩家才建输入、暂停与触屏操作层。
             CreateLocalUi();
@@ -102,41 +99,14 @@ namespace ProjectProxy2D.Scenes
             }
         }
 
-        /// <summary>
-        /// 模式差异①：谁建世界、本地玩家怎么进入。
-        /// 单机/房主/专用服是权威端，先铺初始敌人；客户端不 spawn，
-        /// 等 loading 快照重建世界后再回 join。
-        /// </summary>
-        private void BeginMatch()
-        {
-            _net = new FrameSyncSession(App, _battle, _cfg);
-            if (!_cfg.Authoritative) return;
-
-            _battle.Start();
-            if (!_cfg.LocalPlayer) return;
-
-            if (_cfg.Transport == NetTransport.None)
-            {
-                _player = _battle.AddLocalPlayer(CharacterCatalog.Get(App.SelectedCharId),
-                                                 App.SelectedNickname);
-                _player.Slot = _net.LocalSlot;
-            }
-            else
-            {
-                _battle.Map.PlayerSpawn(out Fp joinX, out Fp joinY);
-                _net.InjectLocalJoin(joinX, joinY, App.SelectedCharId, App.SelectedNickname);
-            }
-        }
-
-        /// <summary>模式差异②：只有本地玩家才建输入、暂停与触屏操作层。</summary>
+        /// <summary>只有本地玩家才建输入、暂停与触屏操作层。</summary>
         private void CreateLocalUi()
         {
-            if (!_cfg.LocalPlayer) return;
+            if (!_net.HasLocalPlayer) return;
 
             _inputState = new GameplayInputState();
             // 联机暂停不能冻结模拟，否则双端帧号发散；只有单机停表。
-            _pauseLayer = new PauseLayer(App, _inputState,
-                                         _cfg.Transport == NetTransport.None, _renderer);
+            _pauseLayer = new PauseLayer(App, _inputState, _net.PauseFreezesSim, _renderer);
             _gcl = new TouchControls(App, _inputState, () => _pauseLayer.Open());
         }
 
@@ -247,10 +217,10 @@ namespace ProjectProxy2D.Scenes
             _results.Update(GameConfig.FixedTimestep, _battle, _player, _logicTicks);
         }
 
-        /// <summary>模式差异③：权威端每帧都模拟；客户端只有收到命令帧才模拟。</summary>
+        /// <summary>权威端每帧都模拟；客户端只有收到命令帧才模拟。</summary>
         private bool AdvanceLogicFrame()
         {
-            bool simulated = _cfg.Authoritative;
+            bool simulated = _net.Authoritative;
             if (!_net.ConsumeCommandFrame()) return simulated;
 
             _net.ApplyFrame();

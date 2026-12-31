@@ -9,8 +9,9 @@ using ProjectProxy2D.Game.Snapshot;
 namespace ProjectProxy2D.Game.Session
 {
     /// <summary>
-    /// 客户端会话：建链/重连、发 loading 与上报输入、收快照重建世界、按命令帧锁步模拟并校验指纹。
-    /// 客户端不产生命令帧，只有消费到服务端命令帧才推进 Step。
+    /// 客户端模式：非权威 + 本地玩家 + WebSocket 客户端。
+    /// 建链/重连、发 loading 与上报输入、收快照重建世界、按命令帧锁步模拟并校验指纹。
+    /// 本文件从头到尾就是客户端的全部流程，没有模式判断。
     /// </summary>
     internal sealed class ClientSession : SessionPeer
     {
@@ -36,22 +37,19 @@ namespace ProjectProxy2D.Game.Session
         private bool _clientConnected;
         private bool _disposed;
 
-        public ClientSession(GameApp app, BattleWorld world, NetModeConfig cfg,
-                             ChecksumRecorder checksums)
-            : base(app, world, cfg, checksums)
-        {
-        }
+        public ClientSession(GameApp app, BattleWorld world) : base(app, world) { }
+
+        public override bool HasLocalPlayer => true;
+        public override bool EndOnLocalDeath => false;
+        public override bool PauseFreezesSim => false;
+        public override bool StartBeacon => false;
+        public override bool Authoritative => false;
+        public override string LogTag => "checksum_log.txt";
+        public override int VisiblePlayerCount => 1;
 
         public override void Start()
         {
             ConnectClient();
-        }
-
-        public override int VisiblePlayerCount => _cfg.LocalPlayer ? 1 : 0;
-
-        public override void InjectLocalJoin(Fp x, Fp y, int charId, string nickname = null)
-        {
-            // 客户端的加入由 HandleLoading 回发 CMD_PLAYER_JOIN，不走权威端的 joins 队列。
         }
 
         /// <summary>建立（或重建）客户端连接；失败时保持 _client == null 交给重连计时器重试。</summary>
@@ -105,6 +103,7 @@ namespace ProjectProxy2D.Game.Session
             if (_clientConnected) return;
             _connectTimeout -= dt;
             if (_connectTimeout > 0f) return;
+
             Sloth.Host.log("[net] connect timeout, retry later");
             DisposeClient();
             _reconnectTimer = ReconnectInterval;
@@ -149,8 +148,7 @@ namespace ProjectProxy2D.Game.Session
             if (frameId <= _serverFrameId) return false;
 
             // 模拟前校验：客户端世界此时应与服务端打包该帧时的状态完全一致。
-            if (_cfg.VerifyChecksum)
-                _checksums.VerifyClient(frameId, checksum, _world, _frameInputs);
+            _checksums.VerifyClient(frameId, checksum, _world, _frameInputs);
 
             FrameId = frameId;
             return true;
@@ -261,6 +259,7 @@ namespace ProjectProxy2D.Game.Session
             _disposed = true;
             DisposeClient();
             _recvCommands.Clear();
+            WriteChecksumLog();
         }
     }
 }

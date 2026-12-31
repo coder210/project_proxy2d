@@ -7,8 +7,10 @@ using ProjectProxy2D.Scenes;
 namespace ProjectProxy2D.Game.Session
 {
     /// <summary>
-    /// 权威端与客户端会话的共同骨架：持有世界/配置/校验记录器、帧缓冲与公共消费逻辑。
-    /// 两端差异（建链、收包、命令帧生产/消费）由 ServerSession / ClientSession 各自实现。
+    /// 所有模式会话的共同骨架：只持有世界/校验记录器/帧缓冲等公共状态与纯工具，
+    /// 不含任何模式判断，也不编排流程。
+    /// 四种模式（SingleSession / HostSession / DedicatedServerSession / ClientSession）
+    /// 各自完整实现一套线性生命周期；场景层只读下面的能力属性，不碰模式配置。
     /// </summary>
     internal abstract class SessionPeer : IDisposable
     {
@@ -18,8 +20,7 @@ namespace ProjectProxy2D.Game.Session
 
         protected readonly GameApp _app;
         protected readonly BattleWorld _world;
-        protected readonly NetModeConfig _cfg;
-        protected readonly ChecksumRecorder _checksums;
+        protected readonly ChecksumRecorder _checksums = new ChecksumRecorder();
 
         protected readonly List<Protocol.PlayerJoin> _frameJoins = new List<Protocol.PlayerJoin>();
         protected readonly List<Protocol.PlayerLeave> _frameLeaves = new List<Protocol.PlayerLeave>();
@@ -29,23 +30,30 @@ namespace ProjectProxy2D.Game.Session
         public int LocalSlot = 1;
         public int FrameId { get; protected set; }
 
-        protected SessionPeer(GameApp app, BattleWorld world, NetModeConfig cfg,
-                              ChecksumRecorder checksums)
+        // ── 模式能力：各具体类直接给常量，场景层据此决定建 UI / 结算 / 广播等 ──
+        public abstract bool HasLocalPlayer { get; }
+        public abstract bool EndOnLocalDeath { get; }
+        public abstract bool PauseFreezesSim { get; }
+        public abstract bool StartBeacon { get; }
+        public abstract bool Authoritative { get; }
+        public abstract string LogTag { get; }
+        public abstract int VisiblePlayerCount { get; }
+
+        protected SessionPeer(GameApp app, BattleWorld world)
         {
             _app = app;
             _world = world;
-            _cfg = cfg;
-            _checksums = checksums;
         }
 
+        // ── 生命周期：由各模式类按自身顺序线性实现 ──
         public abstract void Start();
         public abstract void NetworkUpdate(float dt);
         public abstract void Tick(int localMask, int localYaw);
         public abstract bool ConsumeCommandFrame();
         public abstract void AfterStep();
-        public abstract int VisiblePlayerCount { get; }
-        public abstract void InjectLocalJoin(Fp x, Fp y, int charId, string nickname = null);
         public abstract void Dispose();
+
+        // ── 纯工具：无模式判断 ──
 
         /// <summary>模板 PreUpdate 的 joins → leaves → inputs 消费顺序（两端一致）。</summary>
         public void ApplyFrame()
@@ -82,6 +90,12 @@ namespace ProjectProxy2D.Game.Session
             return Protocol.UnpackCommand(data, _frameJoins, MaxJoins,
                                           _frameLeaves, MaxLeaves, _frameInputs, MaxInputs,
                                           out checksum);
+        }
+
+        /// <summary>把本端记录的世界指纹落盘；退出时由各模式类的 Dispose 调用。</summary>
+        protected void WriteChecksumLog()
+        {
+            _checksums.WriteLog(LogTag);
         }
     }
 }

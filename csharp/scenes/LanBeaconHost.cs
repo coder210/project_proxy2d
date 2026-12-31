@@ -4,7 +4,8 @@ namespace ProjectProxy2D.Scenes
 {
     /// <summary>
     /// 房主/专用服的局域网房间广播（模板 GameScene::init / Update 的广播节流部分）。
-    /// 只有 Transport == Server 的端启动；进入游戏场景才广播，因此房间在选完角色/关卡后才出现在大厅。
+    /// 由场景按会话能力 StartBeacon 决定是否启动；进入游戏场景才广播，
+    /// 因此房间在选完角色/关卡后才出现在大厅。
     /// 每 200ms 刷新一次人数并驱动 LanDiscovery，真正发包由 LanDiscovery 内部 1s 间隔控制。
     /// </summary>
     internal sealed class LanBeaconHost
@@ -13,11 +14,9 @@ namespace ProjectProxy2D.Scenes
         private float _timer;
         private bool _active;
 
-        /// <summary>按模式决定是否起广播；返回是否启动成功。</summary>
-        public bool Start(NetModeConfig cfg, string nickname, int port, int level)
+        /// <summary>启动广播，返回是否成功。</summary>
+        public bool Start(string nickname, int port, int level)
         {
-            if (cfg.Transport != NetTransport.Server) return false;
-
             string roomName = (nickname ?? "玩家") + "的房间";
             bool ok = LanDiscovery.Get().StartBeacon(
                 roomName, port, level, LanDiscovery.RoomMaxPlayers);
