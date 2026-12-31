@@ -192,7 +192,8 @@ namespace ProjectProxy2D.Smoke
             BattleWorld world = MakeWorld(8, 8);
             string[] expected = {
                 "spawn_initial", "begin_tick", "player_system", "combat_system",
-                "enemy_system", "bullet_system", "knockback_system",
+                // "enemy_system", // 临时禁用：联机敌人 AI 不同步（见 BattleWorld.RegisterSystems）
+                "bullet_system", "knockback_system",
                 "separation_system", "collision_system", "cleanup_system",
                 "enemy_maintain", "evaluate_result",
             };

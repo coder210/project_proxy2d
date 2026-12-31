@@ -241,7 +241,10 @@ namespace ProjectProxy2D.Game
             Add(Phase.OnUpdate, "player_system", PlayerSystem.TickAll);
             // 消费玩家本帧攻击请求（PlayerSystem 只写 PendingAttack）。
             Add(Phase.OnUpdate, "combat_system", CombatSystem.TickAll);
-            Add(Phase.OnUpdate, "enemy_system", EnemySystem.TickAll);
+            // 临时禁用敌人 AI/寻路（巡逻 RNG、A*、追击与近战攻击）：联机下敌人很快不同步。
+            // 敌人仍由 spawn_initial / enemy_maintain 生成并静止在出生点，玩家照常可击杀。
+            // 恢复时取消下一行注释即可（清单顺序即语义，位置不要移动）。
+            // Add(Phase.OnUpdate, "enemy_system", EnemySystem.TickAll);
             Add(Phase.OnUpdate, "bullet_system", BulletSystem.TickAll);
             // 模板 knockback_system：在伤害结算之后统一位移。
             Add(Phase.OnUpdate, "knockback_system", KnockbackSystem.TickAll);
