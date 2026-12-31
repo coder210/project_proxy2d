@@ -196,12 +196,12 @@ namespace ProjectProxy2D.Smoke
                 "separation_system", "collision_system", "cleanup_system",
                 "enemy_maintain", "evaluate_result",
             };
-            Check(world.Systems.Systems.Count == expected.Length,
-                  "manifest system count mismatch: " + world.Systems.Systems.Count);
+            Check(world.Systems.Count == expected.Length,
+                  "manifest system count mismatch: " + world.Systems.Count);
             for (int i = 0; i < expected.Length; i++)
             {
-                Check(world.Systems.Systems[i].Name == expected[i],
-                      "manifest order mismatch at " + i + ": " + world.Systems.Systems[i].Name);
+                Check(world.Systems[i].Name == expected[i],
+                      "manifest order mismatch at " + i + ": " + world.Systems[i].Name);
             }
 
             WallColumn(world.Map, 4, 0, 8);

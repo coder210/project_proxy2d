@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ProjectProxy2D.Config;
 using ProjectProxy2D.Net;
@@ -14,6 +15,36 @@ namespace ProjectProxy2D.Game
         None = 0,
         Victory = 1,
         Defeat = 2,
+    }
+
+    /// <summary>
+    /// 逻辑帧阶段（对应模板 context.h 的 Phase）：
+    /// OnStart=开局一次性、PreUpdate=帧首、OnUpdate=固定步玩法推进、PostUpdate=帧尾维护与判定。
+    /// </summary>
+    internal enum Phase
+    {
+        OnStart,
+        PreUpdate,
+        OnUpdate,
+        PostUpdate,
+    }
+
+    /// <summary>
+    /// 一条系统注册项：名字 + 所属阶段 + 统一入口（对应模板 SystemEntry）。
+    /// 所有系统统一签名为 void(BattleWorld)，顺序即语义，集中写在 BattleWorld.RegisterSystems。
+    /// </summary>
+    internal readonly struct SystemEntry
+    {
+        public readonly string Name;
+        public readonly Phase Phase;
+        public readonly Action<BattleWorld> Fn;
+
+        public SystemEntry(Phase phase, string name, Action<BattleWorld> fn)
+        {
+            Phase = phase;
+            Name = name;
+            Fn = fn;
+        }
     }
 
     /// <summary>
@@ -49,8 +80,22 @@ namespace ProjectProxy2D.Game
         // ── 复用缓冲：避免 30Hz 内每帧分配临时 List ──
         internal readonly List<EnemyComponent> AliveEnemiesBuffer = new List<EnemyComponent>();
 
-        // ── 系统调度注册表：与实体列表并列，随本局构造时装配一次 ──
-        public readonly SystemRegistry Systems = new SystemRegistry();
+        // ── 系统调度清单：与实体列表并列，随本局构造时装配一次，此后不变 ──
+        internal readonly List<SystemEntry> Systems = new List<SystemEntry>();
+
+        private void Add(Phase phase, string name, Action<BattleWorld> fn)
+        {
+            Systems.Add(new SystemEntry(phase, name, fn));
+        }
+
+        private void RunPhase(Phase phase)
+        {
+            for (int i = 0; i < Systems.Count; i++)
+            {
+                SystemEntry sys = Systems[i];
+                if (sys.Phase == phase) sys.Fn(this);
+            }
+        }
 
         public BattleWorld(int level, int seed)
         {
@@ -176,7 +221,7 @@ namespace ProjectProxy2D.Game
         {
             if (Started) return;
             Started = true;
-            Systems.RunPhase(this, Phase.OnStart);
+            RunPhase(Phase.OnStart);
         }
 
         // ============================================================
@@ -187,28 +232,28 @@ namespace ProjectProxy2D.Game
         private void RegisterSystems()
         {
             // OnStart：开局一次性铺初始敌人。
-            Systems.Add(Phase.OnStart, "spawn_initial", EnemySpawnSystem.SpawnInitial);
+            Add(Phase.OnStart, "spawn_initial", EnemySpawnSystem.SpawnInitial);
 
             // PreUpdate：保留上一帧坐标供渲染插值（模拟前）。
-            Systems.Add(Phase.PreUpdate, "begin_tick", BeginTickSystem.BeginTickAll);
+            Add(Phase.PreUpdate, "begin_tick", BeginTickSystem.BeginTickAll);
 
             // OnUpdate：固定步玩法推进；系统之间互不调用，只经 Rules 读写数据。
-            Systems.Add(Phase.OnUpdate, "player_system", PlayerSystem.TickAll);
+            Add(Phase.OnUpdate, "player_system", PlayerSystem.TickAll);
             // 消费玩家本帧攻击请求（PlayerSystem 只写 PendingAttack）。
-            Systems.Add(Phase.OnUpdate, "combat_system", CombatSystem.TickAll);
-            Systems.Add(Phase.OnUpdate, "enemy_system", EnemySystem.TickAll);
-            Systems.Add(Phase.OnUpdate, "bullet_system", BulletSystem.TickAll);
+            Add(Phase.OnUpdate, "combat_system", CombatSystem.TickAll);
+            Add(Phase.OnUpdate, "enemy_system", EnemySystem.TickAll);
+            Add(Phase.OnUpdate, "bullet_system", BulletSystem.TickAll);
             // 模板 knockback_system：在伤害结算之后统一位移。
-            Systems.Add(Phase.OnUpdate, "knockback_system", KnockbackSystem.TickAll);
+            Add(Phase.OnUpdate, "knockback_system", KnockbackSystem.TickAll);
             // 敌人两两分离；必须在 knockback 之后、collision 之前，
             // 万一被推入墙格，随后的 collision_system 会按最小渗透方向推出。
-            Systems.Add(Phase.OnUpdate, "separation_system", SeparationSystem.SeparateEnemies);
-            Systems.Add(Phase.OnUpdate, "collision_system", CollisionSystem.ResolveWallCollisions);
-            Systems.Add(Phase.OnUpdate, "cleanup_system", CleanupSystem.Cleanup);
+            Add(Phase.OnUpdate, "separation_system", SeparationSystem.SeparateEnemies);
+            Add(Phase.OnUpdate, "collision_system", CollisionSystem.ResolveWallCollisions);
+            Add(Phase.OnUpdate, "cleanup_system", CleanupSystem.Cleanup);
 
             // PostUpdate：开局后维持刷怪并判定胜负；未开局时只推进已有实体。
-            Systems.Add(Phase.PostUpdate, "enemy_maintain", EnemySpawnSystem.Maintain);
-            Systems.Add(Phase.PostUpdate, "evaluate_result", EvaluateResult);
+            Add(Phase.PostUpdate, "enemy_maintain", EnemySpawnSystem.Maintain);
+            Add(Phase.PostUpdate, "evaluate_result", EvaluateResult);
         }
 
         // ============================================================
@@ -219,9 +264,9 @@ namespace ProjectProxy2D.Game
         public void Step()
         {
             FrameId++;
-            Systems.RunPhase(this, Phase.PreUpdate);
-            Systems.RunPhase(this, Phase.OnUpdate);
-            if (Started) Systems.RunPhase(this, Phase.PostUpdate);
+            RunPhase(Phase.PreUpdate);
+            RunPhase(Phase.OnUpdate);
+            if (Started) RunPhase(Phase.PostUpdate);
         }
 
         private static void EvaluateResult(BattleWorld world)
